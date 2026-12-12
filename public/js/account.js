@@ -190,12 +190,16 @@ function showProfile(u, note) {
   renderClaims();
   $('sec-email').innerHTML = esc(u.email) + (u.verified ? '' : ' <span class="pill gold">not confirmed</span> <button class="linkish small" id="b-resend" type="button">Resend link</button>');
   $('b-resend')?.addEventListener('click', resend);
+  const adminBox = $('p-admin');
+  adminBox.classList.toggle('hidden', !u.adminPending);
   if (u.adminPending) {
-    $('sec-email').insertAdjacentHTML('beforeend', '<div style="margin-top:8px"><span class="pill gold">Admin address</span> <button class="linkish small" id="b-admin" type="button">Switch on admin</button> <span class="small muted" id="admin-out"></span></div>');
+    adminBox.innerHTML = `<b>Switch on admin</b>
+      <p class="small" style="margin:4px 0 10px">This is the support@craic.online account. We'll email a link to that inbox: open it and this account becomes admin.</p>
+      <button class="btn green small" id="b-admin" type="button">Send the admin link</button> <span class="small" id="admin-out"></span>`;
     $('b-admin').addEventListener('click', async () => {
       try {
         const r = await api('admin-confirm', { method: 'POST' });
-        $('admin-out').textContent = r.already ? 'Admin is already on.' : `Sent. Open the link in the email to ${u.email} to switch admin on.`;
+        $('admin-out').textContent = r.already ? 'Admin is already on.' : 'Sent. Open the email in the support@ inbox and tap the button.';
       } catch (err) { $('admin-out').textContent = err.message; }
     });
   }

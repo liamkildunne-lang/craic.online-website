@@ -189,3 +189,4 @@ section.alt .feature .ico { background: var(--white); box-shadow: 0 1px 0 var(--
 .suggest small { color: var(--muted); }
 .row-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .danger { color: var(--red); }
+.admin-card { margin-bottom: 16px; padding: 18px 20px; border-left: 5px solid var(--gold); }
