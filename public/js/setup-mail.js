@@ -13,7 +13,23 @@ form.querySelector('.show-pw').addEventListener('click', (e) => {
 api('me').then((d) => {
   if (d.emailReady) {
     form.querySelectorAll('input, button').forEach((el) => { el.disabled = true; });
-    showMsg(msg, 'Email is already connected. Nothing to do here.', true);
+    showMsg(msg, 'Email is connected.', true);
+    const test = document.createElement('button');
+    test.type = 'button';
+    test.className = 'btn';
+    test.textContent = 'Send a test email to support@';
+    form.querySelector('.form-actions').append(test);
+    test.addEventListener('click', async () => {
+      test.disabled = true;
+      showMsg(msg, 'Sending...', true);
+      try {
+        const r = await api('mail-test', { method: 'POST' });
+        showMsg(msg, `Sent. Check the ${r.sentTo} inbox in a minute (and its spam folder).`, true);
+      } catch (err) {
+        showMsg(msg, err.message);
+        test.disabled = false;
+      }
+    });
   }
 }).catch(() => {});
 

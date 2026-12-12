@@ -16,11 +16,12 @@ function send_mail(string $to, string $subject, string $text, string $html, ?str
 
     $boundary = 'b' . bin2hex(random_bytes(12));
     $fromName = mb_encode_mimeheader($m['from_name'], 'UTF-8', 'Q');
+    // Namecheap rejects mail whose Reply-To is the address it's being sent to (550), so leave it out then.
+    $reply = $replyTo ?: $m['reply_to'];
     $headers = [
         'Date: ' . date('r'),
         "From: $fromName <{$m['from_email']}>",
         "To: <$to>",
-        'Reply-To: ' . ($replyTo ?: $m['reply_to']),
         'Subject: ' . mb_encode_mimeheader($subject, 'UTF-8', 'Q'),
         'Message-ID: <' . bin2hex(random_bytes(16)) . '@' . substr(strrchr($m['from_email'], '@'), 1) . '>',
         'MIME-Version: 1.0',
@@ -31,6 +32,7 @@ function send_mail(string $to, string $subject, string $text, string $html, ?str
         . "--$boundary\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
         . chunk_split(base64_encode($html))
         . "--$boundary--\r\n";
+    if ($reply && strcasecmp($reply, $to) !== 0 && strcasecmp($reply, $m['from_email']) !== 0) $headers[] = "Reply-To: $reply";
     $message = implode("\r\n", $headers) . "\r\n\r\n" . $body;
 
     if (!empty($m['log_only'])) {

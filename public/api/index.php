@@ -215,6 +215,18 @@ try {
             q('UPDATE users SET verified_at = ? WHERE verified_at IS NULL', [time()]);
             out(['ok' => true, 'sentTo' => $to, 'from' => $box]);
 
+        case 'mail-test':
+            // Sends one more test email to support@ once email is connected. Strictly limited, as anyone can press it.
+            if ($method !== 'POST') fail('Use POST.', 405);
+            if (!mail_ready()) fail('Email isn\'t connected yet.', 409);
+            if (rate_limited('mailtest', 5, 86400) || rate_limited('mailtest:' . client_ip(), 2, 3600)) fail('Enough test emails for now. Try again later.', 429);
+            $to = cfg('support_email');
+            $ok = send_mail($to, 'Craic Online test email',
+                'This is a test from craic.online. If you can read it, the site\'s emails are getting through.',
+                email_html('Email is working', 'This is a test from craic.online. If you can read it, the site\'s emails are getting through.', 'Open craic.online', cfg('base_url')));
+            if (!$ok) fail('The mail server refused the test email.', 502);
+            out(['ok' => true, 'sentTo' => $to]);
+
         case 'signup':
             if ($method !== 'POST') fail('Use POST.', 405);
             if (rate_limited('signup:' . client_ip(), 5, 3600)) fail('Too many sign-ups from here. Try again later.', 429);
