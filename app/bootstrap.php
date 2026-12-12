@@ -5,6 +5,13 @@ $cfgFile = __DIR__ . '/config.php';
 $GLOBALS['CFG'] = require (is_file($cfgFile) ? $cfgFile : __DIR__ . '/config.sample.php');
 date_default_timezone_set(cfg('timezone'));
 
+// Mail settings saved from the one-time /setup-mail/ page (see the mail-setup API) sit in data/mail.json,
+// because config.php isn't writable by the web server. They take over from config.php's mail block.
+$mailFile = dirname(cfg('db_path')) . '/mail.json';
+if (is_file($mailFile) && is_array($saved = json_decode((string)file_get_contents($mailFile), true))) {
+    $GLOBALS['CFG']['mail'] = array_merge($GLOBALS['CFG']['mail'], $saved);
+}
+
 require __DIR__ . '/mailer.php';
 
 /** True once outgoing email is set up (a real SMTP password, or log-only mode for testing). */

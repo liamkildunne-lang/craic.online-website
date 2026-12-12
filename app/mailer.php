@@ -88,8 +88,13 @@ function smtp_send(array $m, string $to, string $message): void
         $cmd("EHLO $me", [250]);
     }
     $cmd('AUTH LOGIN', [334]);
-    $cmd(base64_encode($m['smtp_user']), [334]);
-    $cmd(base64_encode($m['smtp_pass']), [235]);
+    // The username and password lines are sent as 'AUTH ...' in errors, so the password never reaches mail.log.
+    try {
+        $cmd(base64_encode($m['smtp_user']), [334]);
+        $cmd(base64_encode($m['smtp_pass']), [235]);
+    } catch (RuntimeException $e) {
+        throw new RuntimeException('SMTP AUTH failed: ' . preg_replace("/^SMTP '[^']*' got: /", '', $e->getMessage()));
+    }
     $cmd("MAIL FROM:<{$m['from_email']}>", [250]);
     $cmd("RCPT TO:<$to>", [250, 251]);
     $cmd('DATA', [354]);

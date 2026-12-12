@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connect email · Craic Online</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0b3d2e">
+  <link rel="icon" href="/img/brand/craic-track-icon.png">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <header class="site-head">
+    <div class="wrap">
+      <a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="auth">
+      <form class="card" id="f-mail" novalidate>
+        <h2>Connect the site's email</h2>
+        <p class="muted">Type the mailbox the site should send from and its password, the one you chose in Namecheap. The site will log in to it and send a test email to support@craic.online. This page only works once: after email is connected it switches itself off.</p>
+        <label for="m-email">Mailbox</label>
+        <input id="m-email" name="email" type="email" value="noreply@craic.online" autocomplete="username" required>
+        <label for="m-pw">Mailbox password</label>
+        <div class="pw-wrap">
+          <input id="m-pw" name="password" type="password" autocomplete="current-password" required>
+          <button type="button" class="show-pw">Show</button>
+        </div>
+        <div class="form-actions"><button class="btn green" type="submit">Connect and send test email</button></div>
+        <div class="msg hidden" role="status"></div>
+      </form>
+    </div>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap">
+      <div>craic.online</div>
+      <div><a href="/privacy/">Privacy</a></div>
+    </div>
+  </footer>
+
+  <script type="module" src="/js/setup-mail.js"></script>
+</body>
+</html>

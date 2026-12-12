@@ -33,6 +33,8 @@ file_put_contents($f, "<?php\n// Written by deploy/set-mail.sh\nreturn " . var_e
 ' "$CONFIG"
 chown root:www-data "$CONFIG"
 chmod 640 "$CONFIG"
+# Settings saved earlier from the /setup-mail/ page would override config.php, so drop them.
+rm -f "$(dirname "$CONFIG")/../data/mail.json"
 unset PASS
 
 echo "Sending a test email to support@craic.online..."

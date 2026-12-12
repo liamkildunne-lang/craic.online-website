@@ -175,6 +175,46 @@ try {
             $u = current_user();
             out(['user' => $u ? public_user($u) : null, 'emailReady' => mail_ready()]);
 
+        case 'mail-setup':
+            // One-time: connect outgoing email from the browser. Only works while email isn't set up yet,
+            // only for a mailbox at craic.online on Namecheap Private Email, and only if that mailbox's real
+            // password logs in, so knowing the password is the proof that you own it.
+            if ($method !== 'POST') fail('Use POST.', 405);
+            if (mail_ready()) fail('Email is already connected. To change it, use deploy/set-mail.sh on the server.', 409);
+            if (rate_limited('mailsetup:' . client_ip(), 6, 3600)) fail('Too many tries. Wait an hour and try again.', 429);
+            $b = body();
+            $box = strtolower(trim((string)($b['email'] ?? '')));
+            $pass = (string)($b['password'] ?? '');
+            if (!preg_match('/^[a-z0-9._-]+@craic\.online$/', $box)) fail('Use a mailbox at craic.online, like noreply@craic.online.');
+            if ($pass === '' || strlen($pass) > 200) fail('Type the mailbox password.');
+            $mail = array_merge(cfg('mail'), [
+                'from_email' => $box, 'smtp_user' => $box, 'smtp_pass' => $pass,
+                'smtp_host' => 'mail.privateemail.com', 'smtp_port' => 465, 'smtp_secure' => 'ssl', 'log_only' => false,
+            ]);
+            $GLOBALS['CFG']['mail'] = $mail;
+            $to = cfg('support_email');
+            $sent = send_mail($to, 'Craic Online can send email',
+                "This is a test from craic.online. Sign-up confirmations, password resets and pub claims will now be sent from $box.",
+                email_html('Email is working', "This is a test from craic.online. Sign-up confirmations, password resets and pub claims will now be sent from $box.", 'Open craic.online', cfg('base_url')));
+            if (!$sent) {
+                $log = @file(dirname(cfg('db_path')) . '/mail.log', FILE_IGNORE_NEW_LINES) ?: [];
+                $why = (string)end($log);
+                if (preg_match('/AUTH|535|authentication/i', $why)) fail('That password didn\'t work for ' . $box . '. Check it in Namecheap (Private Email, the mailbox, change password) and try again.');
+                if (preg_match('/connect/i', $why)) fail('The server couldn\'t reach the mail server. Try again in a few minutes.', 502);
+                fail('The mail server refused the test email. Try again, or tell Claude what this says: ' . preg_replace('/^\[[^\]]*\]\s*/', '', $why), 502);
+            }
+            $file = dirname(cfg('db_path')) . '/mail.json';
+            $keep = ['from_email' => $box, 'smtp_user' => $box, 'smtp_pass' => $pass, 'smtp_host' => 'mail.privateemail.com',
+                     'smtp_port' => 465, 'smtp_secure' => 'ssl', 'log_only' => false];
+            $old = umask(0077);
+            $ok = file_put_contents($file, json_encode($keep)) !== false;
+            umask($old);
+            if (!$ok) fail('The test email went, but the settings couldn\'t be saved on the server.', 500);
+            @chmod($file, 0600);
+            // People who signed up while email was off couldn't confirm their address, so count them as confirmed.
+            q('UPDATE users SET verified_at = ? WHERE verified_at IS NULL', [time()]);
+            out(['ok' => true, 'sentTo' => $to, 'from' => $box]);
+
         case 'signup':
             if ($method !== 'POST') fail('Use POST.', 405);
             if (rate_limited('signup:' . client_ip(), 5, 3600)) fail('Too many sign-ups from here. Try again later.', 429);
