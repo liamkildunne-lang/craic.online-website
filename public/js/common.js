@@ -22,6 +22,15 @@ export function me() {
   return mePromise;
 }
 
+export const AREAS = [
+  ['manchester', 'Greater Manchester'],
+  ['antrim', 'Co. Antrim'],
+  ['ireland', 'Elsewhere in Ireland'],
+  ['uk', 'Elsewhere in the UK'],
+  ['world', 'Elsewhere in the world'],
+];
+export const areaLabel = (k) => (AREAS.find((a) => a[0] === k) || [])[1] || '';
+
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function showMsg(el, text, ok = false) {
@@ -38,12 +47,21 @@ menuBtn?.addEventListener('click', () => {
   menuBtn.setAttribute('aria-expanded', String(open));
 });
 
+/** A round avatar: the profile picture, or the person's initials. */
+export function avatarHtml(u, cls = '') {
+  if (u && u.avatar) return `<img class="avatar ${cls}" src="${esc(u.avatar)}" alt="">`;
+  const initials = String(u?.name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+  return `<span class="avatar ${cls}" aria-hidden="true">${esc(initials)}</span>`;
+}
+
 const authLink = document.getElementById('nav-auth');
 if (authLink) {
   me().then((u) => {
     if (u) {
-      authLink.textContent = `👤 ${u.name}`;
+      authLink.classList.add('who');
+      authLink.innerHTML = `${avatarHtml(u)}<span>${esc(u.name.split(' ')[0])}</span>`;
       authLink.href = '/account/';
+      authLink.setAttribute('aria-label', 'Your profile');
     }
   });
 }

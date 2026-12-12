@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sign in · Craic Online</title>
+  <title>Your account · Craic Online</title>
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#0b3d2e">
   <link rel="icon" href="/img/brand/craic-track-icon.png">
@@ -12,7 +12,7 @@
 <body>
   <header class="site-head">
     <div class="wrap">
-      <a class="brand" href="/">☘️ <span>craic<span class="dot">.</span>online</span></a>
+      <a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>
       <button class="menu-btn" aria-label="Menu" aria-expanded="false">☰</button>
       <nav class="nav">
         <a href="/#apps">Apps</a>
@@ -25,178 +25,199 @@
   </header>
 
   <main class="wrap">
-    <div class="auth">
-      <!-- signed out -->
-      <div id="v-auth" class="hidden">
-        <div class="tabs" role="tablist">
-          <button role="tab" id="t-signin" aria-selected="true">Sign in</button>
-          <button role="tab" id="t-signup" aria-selected="false">Create account</button>
-        </div>
-
-        <form class="card" id="f-signin">
-          <h2>Welcome back</h2>
-          <label for="si-email">Email</label>
-          <input id="si-email" name="email" type="email" autocomplete="email" required>
-          <label for="si-pw">Password</label>
-          <input id="si-pw" name="password" type="password" autocomplete="current-password" required>
-          <div class="form-actions">
-            <button class="btn green" type="submit">Sign in</button>
-            <button class="linkish" type="button" id="to-forgot">Forgotten your password?</button>
-          </div>
-          <div class="msg hidden" role="status"></div>
-        </form>
-
-        <form class="card hidden" id="f-signup">
-          <h2>Create your account</h2>
-          <p class="muted small">One account for Craic Track and everything else on craic.online.</p>
-          <label for="su-name">Your name</label>
-          <input id="su-name" name="name" autocomplete="nickname" maxlength="40" required>
-          <label for="su-email">Email</label>
-          <input id="su-email" name="email" type="email" autocomplete="email" required>
-          <label for="su-pw">Password (at least 8 characters)</label>
-          <input id="su-pw" name="password" type="password" autocomplete="new-password" minlength="8" required>
-          <p class="small muted" style="margin-top:12px">We'll email you a link from noreply@craic.online to confirm your address. See our <a href="/privacy/">privacy notice</a>.</p>
-          <div class="form-actions"><button class="btn green" type="submit">Create account</button></div>
-          <div class="msg hidden" role="status"></div>
-        </form>
-
-        <form class="card hidden" id="f-forgot">
-          <h2>Reset your password</h2>
-          <p class="muted">Enter your email and we'll send you a link to choose a new password.</p>
-          <label for="fg-email">Email</label>
-          <input id="fg-email" name="email" type="email" autocomplete="email" required>
-          <div class="form-actions">
-            <button class="btn green" type="submit">Send reset link</button>
-            <button class="linkish" type="button" id="back-signin">Back to sign in</button>
-          </div>
-          <div class="msg hidden" role="status"></div>
-        </form>
+    <!-- ===== signed out ===== -->
+    <div class="auth hidden" id="v-auth">
+      <div class="tabs" role="tablist">
+        <button role="tab" id="t-signin" aria-selected="true">Sign in</button>
+        <button role="tab" id="t-signup" aria-selected="false">Create account</button>
       </div>
 
-      <!-- from the password reset email -->
-      <form class="card hidden" id="f-reset">
-        <h2>Choose a new password</h2>
-        <label for="rs-pw">New password (at least 8 characters)</label>
-        <input id="rs-pw" name="password" type="password" autocomplete="new-password" minlength="8" required>
-        <div class="form-actions"><button class="btn green" type="submit">Save password</button></div>
+      <form class="card" id="f-signin" novalidate>
+        <h2>Welcome back</h2>
+        <label for="si-email">Email</label>
+        <input id="si-email" name="email" type="email" autocomplete="username" required>
+        <label for="si-pw">Password</label>
+        <div class="pw-wrap"><input id="si-pw" name="password" type="password" autocomplete="current-password" required><button type="button" class="show-pw">Show</button></div>
+        <div class="form-actions">
+          <button class="btn green" type="submit">Sign in</button>
+          <button class="linkish" type="button" id="to-forgot">Forgotten your password?</button>
+        </div>
         <div class="msg hidden" role="status"></div>
       </form>
 
-      <!-- signed in -->
-      <div class="card hidden" id="v-account">
-        <h2>Hi, <span id="a-name"></span></h2>
-        <p class="muted" id="a-email"></p>
-        <div class="msg hidden" id="a-verify" role="status"></div>
+      <form class="card hidden" id="f-signup" novalidate>
+        <h2>Create your account</h2>
+        <p class="muted small" style="margin:0">One account for Craic Track and everything else on craic.online.</p>
+
+        <label>I'm signing up as</label>
+        <div class="choice" role="radiogroup">
+          <label><svg class="i" aria-hidden="true"><use href="/img/icons.svg#pint"/></svg><input type="radio" name="type" value="drinker" checked> A drinker <span>Find pubs, rate pints, track where you've been.</span></label>
+          <label><svg class="i" aria-hidden="true"><use href="/img/icons.svg#store"/></svg><input type="radio" name="type" value="owner"> A pub owner or staff <span>All that, plus claim your pub and post what's on.</span></label>
+        </div>
+
+        <div class="two">
+          <div><label for="su-name">Your name</label><input id="su-name" name="name" autocomplete="name" maxlength="40" required></div>
+          <div><label for="su-email">Email</label><input id="su-email" name="email" type="email" autocomplete="email" required></div>
+        </div>
+        <label for="su-pw">Password</label>
+        <div class="pw-wrap"><input id="su-pw" name="password" type="password" autocomplete="new-password" minlength="10" required aria-describedby="su-pw-hint"><button type="button" class="show-pw">Show</button></div>
+        <div class="meter"><i></i></div>
+        <div class="hint" id="su-pw-hint">At least 10 characters. A few random words is easy to remember and hard to guess.</div>
+
+        <div class="two">
+          <div><label for="su-area">Your area</label><select id="su-area" name="area" class="area-select"></select></div>
+          <div><label for="su-town">Town or city <span class="muted small">(optional)</span></label><input id="su-town" name="town" maxlength="60" autocomplete="address-level2"></div>
+        </div>
+
+        <fieldset class="owner-only hidden" style="border:0;padding:0;margin:0">
+          <label for="su-pub">Your pub</label>
+          <input id="su-pub" class="pub-search" placeholder="Start typing the pub's name" autocomplete="off">
+          <input type="hidden" name="pubId">
+          <div class="suggest hidden"></div>
+          <div class="hint"><button type="button" class="linkish not-listed">My pub isn't on the list</button></div>
+          <div class="pub-name-wrap hidden"><label for="su-pubname">Pub name and town</label><input id="su-pubname" name="pubName" maxlength="80"></div>
+          <div class="two">
+            <div><label for="su-role">Your role</label><select id="su-role" name="role"><option value="owner">Owner</option><option value="manager">Manager</option><option value="staff">Staff</option></select></div>
+            <div><label for="su-phone">Pub phone number <span class="muted small">(optional)</span></label><input id="su-phone" name="phone" type="tel" maxlength="30"></div>
+          </div>
+          <div class="hint">We check every claim by hand before you're shown as the pub's owner, usually by ringing the pub.</div>
+        </fieldset>
+
+        <label class="check"><input type="checkbox" name="over18" required> I'm 18 or over</label>
+        <p class="small muted" style="margin-top:12px">By creating an account you agree to our <a href="/privacy/">privacy notice</a>.</p>
+        <div class="form-actions"><button class="btn green" type="submit">Create account</button></div>
+        <div class="msg hidden" role="status"></div>
+      </form>
+
+      <form class="card hidden" id="f-forgot" novalidate>
+        <h2>Reset your password</h2>
+        <p class="muted">Enter your email and we'll send you a link to choose a new password.</p>
+        <label for="fg-email">Email</label>
+        <input id="fg-email" name="email" type="email" autocomplete="email" required>
+        <div class="form-actions">
+          <button class="btn green" type="submit">Send reset link</button>
+          <button class="linkish" type="button" id="back-signin">Back to sign in</button>
+        </div>
+        <div class="msg hidden" role="status"></div>
+      </form>
+    </div>
+
+    <!-- from the password reset email -->
+    <form class="card auth hidden" id="f-reset" novalidate>
+      <h2>Choose a new password</h2>
+      <label for="rs-pw">New password</label>
+      <div class="pw-wrap"><input id="rs-pw" name="password" type="password" autocomplete="new-password" minlength="10" required><button type="button" class="show-pw">Show</button></div>
+      <div class="meter"><i></i></div>
+      <div class="hint">At least 10 characters. A few random words works well.</div>
+      <div class="form-actions"><button class="btn green" type="submit">Save password</button></div>
+      <div class="msg hidden" role="status"></div>
+    </form>
+
+    <!-- ===== signed in: profile ===== -->
+    <div class="account-wrap hidden" id="v-profile">
+      <div class="msg hidden" id="p-notice" role="status"></div>
+
+      <section class="card">
+        <div class="profile-head">
+          <div class="avatar-edit">
+            <span id="p-avatar"></span>
+            <label title="Change your picture" aria-label="Change your picture"><svg class="i" aria-hidden="true"><use href="/img/icons.svg#camera"/></svg><input type="file" id="p-file" accept="image/*"></label>
+          </div>
+          <div style="flex:1;min-width:200px">
+            <h1 id="p-name"></h1>
+            <div class="row-actions" id="p-pills"></div>
+            <p class="muted small" id="p-bio" style="margin:8px 0 0"></p>
+          </div>
+        </div>
+        <div class="stat-row" style="margin-top:20px">
+          <div><b id="s-pubs">0</b><span class="small">pubs visited</span></div>
+          <div><b id="s-visits">0</b><span class="small">visits</span></div>
+          <div><b id="s-ratings">0</b><span class="small">pubs rated</span></div>
+        </div>
         <div class="form-actions">
           <a class="btn green" href="/track/">Open Craic Track</a>
-          <button class="btn ghost" id="a-resend" type="button">Resend confirmation email</button>
-          <button class="btn ghost" id="a-out" type="button">Sign out</button>
+          <button class="btn ghost" id="b-signout" type="button">Sign out</button>
         </div>
-        <hr style="border:0;border-top:1px solid var(--cream-2);margin:24px 0 12px">
-        <p class="small muted">Want your account gone? This deletes your ratings, craic reports and visits too.</p>
-        <button class="linkish small" id="a-delete" type="button" style="color:var(--red)">Delete my account</button>
-        <div class="msg hidden" id="a-out-msg" role="status"></div>
-      </div>
+      </section>
+
+      <form class="card" id="f-profile" novalidate>
+        <h2><svg class="i" aria-hidden="true"><use href="/img/icons.svg#user"/></svg>Your profile</h2>
+        <p class="muted small" style="margin:0">Your name, picture and town show next to your reviews.</p>
+        <div class="two">
+          <div><label for="pf-name">Name</label><input id="pf-name" name="name" maxlength="40" required></div>
+          <div><label for="pf-town">Town or city</label><input id="pf-town" name="town" maxlength="60"></div>
+        </div>
+        <label for="pf-area">Area</label>
+        <select id="pf-area" name="area" class="area-select"></select>
+        <label for="pf-bio">About you <span class="muted small">(optional, 160 characters)</span></label>
+        <textarea id="pf-bio" name="bio" maxlength="160" style="min-height:70px" placeholder="e.g. Guinness snob, trad session regular, Antrim GAA"></textarea>
+        <div class="form-actions"><button class="btn green" type="submit">Save profile</button><button class="linkish small" type="button" id="b-rm-photo">Remove picture</button></div>
+        <div class="msg hidden" role="status"></div>
+      </form>
+
+      <section class="card" id="c-pubs">
+        <h2><svg class="i" aria-hidden="true"><use href="/img/icons.svg#store"/></svg>Your pub</h2>
+        <div id="claims"></div>
+        <button class="btn ghost small" type="button" id="b-claim">I own or work at a pub</button>
+        <form id="f-claim" class="hidden" novalidate>
+          <label for="cl-pub">Which pub?</label>
+          <input id="cl-pub" class="pub-search" placeholder="Start typing the pub's name" autocomplete="off">
+          <input type="hidden" name="pubId">
+          <div class="suggest hidden"></div>
+          <div class="hint"><button type="button" class="linkish not-listed">My pub isn't on the list</button></div>
+          <div class="pub-name-wrap hidden"><label for="cl-pubname">Pub name and town</label><input id="cl-pubname" name="pubName" maxlength="80"></div>
+          <div class="two">
+            <div><label for="cl-role">Your role</label><select id="cl-role" name="role"><option value="owner">Owner</option><option value="manager">Manager</option><option value="staff">Staff</option></select></div>
+            <div><label for="cl-phone">Pub phone number <span class="muted small">(optional)</span></label><input id="cl-phone" name="phone" type="tel" maxlength="30"></div>
+          </div>
+          <label for="cl-msg">Anything that helps us check? <span class="muted small">(optional)</span></label>
+          <textarea id="cl-msg" name="message" maxlength="500" style="min-height:60px"></textarea>
+          <div class="form-actions"><button class="btn green" type="submit">Send claim</button></div>
+          <div class="msg hidden" role="status"></div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2><svg class="i" aria-hidden="true"><use href="/img/icons.svg#shield"/></svg>Sign-in and security</h2>
+        <div class="claim"><div><b>Email</b><div class="small muted" id="sec-email"></div></div><button class="btn ghost small" type="button" data-open="f-email">Change</button></div>
+        <form id="f-email" class="hidden" novalidate>
+          <div class="two">
+            <div><label for="em-new">New email</label><input id="em-new" name="email" type="email" autocomplete="email" required></div>
+            <div><label for="em-pw">Your password</label><input id="em-pw" name="password" type="password" autocomplete="current-password" required></div>
+          </div>
+          <div class="form-actions"><button class="btn green small" type="submit">Change email</button></div>
+          <div class="msg hidden" role="status"></div>
+        </form>
+        <div class="claim"><div><b>Password</b><div class="small muted" id="sec-pw"></div></div><button class="btn ghost small" type="button" data-open="f-password">Change</button></div>
+        <form id="f-password" class="hidden" novalidate>
+          <div class="two">
+            <div><label for="pw-cur">Current password</label><input id="pw-cur" name="current" type="password" autocomplete="current-password" required></div>
+            <div><label for="pw-new">New password</label><div class="pw-wrap"><input id="pw-new" name="password" type="password" autocomplete="new-password" minlength="10" required><button type="button" class="show-pw">Show</button></div><div class="meter"><i></i></div></div>
+          </div>
+          <div class="hint">Changing your password signs you out on every other phone and computer.</div>
+          <div class="form-actions"><button class="btn green small" type="submit">Change password</button></div>
+          <div class="msg hidden" role="status"></div>
+        </form>
+        <div class="claim"><div><b>Other devices</b><div class="small muted">Lost a phone, or signed in somewhere public?</div></div><button class="btn ghost small" type="button" id="b-others">Sign out everywhere else</button></div>
+        <div class="msg hidden" id="sec-msg" role="status"></div>
+      </section>
+
+      <section class="card">
+        <h2>Delete your account</h2>
+        <p class="small muted">This deletes your profile, picture, ratings, craic reports, visits and pub claims. It can't be undone.</p>
+        <button class="btn ghost small danger" id="b-delete" type="button">Delete my account</button>
+        <div class="msg hidden" id="del-msg" role="status"></div>
+      </section>
     </div>
   </main>
 
   <footer class="site-foot">
     <div class="wrap">
-      <div>☘️ craic.online · © <span id="year"></span></div>
+      <div>craic.online · © <span id="year"></span></div>
       <div><a href="mailto:support@craic.online">support@craic.online</a> · <a href="/privacy/">Privacy</a></div>
     </div>
   </footer>
 
-  <script type="module">
-    import { api, me, showMsg } from '/js/common.js';
-    const $ = (id) => document.getElementById(id);
-    const params = new URLSearchParams(location.search);
-    const next = params.get('next') && params.get('next').startsWith('/') && !params.get('next').startsWith('//') ? params.get('next') : null;
-
-    function show(form) {
-      for (const id of ['f-signin', 'f-signup', 'f-forgot']) $(id).classList.toggle('hidden', id !== form);
-      $('t-signin').setAttribute('aria-selected', String(form === 'f-signin'));
-      $('t-signup').setAttribute('aria-selected', String(form === 'f-signup'));
-    }
-    $('t-signin').onclick = () => show('f-signin');
-    $('t-signup').onclick = () => show('f-signup');
-    $('to-forgot').onclick = () => show('f-forgot');
-    $('back-signin').onclick = () => show('f-signin');
-
-    function signedIn(u, note) {
-      if (next && u.verified && !note) { location.href = next; return; }
-      $('v-auth').classList.add('hidden');
-      $('f-reset').classList.add('hidden');
-      $('v-account').classList.remove('hidden');
-      $('a-name').textContent = u.name;
-      $('a-email').textContent = u.email;
-      $('a-resend').classList.toggle('hidden', u.verified);
-      const v = $('a-verify');
-      if (note) showMsg(v, note, true);
-      else if (!u.verified) showMsg(v, `Check your inbox for a link from noreply@craic.online to confirm ${u.email}. You can look around now, but you need to confirm before rating pubs.`, false);
-      else v.classList.add('hidden');
-      const navAuth = $('nav-auth'); navAuth.textContent = `👤 ${u.name}`;
-    }
-    function signedOut() {
-      $('v-account').classList.add('hidden');
-      $('v-auth').classList.remove('hidden');
-      show(params.get('mode') === 'signup' ? 'f-signup' : 'f-signin');
-    }
-
-    function wire(formId, path, after) {
-      const f = $(formId);
-      f.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const out = f.querySelector('.msg');
-        const btn = f.querySelector('button[type=submit]');
-        btn.disabled = true;
-        out.classList.add('hidden');
-        try {
-          const body = Object.fromEntries(new FormData(f));
-          const r = await api(path, { method: 'POST', body: { ...body, token: params.get('reset') || undefined } });
-          after(r, out);
-        } catch (err) {
-          showMsg(out, err.message);
-        } finally {
-          btn.disabled = false;
-        }
-      });
-    }
-    wire('f-signin', 'login', (r) => signedIn(r.user));
-    wire('f-signup', 'signup', (r) => signedIn(r.user, !r.emailReady ? `Account created. You're signed in: go rate a pint!` : r.emailSent
-      ? `Account created! We've sent a link to ${r.user.email} to confirm it's you. Check spam if it isn't there in a minute or two.`
-      : `Account created, but the confirmation email didn't send. Try "Resend confirmation email" in a minute.`));
-    wire('f-forgot', 'forgot', (r, out) => showMsg(out, 'If there\'s an account with that email, a reset link is on its way. It works for 1 hour.', true));
-    wire('f-reset', 'reset', (r) => { history.replaceState(null, '', '/account/'); signedIn(r.user, 'Password changed. You\'re signed in.'); });
-
-    $('a-resend').onclick = async () => {
-      try { await api('resend', { method: 'POST' }); showMsg($('a-verify'), 'Sent! Check your inbox (and spam).', true); }
-      catch (err) { showMsg($('a-verify'), err.message); }
-    };
-    $('a-out').onclick = async () => { await api('logout', { method: 'POST' }); location.href = '/'; };
-    $('a-delete').onclick = async () => {
-      if (!confirm('Delete your account and everything you\'ve added? This can\'t be undone.')) return;
-      try { await api('account', { method: 'DELETE' }); location.href = '/'; }
-      catch (err) { showMsg($('a-out-msg'), err.message); }
-    };
-
-    (async () => {
-      if (params.get('verify')) {
-        try {
-          const r = await api('verify', { method: 'POST', body: { token: params.get('verify') } });
-          history.replaceState(null, '', '/account/');
-          signedIn(r.user, 'Email confirmed. You\'re all set: go rate a pint!');
-        } catch (err) {
-          const u = await me();
-          if (u) { signedIn(u); showMsg($('a-verify'), err.message); }
-          else { signedOut(); showMsg($('f-signin').querySelector('.msg'), err.message); }
-        }
-        return;
-      }
-      if (params.get('reset')) { $('f-reset').classList.remove('hidden'); return; }
-      const u = await me();
-      u ? signedIn(u) : signedOut();
-    })();
-  </script>
+  <script type="module" src="/js/account.js"></script>
 </body>
 </html>

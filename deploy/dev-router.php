@@ -2,6 +2,12 @@
 // Local testing only: php -S localhost:8080 -t public deploy/dev-router.php
 // Does what the nginx config does on the server: /api/... goes to the API, folders serve index.html.
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+// send the same security headers as nginx (minus the HTTPS-only ones), so local tests catch anything they'd block
+foreach (file(__DIR__ . '/security-headers.conf') as $line) {
+    if (preg_match('/^add_header ([\w-]+) "?(.*?)"? always;/', trim($line), $m) && $m[1] !== 'Strict-Transport-Security') {
+        header($m[1] . ': ' . str_replace('; upgrade-insecure-requests', '', $m[2]));
+    }
+}
 if (str_starts_with($path, '/api/') || $path === '/api') { require __DIR__ . '/../public/api/index.php'; return true; }
 $file = __DIR__ . '/../public' . $path;
 if (is_dir($file) && is_file(rtrim($file, '/') . '/index.html')) { header('Content-Type: text/html'); readfile(rtrim($file, '/') . '/index.html'); return true; }

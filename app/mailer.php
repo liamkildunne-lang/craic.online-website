@@ -107,7 +107,7 @@ function email_html(string $heading, string $paragraph, string $buttonText, stri
     return '<!doctype html><html><body style="margin:0;background:#f5ebd7;font-family:Arial,Helvetica,sans-serif;color:#1a1410">'
         . '<table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 12px">'
         . '<table width="480" cellpadding="0" cellspacing="0" style="max-width:480px;background:#fff;border-radius:12px;overflow:hidden">'
-        . '<tr><td style="background:#0b3d2e;color:#fff;padding:18px 24px;font-size:20px;font-weight:bold">☘️ Craic Online</td></tr>'
+        . '<tr><td style="background:#0b3d2e;color:#fff;padding:18px 24px;font-size:20px;font-weight:bold;font-family:Georgia,serif">craic<span style="color:#e2bf45">.</span>online</td></tr>'
         . '<tr><td style="padding:24px"><h1 style="font-size:20px;margin:0 0 12px">' . $h($heading) . '</h1>'
         . '<p style="font-size:15px;line-height:1.5;margin:0 0 20px">' . $h($paragraph) . '</p>'
         . '<p style="margin:0 0 20px"><a href="' . $h($buttonUrl) . '" style="background:#c9a227;color:#1a1410;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px;display:inline-block">' . $h($buttonText) . '</a></p>'

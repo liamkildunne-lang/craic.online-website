@@ -30,13 +30,60 @@ function db(): PDO
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     ]);
     $pdo->exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
-    // schema.sql only uses CREATE ... IF NOT EXISTS, so it is re-run whenever SCHEMA_VERSION goes up
-    $schemaVersion = 2;
-    if ((int)$pdo->query('PRAGMA user_version')->fetchColumn() < $schemaVersion) {
-        $pdo->exec(file_get_contents(__DIR__ . '/schema.sql'));
-        $pdo->exec('PRAGMA user_version = ' . $schemaVersion);
-    }
+    migrate($pdo);
     return $pdo;
+}
+
+/**
+ * Database versions. schema.sql is the base (version 2); each later step runs once, in order,
+ * tracked by SQLite's user_version.
+ */
+function migrate(PDO $pdo): void
+{
+    $v = (int)$pdo->query('PRAGMA user_version')->fetchColumn();
+    $steps = [
+        2 => fn() => $pdo->exec(file_get_contents(__DIR__ . '/schema.sql')),
+        3 => fn() => $pdo->exec("
+            ALTER TABLE users ADD COLUMN account_type TEXT NOT NULL DEFAULT 'drinker';
+            ALTER TABLE users ADD COLUMN area TEXT;
+            ALTER TABLE users ADD COLUMN town TEXT;
+            ALTER TABLE users ADD COLUMN bio TEXT;
+            ALTER TABLE users ADD COLUMN avatar TEXT;
+            ALTER TABLE users ADD COLUMN session_ver INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE users ADD COLUMN password_changed_at INTEGER;
+            ALTER TABLE users ADD COLUMN last_login_at INTEGER;
+            -- pub owners claim a pub; claims are checked by hand
+            CREATE TABLE IF NOT EXISTS claims (
+              id         INTEGER PRIMARY KEY AUTOINCREMENT,
+              user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              pub_id     TEXT,
+              pub_name   TEXT,
+              role       TEXT NOT NULL,
+              phone      TEXT,
+              message    TEXT,
+              status     TEXT NOT NULL DEFAULT 'pending',
+              created_at INTEGER NOT NULL,
+              decided_at INTEGER
+            );
+            CREATE INDEX IF NOT EXISTS claims_user ON claims(user_id);
+            CREATE INDEX IF NOT EXISTS claims_pub ON claims(pub_id, status);
+            -- an approved owner's 'What's on' notice for their pub
+            CREATE TABLE IF NOT EXISTS pub_notes (
+              pub_id     TEXT PRIMARY KEY,
+              user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+              text       TEXT NOT NULL,
+              updated_at INTEGER NOT NULL
+            );
+        "),
+    ];
+    foreach ($steps as $to => $step) {
+        if ($v >= $to) continue;
+        $pdo->beginTransaction();
+        $step();
+        $pdo->exec('PRAGMA user_version = ' . $to);
+        $pdo->commit();
+        $v = $to;
+    }
 }
 
 function q(string $sql, array $args = []): PDOStatement
@@ -61,7 +108,16 @@ function start_session(): void
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
+    // Our own session folder: Ubuntu's cleanup job empties the default one after 24 minutes idle.
+    $dir = dirname(cfg('db_path')) . '/sessions';
+    if (!is_dir($dir)) mkdir($dir, 0770, true);
+    session_save_path($dir);
     ini_set('session.gc_maxlifetime', (string)(60 * 60 * 24 * 30));
+    ini_set('session.gc_probability', '1');
+    ini_set('session.gc_divisor', '200');
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.sid_length', '48');
+    ini_set('session.sid_bits_per_character', '6');
     session_start();
 }
 
@@ -70,8 +126,73 @@ function current_user(): ?array
     start_session();
     $id = $_SESSION['uid'] ?? null;
     if (!$id) return null;
-    $u = q('SELECT id, name, email, verified_at, created_at FROM users WHERE id = ?', [$id])->fetch();
-    return $u ?: null;
+    $u = q('SELECT * FROM users WHERE id = ?', [$id])->fetch();
+    // a password change or "sign out everywhere" bumps session_ver, which ends every other session
+    if (!$u || (int)$u['session_ver'] !== (int)($_SESSION['ver'] ?? -1)) {
+        $_SESSION = [];
+        return null;
+    }
+    return $u;
+}
+
+/** Start a fresh session for this user (new id, so an old cookie can't be reused). */
+function sign_in(array $u): void
+{
+    start_session();
+    session_regenerate_id(true);
+    $_SESSION['uid'] = (int)$u['id'];
+    $_SESSION['ver'] = (int)($u['session_ver'] ?? 0);
+    q('UPDATE users SET last_login_at = ? WHERE id = ?', [time(), $u['id']]);
+}
+
+/* ---------- passwords ---------- */
+
+function hash_password(string $pw): string
+{
+    return password_hash($pw, defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT);
+}
+
+/** Why a new password isn't good enough, or null if it's fine. */
+function password_problem(string $pw, string $email = '', string $name = ''): ?string
+{
+    if (strlen($pw) < 10) return 'Use at least 10 characters. A few random words work well, e.g. "pint tractor velvet moon".';
+    if (strlen($pw) > 200) return 'That password is too long.';
+    $low = strtolower($pw);
+    $local = strtolower(strtok($email, '@') ?: '');
+    if (($local !== '' && strlen($local) >= 4 && str_contains($low, $local)) || ($name !== '' && strlen($name) >= 4 && str_contains($low, strtolower($name)))) {
+        return 'Don\'t use your name or email address in your password.';
+    }
+    if (count(array_unique(str_split($pw))) < 5) return 'That password is too easy to guess. Mix it up a bit more.';
+    if (password_breached($pw)) return 'That password has appeared in a data breach elsewhere, so it isn\'t safe. Choose a different one.';
+    return null;
+}
+
+/**
+ * Checks the Have I Been Pwned list without sending the password: only the first 5 characters
+ * of its SHA-1 hash leave the server. If the service can't be reached, the check is skipped.
+ */
+function password_breached(string $pw): bool
+{
+    $sha = strtoupper(sha1($pw));
+    $ctx = stream_context_create(['http' => ['timeout' => 3, 'header' => "User-Agent: craic-online\r\nAdd-Padding: true\r\n"]]);
+    $body = @file_get_contents('https://api.pwnedpasswords.com/range/' . substr($sha, 0, 5), false, $ctx);
+    if ($body === false) return false;
+    foreach (explode("\n", $body) as $line) {
+        [$suffix, $count] = array_pad(explode(':', trim($line)), 2, '0');
+        if ($suffix === substr($sha, 5) && (int)$count > 0) return true;
+    }
+    return false;
+}
+
+/** A per-server secret (made on first use) for signing links such as claim approvals. */
+function server_secret(): string
+{
+    $f = dirname(cfg('db_path')) . '/secret.key';
+    if (!is_file($f)) {
+        file_put_contents($f, bin2hex(random_bytes(32)), LOCK_EX);
+        chmod($f, 0600);
+    }
+    return trim(file_get_contents($f));
 }
 
 /* ---------- helpers ---------- */

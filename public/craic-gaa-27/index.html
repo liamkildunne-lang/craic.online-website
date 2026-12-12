@@ -29,7 +29,7 @@
 
   <header class="site-head">
     <div class="wrap">
-      <a class="brand" href="/">☘️ <span>craic<span class="dot">.</span>online</span></a>
+      <a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>
       <button class="menu-btn" aria-label="Menu" aria-expanded="false">☰</button>
       <nav class="nav">
         <a href="/#apps">Apps</a>
@@ -41,7 +41,7 @@
     </div>
   </header>
 
-  <div class="age-strip">🔞 For over 18s only · Contains references to alcohol and pub culture</div>
+  <div class="age-strip">18+ only · Contains references to alcohol and pub culture</div>
 
   <main id="content">
     <section class="gaa-hero">
@@ -83,12 +83,12 @@
       <div class="wrap">
         <div class="section-head"><h2>What's in it</h2></div>
         <div class="features">
-          <div class="feature"><div class="ico">🏆</div><h3>Road to Sam</h3><p>A full season: National League, your provincial championship, the back door and the All-Ireland series at Croke Park.</p></div>
-          <div class="feature"><div class="ico">⚽</div><h3>Real matches</h3><p>7, 11 or 15-a-side in all 32 counties' colours, with tactics, cards, the mark, kick-outs and live commentary.</p></div>
-          <div class="feature"><div class="ico">🧑‍🎨</div><h3>Your player</h3><p>Pick your county, position and playing style, then spend skill points as your career goes on.</p></div>
-          <div class="feature"><div class="ico">🍀</div><h3>Craic Road</h3><p>An RPG stroll round a little Irish town: quests, characters, a wallet, a hunger meter and the pub.</p></div>
-          <div class="feature"><div class="ico">🏑</div><h3>Hurling too</h3><p>Hurling frees with a sliotar that flies 100m off a good strike.</p></div>
-          <div class="feature"><div class="ico">🌍</div><h3>Online duel</h3><p>Free-kick duels phone to phone against your mates, no account or server needed.</p></div>
+          <div class="feature"><div class="ico"><svg class="i"><use href="/img/icons.svg#trophy"/></svg></div><h3>Road to Sam</h3><p>A full season: National League, your provincial championship, the back door and the All-Ireland series at Croke Park.</p></div>
+          <div class="feature"><div class="ico"><svg class="i"><use href="/img/icons.svg#ball"/></svg></div><h3>Real matches</h3><p>7, 11 or 15-a-side in all 32 counties' colours, with tactics, cards, the mark, kick-outs and live commentary.</p></div>
+          <div class="feature"><div class="ico"><svg class="i"><use href="/img/icons.svg#user"/></svg></div><h3>Your player</h3><p>Pick your county, position and playing style, then spend skill points as your career goes on.</p></div>
+          <div class="feature"><div class="ico"><svg class="i"><use href="/img/icons.svg#road"/></svg></div><h3>Craic Road</h3><p>An RPG stroll round a little Irish town: quests, characters, a wallet, a hunger meter and the pub.</p></div>
+          <div class="feature"><div class="ico"><svg class="i"><use href="/img/icons.svg#stick"/></svg></div><h3>Hurling too</h3><p>Hurling frees with a sliotar that flies 100m off a good strike.</p></div>
+          <div class="feature"><div class="ico"><svg class="i"><use href="/img/icons.svg#globe"/></svg></div><h3>Online duel</h3><p>Free-kick duels phone to phone against your mates, no account or server needed.</p></div>
         </div>
         <p class="small muted" style="margin-top:28px">Craic GAA 27 is an independent fan game. It is not affiliated with or endorsed by the GAA. All players and clubs are made up.</p>
       </div>
@@ -97,44 +97,11 @@
 
   <footer class="site-foot">
     <div class="wrap">
-      <div>☘️ craic.online · © <span id="year"></span> · 18+ only</div>
+      <div>craic.online · © <span id="year"></span> · 18+ only</div>
       <div><a href="mailto:support@craic.online">support@craic.online</a> · <a href="/privacy/">Privacy</a></div>
     </div>
   </footer>
 
-  <script type="module">
-    import '/js/common.js';
-    // age gate: asked once per browser
-    const KEY = 'craic.age18';
-    const gate = document.getElementById('gate');
-    if (localStorage.getItem(KEY) !== 'yes') {
-      gate.classList.remove('hidden');
-      document.getElementById('content').setAttribute('aria-hidden', 'true');
-      document.body.style.overflow = 'hidden';
-    }
-    document.getElementById('gate-yes').addEventListener('click', () => {
-      localStorage.setItem(KEY, 'yes');
-      gate.classList.add('hidden');
-      document.getElementById('content').removeAttribute('aria-hidden');
-      document.body.style.overflow = '';
-    });
-
-    // lightbox
-    document.getElementById('gallery').addEventListener('click', (e) => {
-      const fig = e.target.closest('figure');
-      if (!fig) return;
-      const img = fig.querySelector('img');
-      const box = document.createElement('div');
-      box.className = 'lightbox';
-      box.innerHTML = `<div><img src="${img.src}" alt=""><p></p></div>`;
-      box.querySelector('img').alt = img.alt;
-      box.querySelector('p').textContent = fig.querySelector('figcaption').textContent;
-      const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
-      const onKey = (ev) => { if (ev.key === 'Escape') close(); };
-      box.addEventListener('click', close);
-      document.addEventListener('keydown', onKey);
-      document.body.append(box);
-    });
-  </script>
+  <script type="module" src="/js/gaa.js"></script>
 </body>
 </html>

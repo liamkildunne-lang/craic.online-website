@@ -12,12 +12,14 @@ QUICK=${1:-}   # --quick: skip installing packages (used by autoupdate.sh)
 if [ "$(id -u)" -ne 0 ]; then echo "Run this as root (or with sudo)."; exit 1; fi
 if [ ! -f "$SITE/public/index.html" ]; then echo "Clone the repo to $SITE first (see DEPLOY.md)."; exit 1; fi
 
+PKGS="nginx php8.3-fpm php8.3-sqlite3 php8.3-mbstring php8.3-cli php8.3-gd php8.3-curl certbot python3-certbot-nginx ufw git unattended-upgrades fail2ban sqlite3 curl"
+export DEBIAN_FRONTEND=noninteractive
+PHP_RESTART=
 if [ "$QUICK" != "--quick" ]; then
   echo "==> Installing nginx, PHP, HTTPS tools and the firewall"
-  export DEBIAN_FRONTEND=noninteractive
   apt-get update -y
-  apt-get install -y nginx php8.3-fpm php8.3-sqlite3 php8.3-mbstring php8.3-cli \
-    certbot python3-certbot-nginx ufw git unattended-upgrades fail2ban sqlite3 curl
+  apt-get install -y $PKGS
+  PHP_RESTART=1
 
   echo "==> Firewall: allow SSH and web only"
   ufw allow OpenSSH >/dev/null
@@ -27,6 +29,13 @@ if [ "$QUICK" != "--quick" ]; then
   echo "==> Automatic security updates"
   dpkg-reconfigure -f noninteractive unattended-upgrades || true
   systemctl enable --now fail2ban
+else
+  # an update may need packages that weren't on the original list
+  MISSING=$(for p in $PKGS; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done)
+  if [ -n "$MISSING" ]; then
+    echo "==> Installing $MISSING"
+    apt-get update -y && apt-get install -y $MISSING && PHP_RESTART=1
+  fi
 fi
 
 echo "==> Site files and database folder"
@@ -47,6 +56,7 @@ ln -sf /etc/nginx/sites-available/$DOMAIN /etc/nginx/sites-enabled/$DOMAIN
 rm -f /etc/nginx/sites-enabled/default
 nginx -t
 systemctl enable --now php8.3-fpm nginx
+if [ -n "$PHP_RESTART" ]; then systemctl restart php8.3-fpm; else systemctl reload php8.3-fpm; fi
 systemctl reload nginx
 
 echo "==> HTTPS certificate (free, from Let's Encrypt)"

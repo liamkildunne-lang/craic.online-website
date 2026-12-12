@@ -30,9 +30,87 @@ function need_user(bool $verified = false): array
     if ($verified && !$u['verified_at'] && mail_ready()) fail('Confirm your email address first: check your inbox for the link from noreply@craic.online.', 403);
     return $u;
 }
+const AREAS = [
+    'manchester' => 'Greater Manchester',
+    'antrim' => 'Co. Antrim',
+    'ireland' => 'Elsewhere in Ireland',
+    'uk' => 'Elsewhere in the UK',
+    'world' => 'Elsewhere in the world',
+];
+const ROLES = ['owner' => 'Owner', 'manager' => 'Manager', 'staff' => 'Staff'];
+
+function avatar_url(?string $file): ?string
+{
+    return $file ? '/api/avatars/' . $file : null;
+}
 function public_user(array $u): array
 {
-    return ['id' => (int)$u['id'], 'name' => $u['name'], 'email' => $u['email'], 'verified' => (bool)$u['verified_at'] || !mail_ready()];
+    $id = (int)$u['id'];
+    $claims = q('SELECT id, pub_id pubId, pub_name pubName, role, status, created_at createdAt FROM claims WHERE user_id = ? ORDER BY id DESC', [$id])->fetchAll();
+    return [
+        'id' => $id,
+        'name' => $u['name'],
+        'email' => $u['email'],
+        'verified' => (bool)$u['verified_at'] || !mail_ready(),
+        'emailConfirmed' => (bool)$u['verified_at'],
+        'type' => $u['account_type'] ?? 'drinker',
+        'area' => $u['area'] ?? null,
+        'town' => $u['town'] ?? null,
+        'bio' => $u['bio'] ?? null,
+        'avatar' => avatar_url($u['avatar'] ?? null),
+        'joined' => (int)$u['created_at'],
+        'passwordChanged' => isset($u['password_changed_at']) ? (int)$u['password_changed_at'] : null,
+        'claims' => array_map(fn($c) => $c + ['id' => (int)$c['id']], $claims),
+        'stats' => [
+            'pubs' => (int)q('SELECT COUNT(DISTINCT pub_id) FROM visits WHERE user_id = ?', [$id])->fetchColumn(),
+            'visits' => (int)q('SELECT COUNT(*) FROM visits WHERE user_id = ?', [$id])->fetchColumn(),
+            'ratings' => (int)q('SELECT COUNT(*) FROM ratings WHERE user_id = ?', [$id])->fetchColumn(),
+        ],
+    ];
+}
+function clean_text($v, int $max, string $what): ?string
+{
+    $t = trim(preg_replace('/\s+/u', ' ', (string)($v ?? '')));
+    if (mb_strlen($t) > $max) fail("Keep the $what under $max characters.");
+    return $t === '' ? null : $t;
+}
+function check_area($a): ?string
+{
+    if ($a === null || $a === '') return null;
+    if (!isset(AREAS[$a])) fail('Pick your area from the list.');
+    return $a;
+}
+function claim_sig(int $id, string $action): string
+{
+    return hash_hmac('sha256', "claim:$id:$action", server_secret());
+}
+/** Tell support@ about a new pub claim, with signed one-tap Approve / Reject links. */
+function notify_claim(int $claimId): void
+{
+    if (!mail_ready()) return;
+    $c = q('SELECT c.*, u.name, u.email FROM claims c JOIN users u ON u.id = c.user_id WHERE c.id = ?', [$claimId])->fetch();
+    $pub = $c['pub_id'] ? (pubs_by_id()[$c['pub_id']]['name'] ?? $c['pub_id']) : $c['pub_name'] . ' (not on the map yet)';
+    $base = rtrim(cfg('base_url'), '/');
+    $ok = "$base/api/claims/decide?id=$claimId&action=approve&sig=" . claim_sig($claimId, 'approve');
+    $no = "$base/api/claims/decide?id=$claimId&action=reject&sig=" . claim_sig($claimId, 'reject');
+    $text = "{$c['name']} <{$c['email']}> says they're the " . strtolower(ROLES[$c['role']] ?? $c['role']) . " of $pub.\n"
+        . "Phone: " . ($c['phone'] ?: '-') . "\nMessage: " . ($c['message'] ?: '-') . "\n\nCheck it (e.g. ring the pub), then:\nApprove: $ok\nReject: $no\n";
+    send_mail(cfg('support_email'), "Pub claim: $pub", $text,
+        email_html("Pub claim: $pub", "{$c['name']} ({$c['email']}) says they're the " . strtolower(ROLES[$c['role']] ?? $c['role']) . " of $pub. Phone: " . ($c['phone'] ?: '-') . ". Message: " . ($c['message'] ?: '-') . ". Check it, e.g. by ringing the pub, then approve or reject. Reject: $no", 'Approve claim', $ok),
+        $c['email']);
+}
+function pubs_by_id(): array
+{
+    static $by = null;
+    if ($by === null) {
+        $by = [];
+        foreach (json_decode(file_get_contents(__DIR__ . '/../track/pubs.json'), true) as $p) $by[$p['id']] = $p;
+    }
+    return $by;
+}
+function is_owner(int $uid, string $pid): bool
+{
+    return (bool)q("SELECT 1 FROM claims WHERE user_id = ? AND pub_id = ? AND status = 'approved'", [$uid, $pid])->fetch();
 }
 function pub_ids(): array
 {
@@ -101,20 +179,36 @@ try {
             if ($method !== 'POST') fail('Use POST.', 405);
             if (rate_limited('signup:' . client_ip(), 5, 3600)) fail('Too many sign-ups from here. Try again later.', 429);
             $b = body();
-            $name = trim((string)($b['name'] ?? ''));
+            $name = clean_text($b['name'] ?? '', 40, 'name') ?? '';
             $email = strtolower(trim((string)($b['email'] ?? '')));
             $pw = (string)($b['password'] ?? '');
-            if ($name === '' || mb_strlen($name) > 40) fail('Enter a name of up to 40 characters.');
-            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) fail('Enter a valid email address.');
-            if (strlen($pw) < 8) fail('Your password needs at least 8 characters.');
+            $type = ($b['type'] ?? 'drinker') === 'owner' ? 'owner' : 'drinker';
+            if (mb_strlen($name) < 2) fail('Enter your name (at least 2 characters).');
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) fail('Enter a valid email address.');
+            if (empty($b['over18'])) fail('Craic Online is for over 18s only. Tick the box to confirm your age.');
+            $area = check_area($b['area'] ?? null);
+            $town = clean_text($b['town'] ?? '', 60, 'town');
+            if ($p = password_problem($pw, $email, $name)) fail($p);
+            $claim = null;
+            if ($type === 'owner') {
+                $pubId = (string)($b['pubId'] ?? '');
+                $pubName = clean_text($b['pubName'] ?? '', 80, 'pub name');
+                if ($pubId !== '' && !isset(pubs_by_id()[$pubId])) fail('Pick your pub from the list.');
+                if ($pubId === '' && !$pubName) fail('Tell us which pub is yours.');
+                $role = (string)($b['role'] ?? 'owner');
+                if (!isset(ROLES[$role])) fail('Pick your role at the pub.');
+                $claim = [$pubId ?: null, $pubId ? null : $pubName, $role, clean_text($b['phone'] ?? '', 30, 'phone number')];
+            }
             if (q('SELECT 1 FROM users WHERE email = ?', [$email])->fetch()) fail('There\'s already an account with that email. Sign in, or reset your password.', 409);
-            q('INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, ?)',
-                [$name, $email, password_hash($pw, PASSWORD_DEFAULT), now()]);
+            q('INSERT INTO users (name, email, password_hash, created_at, account_type, area, town, password_changed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                [$name, $email, hash_password($pw), now(), $type, $area, $town, now()]);
             $u = q('SELECT * FROM users WHERE id = ?', [db()->lastInsertId()])->fetch();
+            if ($claim) {
+                q('INSERT INTO claims (user_id, pub_id, pub_name, role, phone, created_at) VALUES (?, ?, ?, ?, ?, ?)', [$u['id'], ...$claim, now()]);
+                notify_claim((int)db()->lastInsertId());
+            }
             $sent = send_link($u, 'verify');
-            start_session();
-            session_regenerate_id(true);
-            $_SESSION['uid'] = (int)$u['id'];
+            sign_in($u);
             out(['user' => public_user($u), 'emailSent' => $sent, 'emailReady' => mail_ready()]);
 
         case 'login':
@@ -125,13 +219,15 @@ try {
                 fail('Too many attempts. Wait 15 minutes and try again.', 429);
             }
             $u = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
-            if (!$u || !password_verify((string)($b['password'] ?? ''), $u['password_hash'])) fail('Wrong email or password.', 401);
-            if (password_needs_rehash($u['password_hash'], PASSWORD_DEFAULT)) {
-                q('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash((string)$b['password'], PASSWORD_DEFAULT), $u['id']]);
+            if (!$u) {
+                password_verify('x', hash_password('timing-equaliser')); // takes as long as a real check, so nobody can tell which emails have accounts
+                fail('Wrong email or password.', 401);
             }
-            start_session();
-            session_regenerate_id(true);
-            $_SESSION['uid'] = (int)$u['id'];
+            if (!password_verify((string)($b['password'] ?? ''), $u['password_hash'])) fail('Wrong email or password.', 401);
+            if (password_needs_rehash($u['password_hash'], defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT)) {
+                q('UPDATE users SET password_hash = ? WHERE id = ?', [hash_password((string)$b['password']), $u['id']]);
+            }
+            sign_in($u);
             out(['user' => public_user($u)]);
 
         case 'logout':
@@ -145,9 +241,7 @@ try {
             $u = use_token((string)(body()['token'] ?? ''), 'verify');
             if (!$u) fail('That link has expired or was already used. Sign in and send a new one.');
             q('UPDATE users SET verified_at = ? WHERE id = ? AND verified_at IS NULL', [now(), $u['id']]);
-            start_session();
-            session_regenerate_id(true);
-            $_SESSION['uid'] = (int)$u['id'];
+            sign_in(q('SELECT * FROM users WHERE id = ?', [$u['id']])->fetch());
             out(['user' => public_user(current_user())]);
 
         case 'resend':
@@ -169,19 +263,138 @@ try {
         case 'reset':
             if ($method !== 'POST') fail('Use POST.', 405);
             $b = body();
-            if (strlen((string)($b['password'] ?? '')) < 8) fail('Your password needs at least 8 characters.');
-            $u = use_token((string)($b['token'] ?? ''), 'reset');
-            if (!$u) fail('That link has expired or was already used. Ask for a new one.');
-            q('UPDATE users SET password_hash = ?, verified_at = COALESCE(verified_at, ?) WHERE id = ?',
-                [password_hash((string)$b['password'], PASSWORD_DEFAULT), now(), $u['id']]);
-            start_session();
-            session_regenerate_id(true);
-            $_SESSION['uid'] = (int)$u['id'];
+            $row = q('SELECT u.* FROM tokens t JOIN users u ON u.id = t.user_id WHERE t.token = ? AND t.kind = ? AND t.expires_at >= ?',
+                [hash('sha256', (string)($b['token'] ?? '')), 'reset', now()])->fetch();
+            if (!$row) fail('That link has expired or was already used. Ask for a new one.');
+            if ($p = password_problem((string)($b['password'] ?? ''), $row['email'], $row['name'])) fail($p);
+            $u = use_token((string)$b['token'], 'reset');
+            // a new password signs out every other device
+            q('UPDATE users SET password_hash = ?, verified_at = COALESCE(verified_at, ?), session_ver = session_ver + 1, password_changed_at = ? WHERE id = ?',
+                [hash_password((string)$b['password']), now(), now(), $u['id']]);
+            sign_in(q('SELECT * FROM users WHERE id = ?', [$u['id']])->fetch());
+            out(['user' => public_user(current_user())]);
+
+        case 'profile':
+            $u = need_user();
+            if ($method !== 'POST') fail('Use POST.', 405);
+            $b = body();
+            $name = clean_text($b['name'] ?? '', 40, 'name') ?? '';
+            if (mb_strlen($name) < 2) fail('Enter your name (at least 2 characters).');
+            q('UPDATE users SET name = ?, area = ?, town = ?, bio = ? WHERE id = ?',
+                [$name, check_area($b['area'] ?? null), clean_text($b['town'] ?? '', 60, 'town'), clean_text($b['bio'] ?? '', 160, 'bio'), $u['id']]);
+            out(['user' => public_user(current_user())]);
+
+        case 'avatar':
+            $u = need_user();
+            $dir = dirname(cfg('db_path')) . '/avatars';
+            $old = $u['avatar'] ? $dir . '/' . basename($u['avatar']) : null;
+            if ($method === 'DELETE') {
+                q('UPDATE users SET avatar = NULL WHERE id = ?', [$u['id']]);
+                if ($old && is_file($old)) unlink($old);
+                out(['user' => public_user(current_user())]);
+            }
+            if ($method !== 'POST') fail('Use POST.', 405);
+            if (rate_limited('avatar:' . $u['id'], 20, 3600)) fail('Too many picture changes. Try again later.', 429);
+            $raw = file_get_contents('php://input', false, null, 0, 3_000_001);
+            if ($raw === false || strlen($raw) < 100) fail('Choose a picture.');
+            if (strlen($raw) > 3_000_000) fail('That picture is too big. Try a smaller one.');
+            $info = @getimagesizefromstring($raw);
+            if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP, IMAGETYPE_GIF], true)) fail('That isn\'t a picture we can use. Try a JPG or PNG.');
+            if ($info[0] * $info[1] > 40_000_000) fail('That picture is too big. Try a smaller one.');
+            $src = @imagecreatefromstring($raw);
+            if (!$src) fail('That picture couldn\'t be read. Try another one.');
+            // Re-draw it as a fresh 320x320 square: this strips location data and anything hidden in the file.
+            $w = imagesx($src); $h = imagesy($src); $side = min($w, $h);
+            $dst = imagecreatetruecolor(320, 320);
+            imagecopyresampled($dst, $src, 0, 0, intdiv($w - $side, 2), intdiv($h - $side, 2), 320, 320, $side, $side);
+            if (!is_dir($dir)) mkdir($dir, 0770, true);
+            $file = 'u' . $u['id'] . '-' . bin2hex(random_bytes(8)) . '.webp';
+            if (!imagewebp($dst, "$dir/$file", 82)) fail('Couldn\'t save the picture. Try again.', 500);
+            q('UPDATE users SET avatar = ? WHERE id = ?', [$file, $u['id']]);
+            if ($old && is_file($old)) unlink($old);
+            out(['user' => public_user(current_user())]);
+
+        case 'avatars':
+            // GET /api/avatars/{file}: profile pictures (stored outside the web root)
+            $file = basename((string)($parts[1] ?? ''));
+            $path = dirname(cfg('db_path')) . '/avatars/' . $file;
+            if (!preg_match('/^u\d+-[0-9a-f]{16}\.webp$/', $file) || !is_file($path)) fail('Not found.', 404);
+            header_remove('Cache-Control');
+            header('Content-Type: image/webp');
+            header('Cache-Control: public, max-age=31536000, immutable');
+            header('Content-Length: ' . filesize($path));
+            readfile($path);
+            exit;
+
+        case 'password':
+            $u = need_user();
+            if ($method !== 'POST') fail('Use POST.', 405);
+            $b = body();
+            if (rate_limited('pwchange:' . $u['id'], 10, 3600)) fail('Too many attempts. Try again later.', 429);
+            if (!password_verify((string)($b['current'] ?? ''), $u['password_hash'])) fail('Your current password isn\'t right.', 403);
+            if ($p = password_problem((string)($b['password'] ?? ''), $u['email'], $u['name'])) fail($p);
+            q('UPDATE users SET password_hash = ?, session_ver = session_ver + 1, password_changed_at = ? WHERE id = ?',
+                [hash_password((string)$b['password']), now(), $u['id']]);
+            sign_in(q('SELECT * FROM users WHERE id = ?', [$u['id']])->fetch());
+            out(['user' => public_user(current_user())]);
+
+        case 'email':
+            $u = need_user();
+            if ($method !== 'POST') fail('Use POST.', 405);
+            $b = body();
+            if (rate_limited('emailchange:' . $u['id'], 5, 3600)) fail('Too many attempts. Try again later.', 429);
+            if (!password_verify((string)($b['password'] ?? ''), $u['password_hash'])) fail('Your password isn\'t right.', 403);
+            $email = strtolower(trim((string)($b['email'] ?? '')));
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) fail('Enter a valid email address.');
+            if ($email === $u['email']) out(['user' => public_user($u)]);
+            if (q('SELECT 1 FROM users WHERE email = ?', [$email])->fetch()) fail('Another account already uses that email.', 409);
+            q('UPDATE users SET email = ?, verified_at = NULL WHERE id = ?', [$email, $u['id']]);
+            $u = current_user();
+            send_link($u, 'verify');
+            out(['user' => public_user($u), 'emailReady' => mail_ready()]);
+
+        case 'logout-others':
+            $u = need_user();
+            if ($method !== 'POST') fail('Use POST.', 405);
+            q('UPDATE users SET session_ver = session_ver + 1 WHERE id = ?', [$u['id']]);
+            sign_in(q('SELECT * FROM users WHERE id = ?', [$u['id']])->fetch());
+            out(['ok' => true]);
+
+        case 'claims':
+            if (($parts[1] ?? '') === 'decide') {
+                // One-tap link from the email to support@ (signed, so only that email can approve).
+                $id = (int)($_GET['id'] ?? 0);
+                $action = (string)($_GET['action'] ?? '');
+                header('Content-Type: text/html; charset=utf-8');
+                $page = fn($msg) => exit('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pub claim</title><body style="font-family:system-ui;max-width:520px;margin:60px auto;padding:0 20px"><h1>Pub claim</h1><p>' . htmlspecialchars($msg) . '</p><p><a href="/">craic.online</a></p>');
+                if (!in_array($action, ['approve', 'reject'], true) || !hash_equals(claim_sig($id, $action), (string)($_GET['sig'] ?? ''))) $page('That link isn\'t valid.');
+                $c = q('SELECT * FROM claims WHERE id = ?', [$id])->fetch();
+                if (!$c) $page('That claim no longer exists (the account may have been deleted).');
+                q('UPDATE claims SET status = ?, decided_at = ? WHERE id = ?', [$action === 'approve' ? 'approved' : 'rejected', now(), $id]);
+                $pub = $c['pub_id'] ? (pubs_by_id()[$c['pub_id']]['name'] ?? $c['pub_id']) : $c['pub_name'];
+                $page($action === 'approve' ? "Approved: they're now shown as the " . strtolower(ROLES[$c['role']]) . " of $pub." : "Rejected the claim for $pub.");
+            }
+            $u = need_user();
+            if ($method !== 'POST') fail('Use POST.', 405);
+            if (rate_limited('claim:' . $u['id'], 5, 86400)) fail('You\'ve sent a few claims today. Try again tomorrow, or email support@craic.online.', 429);
+            $b = body();
+            $pubId = (string)($b['pubId'] ?? '');
+            $pubName = clean_text($b['pubName'] ?? '', 80, 'pub name');
+            if ($pubId !== '' && !isset(pubs_by_id()[$pubId])) fail('Pick your pub from the list.');
+            if ($pubId === '' && !$pubName) fail('Tell us which pub is yours.');
+            $role = (string)($b['role'] ?? 'owner');
+            if (!isset(ROLES[$role])) fail('Pick your role at the pub.');
+            if ($pubId && q("SELECT 1 FROM claims WHERE user_id = ? AND pub_id = ? AND status IN ('pending','approved')", [$u['id'], $pubId])->fetch()) fail('You\'ve already claimed that pub.');
+            q('INSERT INTO claims (user_id, pub_id, pub_name, role, phone, message, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                [$u['id'], $pubId ?: null, $pubId ? null : $pubName, $role, clean_text($b['phone'] ?? '', 30, 'phone number'), clean_text($b['message'] ?? '', 500, 'message'), now()]);
+            notify_claim((int)db()->lastInsertId());
+            q("UPDATE users SET account_type = 'owner' WHERE id = ?", [$u['id']]);
             out(['user' => public_user(current_user())]);
 
         case 'account':
             $u = need_user();
             if ($method === 'DELETE') {
+                if ($u['avatar']) @unlink(dirname(cfg('db_path')) . '/avatars/' . basename($u['avatar']));
                 q('DELETE FROM users WHERE id = ?', [$u['id']]);
                 start_session();
                 $_SESSION = [];
@@ -243,7 +456,7 @@ try {
             if ($sub === '' && $method === 'GET') {
                 $agg = q('SELECT COUNT(*) n, AVG(pint) pint, AVG(atmosphere) atmosphere, AVG(food_staff) foodStaff, AVG(craic) craic, AVG(NULLIF(price,0)) price FROM ratings WHERE pub_id = ?', [$pid])->fetch();
                 $cv = q('SELECT COUNT(*) n, AVG(level) lvl FROM craic_votes WHERE pub_id = ? AND night = ?', [$pid, $night])->fetch();
-                $comments = q('SELECT u.name, r.comment, r.at, (r.pint + r.atmosphere + r.food_staff + r.craic) * 2.5 pct
+                $comments = q('SELECT u.id uid, u.name, u.avatar, u.area, u.town, r.comment, r.at, (r.pint + r.atmosphere + r.food_staff + r.craic) * 2.5 pct
                                FROM ratings r JOIN users u ON u.id = r.user_id
                                WHERE r.pub_id = ? AND r.comment IS NOT NULL AND r.comment <> \'\' ORDER BY r.at DESC LIMIT 20', [$pid])->fetchAll();
                 $mine = $uid ? q('SELECT pint, atmosphere, food_staff foodStaff, craic, price, comment, at FROM ratings WHERE user_id = ? AND pub_id = ?', [$uid, $pid])->fetch() : null;
@@ -260,7 +473,12 @@ try {
                     'pct' => pub_ids()[$pid] ? 100 : ($n ? (int)round(((float)$agg['pint'] + $agg['atmosphere'] + $agg['foodStaff'] + $agg['craic']) / 4 * 10) : null),
                     'craic' => (int)$cv['n'] ? (int)round((float)$cv['lvl']) : null,
                     'craicVotes' => (int)$cv['n'],
-                    'comments' => array_map(fn($c) => ['name' => $c['name'], 'comment' => $c['comment'], 'at' => (int)$c['at'], 'pct' => (int)round((float)$c['pct'])], $comments),
+                    'comments' => array_map(fn($c) => ['name' => $c['name'], 'avatar' => avatar_url($c['avatar']), 'where' => $c['town'] ?: (AREAS[$c['area']] ?? null),
+                        'owner' => is_owner((int)$c['uid'], $pid), 'comment' => $c['comment'], 'at' => (int)$c['at'], 'pct' => (int)round((float)$c['pct'])], $comments),
+                    'owners' => q("SELECT u.name, u.avatar, c.role FROM claims c JOIN users u ON u.id = c.user_id WHERE c.pub_id = ? AND c.status = 'approved'", [$pid])->fetchAll(),
+                    'note' => q('SELECT text, updated_at updatedAt FROM pub_notes WHERE pub_id = ?', [$pid])->fetch() ?: null,
+                    'iOwn' => $uid ? is_owner($uid, $pid) : false,
+                    'myClaim' => $uid ? (q('SELECT status FROM claims WHERE user_id = ? AND pub_id = ? ORDER BY id DESC LIMIT 1', [$uid, $pid])->fetchColumn() ?: null) : null,
                     'mine' => $mine ?: null,
                     'myCraic' => $myVote === false ? null : (int)$myVote,
                     'visits' => $visits,
@@ -286,6 +504,19 @@ try {
                 if ($level < 0 || $level > 90) fail('Craic goes from 0 to 90.');
                 q('DELETE FROM craic_votes WHERE user_id = ? AND pub_id = ? AND night = ?', [$u['id'], $pid, $night]);
                 q('INSERT INTO craic_votes (user_id, pub_id, night, level, at) VALUES (?, ?, ?, ?, ?)', [$u['id'], $pid, $night, $level, now()]);
+                out(['ok' => true]);
+            }
+
+            if ($sub === 'note' && $method === 'POST') {
+                $u = need_user();
+                if (!is_owner((int)$u['id'], $pid)) fail('Only the pub\'s approved owner or staff can post here.', 403);
+                $text = trim((string)(body()['text'] ?? ''));
+                if (mb_strlen($text) > 600) fail('Keep it under 600 characters.');
+                if ($text === '') q('DELETE FROM pub_notes WHERE pub_id = ?', [$pid]);
+                else {
+                    q('DELETE FROM pub_notes WHERE pub_id = ?', [$pid]);
+                    q('INSERT INTO pub_notes (pub_id, user_id, text, updated_at) VALUES (?, ?, ?, ?)', [$pid, $u['id'], $text, now()]);
+                }
                 out(['ok' => true]);
             }
 

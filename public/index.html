@@ -15,7 +15,7 @@
 <body>
   <header class="site-head">
     <div class="wrap">
-      <a class="brand" href="/">☘️ <span>craic<span class="dot">.</span>online</span></a>
+      <a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>
       <button class="menu-btn" aria-label="Menu" aria-expanded="false">☰</button>
       <nav class="nav">
         <a href="/#apps">Apps</a>
@@ -53,7 +53,7 @@
               <div>
                 <strong>Craic Bar</strong>
                 <div class="meter"><i></i></div>
-                <div>☘️ The craic was 90! ☘️</div>
+                <div>The craic was 90!</div>
               </div>
             </div>
             <div class="body">
@@ -104,10 +104,10 @@
           <h2>How Craic Track scores a pub</h2>
         </div>
         <div class="features">
-          <div class="feature"><div class="ico">🍺</div><h3>The pint</h3><p>How good was the Guinness? Scored 1 to 10.</p></div>
-          <div class="feature"><div class="ico">🎻</div><h3>Atmosphere &amp; music</h3><p>Trad session, jukebox or dead quiet.</p></div>
-          <div class="feature"><div class="ico">🍲</div><h3>Food &amp; staff</h3><p>The welcome, the service and the stew.</p></div>
-          <div class="feature"><div class="ico">☘️</div><h3>Craic</h3><p>The four scores average out to a <strong>% of Lily's</strong>. Lily's is always 100%.</p></div>
+          <div class="feature"><div class="ico"><svg class="i"><use href="/img/icons.svg#pint"/></svg></div><h3>The pint</h3><p>How good was the Guinness? Scored 1 to 10.</p></div>
+          <div class="feature"><div class="ico"><svg class="i"><use href="/img/icons.svg#music"/></svg></div><h3>Atmosphere &amp; music</h3><p>Trad session, jukebox or dead quiet.</p></div>
+          <div class="feature"><div class="ico"><svg class="i"><use href="/img/icons.svg#plate"/></svg></div><h3>Food &amp; staff</h3><p>The welcome, the service and the stew.</p></div>
+          <div class="feature"><div class="ico"><svg class="i"><use href="/img/icons.svg#spark"/></svg></div><h3>Craic</h3><p>The four scores average out to a <strong>% of Lily's</strong>. Lily's is always 100%.</p></div>
         </div>
       </div>
     </section>
@@ -135,29 +135,11 @@
 
   <footer class="site-foot">
     <div class="wrap">
-      <div>☘️ craic.online · © <span id="year"></span></div>
+      <div>craic.online · © <span id="year"></span></div>
       <div><a href="mailto:support@craic.online">support@craic.online</a> · <a href="/privacy/">Privacy</a></div>
     </div>
   </footer>
 
-  <script type="module">
-    import { api, showMsg } from '/js/common.js';
-    const f = document.getElementById('contact-form');
-    const out = document.getElementById('c-out');
-    f.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const btn = f.querySelector('button');
-      btn.disabled = true;
-      try {
-        await api('contact', { method: 'POST', body: Object.fromEntries(new FormData(f)) });
-        f.reset();
-        showMsg(out, 'Thanks! Your message is on its way to support@craic.online.', true);
-      } catch (err) {
-        showMsg(out, err.message);
-      } finally {
-        btn.disabled = false;
-      }
-    });
-  </script>
+  <script type="module" src="/js/home.js"></script>
 </body>
 </html>

@@ -1,13 +1,14 @@
 // Craic Track on the web: the map, the pub list, pub pages with ratings / Craic Bar / visits, and "My pubs".
-import { api, me, esc } from '/js/common.js';
+import { api, me, esc, avatarHtml } from '/js/common.js';
+const icon = (n) => `<svg class="i" aria-hidden="true"><use href="/img/icons.svg#${n}"/></svg>`;
 
 const MAX_CRAIC = 90;
 const CRAIC_LEVELS = [
-  { level: 10, label: 'Dead', emoji: '😴' },
-  { level: 30, label: 'Grand', emoji: '🙂' },
-  { level: 55, label: 'Good craic', emoji: '🍻' },
-  { level: 75, label: 'Mighty', emoji: '🎻' },
-  { level: 90, label: 'Ninety!', emoji: '☘️' },
+  { level: 10, label: 'Dead' },
+  { level: 30, label: 'Grand' },
+  { level: 55, label: 'Good' },
+  { level: 75, label: 'Mighty' },
+  { level: 90, label: 'Ninety' },
 ];
 const REGIONS = [
   { key: 'all', label: 'Everywhere', center: [54.1, -4.2], zoom: 7 },
@@ -15,10 +16,10 @@ const REGIONS = [
   { key: 'antrim', label: 'Co. Antrim', center: [54.72, -6.15], zoom: 9 },
 ];
 const SCORES = [
-  ['pint', 'The pint 🍺'],
-  ['atmosphere', 'Atmosphere & music 🎻'],
-  ['foodStaff', 'Food & staff 🍲'],
-  ['craic', 'Craic ☘️'],
+  ['pint', 'The pint'],
+  ['atmosphere', 'Atmosphere & music'],
+  ['foodStaff', 'Food & staff'],
+  ['craic', 'Craic'],
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -54,7 +55,7 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
 const markers = new Map();
 
 function pinIcon(p) {
-  if (p.benchmark) return L.divIcon({ className: '', html: '<div class="lilys-pin">⭐</div>', iconSize: [26, 26], iconAnchor: [13, 13] });
+  if (p.benchmark) return L.divIcon({ className: '', html: '<div class="lilys-pin">L</div>', iconSize: [26, 26], iconAnchor: [13, 13] });
   const cls = ['pub-pin', been(p) && 'been', (craicOf(p) ?? 0) >= 75 && 'hot', state.selected === p.id && 'sel'].filter(Boolean).join(' ');
   return L.divIcon({ className: '', html: `<div class="${cls}"></div>`, iconSize: [18, 18], iconAnchor: [9, 9] });
 }
@@ -97,7 +98,7 @@ function renderList() {
     const c = craicOf(p);
     const dist = state.here ? ` · ${km(state.here, p).toFixed(1)} km` : '';
     return `<li tabindex="0" data-id="${esc(p.id)}">
-      <div class="pin ${p.benchmark ? 'lilys' : been(p) ? 'been' : ''}">${p.benchmark ? '⭐' : been(p) ? '✓' : '🍺'}</div>
+      <div class="pin ${p.benchmark ? 'lilys' : been(p) ? 'been' : ''}">${p.benchmark ? 'L' : been(p) ? icon('check') : icon('pint')}</div>
       <div class="main"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.town || p.address)}${dist}</div></div>
       <div class="score">${esc(pctLabel(p))}${c != null ? `<span class="c">Craic ${c}/90</span>` : ''}</div>
     </li>`;
@@ -180,7 +181,7 @@ function top(p) {
   ].filter(Boolean).join('');
   return `<div class="top">
     <button class="back" id="back">← Back</button>
-    <h2>${p.benchmark ? '⭐ ' : ''}${esc(p.name)}</h2>
+    <h2>${esc(p.name)}</h2>
     <div class="addr">${esc(p.address || p.town)}</div>
   </div>
   <div class="block links">${links}</div>`;
@@ -200,16 +201,25 @@ function renderPub(p, d) {
     <div class="muted small">${p.benchmark ? 'Lily\'s, Glenavy: the benchmark every pub is measured against' : d.pct == null ? 'Not rated yet. Be the first!' : `of Lily's · from ${d.ratings} rating${d.ratings === 1 ? '' : 's'}`}</div>
     ${d.avg ? `<div class="bars">${SCORES.map(([k, label]) => `<span>${label}</span><div class="bar"><i style="width:${d.avg[k] * 10}%"></i></div><b>${d.avg[k]}</b>`).join('')}</div>
       ${d.avg.price ? `<p class="small" style="margin-top:10px">Average pint: <b>£${d.avg.price.toFixed(2)}</b></p>` : ''}` : ''}
+    ${d.owners.length ? `<p class="small" style="margin:12px 0 0;display:flex;gap:8px;align-items:center">${d.owners.map((o) => avatarHtml(o, 'sm')).join('')}<span>Run by ${d.owners.map((o) => esc(o.name)).join(' & ')}</span><span class="pill green">Verified</span></p>` : ''}
     ${p.source ? `<p class="small muted" style="margin-top:10px">Listed from: ${esc(p.source)}</p>` : ''}
+    ${!d.owners.length && !d.myClaim ? `<p class="small muted" style="margin:10px 0 0">Run this pub? <a href="/account/?mode=signup">Claim it</a> to post what's on.</p>` : d.myClaim === 'pending' ? '<p class="small muted" style="margin:10px 0 0">Your claim for this pub is being checked.</p>' : ''}
   </div>
+
+  ${d.note || d.iOwn ? `<div class="block whats-on">
+    <h3>What's on</h3>
+    ${d.note ? `<p style="white-space:pre-line;margin:0">${esc(d.note.text)}</p><p class="small muted" style="margin:6px 0 0">From the pub · ${new Date(d.note.updatedAt * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</p>` : ''}
+    ${d.iOwn ? `<form id="note" style="margin-top:10px"><textarea name="text" maxlength="600" placeholder="Trad session Thursday 9pm, all matches shown, quiz Sunday…" style="min-height:80px">${esc(d.note?.text || '')}</textarea>
+      <div class="form-actions"><button class="btn green small" type="submit">Update what's on</button><span class="small muted" id="note-out"></span></div></form>` : ''}
+  </div>` : ''}
 
   <div class="block">
     <h3>Craic Bar <span class="muted small" style="font-weight:600;float:right">${c == null ? 'No craic reported tonight' : `${v} / ${MAX_CRAIC}`}</span></h3>
     <div class="craic-track"><i style="width:${(v / MAX_CRAIC) * 100}%;background:${craicColour(v)}"></i></div>
-    ${v >= MAX_CRAIC ? '<div class="ninety">☘️ The craic was 90! ☘️</div>' : ''}
+    ${v >= MAX_CRAIC ? '<div class="ninety">The craic was 90!</div>' : ''}
     <p class="small muted" style="margin-top:6px">${d.craicVotes ? `${d.craicVotes} report${d.craicVotes === 1 ? '' : 's'} tonight · resets at 6am` : 'Resets every night at 6am'}</p>
     ${u && u.verified ? `<b class="small">How's the craic right now?</b>
-      <div class="craic-btns" id="craic-btns">${CRAIC_LEVELS.map((l) => `<button data-l="${l.level}" aria-pressed="${d.myCraic === l.level}"><b>${l.emoji}</b>${l.label}</button>`).join('')}</div>` : signin('report the craic')}
+      <div class="craic-btns" id="craic-btns">${CRAIC_LEVELS.map((l) => `<button data-l="${l.level}" aria-pressed="${d.myCraic === l.level}"><b>${l.level}</b>${l.label}</button>`).join('')}</div>` : signin('report the craic')}
   </div>
 
   <div class="block">
@@ -229,7 +239,7 @@ function renderPub(p, d) {
     <h3>I've been here ${d.visits.length ? `<span class="muted small">(${d.visits.length} visit${d.visits.length === 1 ? '' : 's'})</span>` : ''}</h3>
     ${u ? `<form id="visit">
       <div class="row" style="display:flex;gap:8px"><input type="date" name="day" value="${today()}" max="${today()}" aria-label="Date of visit" style="flex:1">
-      <button class="btn green small" type="submit">✓ Log visit</button></div>
+      <button class="btn green small" type="submit">Log visit</button></div>
       <textarea name="note" placeholder="A note about the night (optional)" maxlength="1000" style="min-height:60px;margin-top:8px"></textarea>
     </form>
     <div style="margin-top:10px">${d.visits.map((x) => `<div class="visit"><span class="when">${esc(fmtDay(x.day))}</span>
@@ -239,7 +249,10 @@ function renderPub(p, d) {
 
   <div class="block">
     <h3>What people say</h3>
-    ${d.comments.length ? d.comments.map((x) => `<div class="comment"><span class="who">${esc(x.name)}</span> <span class="muted small">· ${x.pct}% of Lily's · ${new Date(x.at * 1000).toLocaleDateString('en-GB')}</span><div>${esc(x.comment)}</div></div>`).join('') : '<p class="muted small">No comments yet.</p>'}
+    ${d.comments.length ? d.comments.map((x) => `<div class="comment">${avatarHtml(x, 'sm')}<div>
+      <span class="who">${esc(x.name)}</span>${x.owner ? ' <span class="pill green">Works here</span>' : ''}
+      <div class="muted small">${[x.where, `${x.pct}% of Lily's`, new Date(x.at * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })].filter(Boolean).map(esc).join(' · ')}</div>
+      <div>${esc(x.comment)}</div></div></div>`).join('') : '<p class="muted small">No comments yet.</p>'}
   </div>`;
 
   $('back').onclick = () => { history.pushState(null, '', '/track/'); state.selected = null; drawMarkers(); document.title = 'Craic Track · Irish pubs, rated against Lily\'s'; setTab(lastListTab); if (mobile()) window.scrollTo(0, listScroll); };
@@ -249,6 +262,12 @@ function renderPub(p, d) {
     if (!b) return;
     try { await api(`pubs/${encodeURIComponent(p.id)}/craic`, { method: 'POST', body: { level: +b.dataset.l } }); await refresh(p.id); }
     catch (err) { alert(err.message); }
+  });
+
+  $('note')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { await api(`pubs/${encodeURIComponent(p.id)}/note`, { method: 'POST', body: { text: e.target.elements.text.value } }); await refresh(p.id); }
+    catch (err) { $('note-out').textContent = err.message; }
   });
 
   const rate = $('rate');
@@ -316,7 +335,7 @@ async function renderMine() {
     <h3>Your rankings</h3>
     ${d.ratings.length ? `<ul class="list">${d.ratings.map((r, i) => { const p = state.byId.get(r.pubId); return p ? `<li tabindex="0" data-id="${esc(p.id)}"><div class="pin">${i + 1}</div><div class="main"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.town)}</div></div><div class="score">${r.pct}% of Lily's</div></li>` : ''; }).join('')}</ul>` : '<p class="muted small">You haven\'t rated any pubs yet.</p>'}
     <h3 style="margin-top:18px">Recent visits</h3>
-    ${d.visits.length ? `<ul class="list">${d.visits.slice(0, 30).map((v) => { const p = state.byId.get(v.pubId); return p ? `<li tabindex="0" data-id="${esc(p.id)}"><div class="pin been">✓</div><div class="main"><div class="name">${esc(p.name)}</div><div class="sub">${esc(fmtDay(v.day))}${v.note ? ' · ' + esc(v.note) : ''}</div></div></li>` : ''; }).join('')}</ul>` : '<p class="muted small">No visits logged yet. Open a pub and tap "Log visit".</p>'}
+    ${d.visits.length ? `<ul class="list">${d.visits.slice(0, 30).map((v) => { const p = state.byId.get(v.pubId); return p ? `<li tabindex="0" data-id="${esc(p.id)}"><div class="pin been">${icon('check')}</div><div class="main"><div class="name">${esc(p.name)}</div><div class="sub">${esc(fmtDay(v.day))}${v.note ? ' · ' + esc(v.note) : ''}</div></div></li>` : ''; }).join('')}</ul>` : '<p class="muted small">No visits logged yet. Open a pub and tap "Log visit".</p>'}
   </div>`;
   for (const ul of el.querySelectorAll('.list')) ul.addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openPub(li.dataset.id); });
 }
