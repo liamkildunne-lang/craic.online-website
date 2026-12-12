@@ -227,7 +227,7 @@ async function openPub(id, { push = true } = {}) {
   if (state.selected !== id) return;
   renderPub(p, d);
 }
-function top(p, cover = null) {
+function top(p, cover = null, canManage = false) {
   const links = [
     p.website && `<a href="${esc(p.website)}" target="_blank" rel="noopener">Website ↗</a>`,
     p.phone && `<a href="tel:${esc(p.phone)}">${esc(p.phone)}</a>`,
@@ -235,9 +235,10 @@ function top(p, cover = null) {
     `<a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">Directions ↗</a>`,
   ].filter(Boolean).join('');
   const thumb = cover || (state.stats[p.id]?.cover ? { thumb: state.stats[p.id].cover } : null);
-  return `<div class="top${thumb ? ' has-cover' : ''}">
+  return `<div class="top${thumb || canManage ? ' has-cover' : ''}">
     <button class="back" id="back">← Back</button>
-    ${thumb ? `<button class="cover" id="cover" aria-label="Open the main photo"><img src="${esc(thumb.full || thumb.thumb)}" alt=""></button>` : ''}
+    ${thumb ? `<button class="cover" id="cover" aria-label="Open the main photo"><img src="${esc(thumb.full || thumb.thumb)}" alt=""></button>`
+      : canManage ? `<label class="cover add" aria-label="Add the main photo">${icon('camera')}<span>Add photo</span><input type="file" id="cover-file" accept="image/*" hidden></label>` : ''}
     <h2>${esc(p.name)}</h2>
     <div class="addr">${esc(p.address || p.town)}</div>
   </div>
@@ -252,7 +253,7 @@ function renderPub(p, d) {
     : !u.verified ? `<div class="signin-note">Confirm your email to ${what}. Check your inbox for a link from noreply@craic.online, or <a href="/account/">resend it</a>.</div>` : '');
   const mine = d.mine || { pint: 7, atmosphere: 7, foodStaff: 7, craic: 7, price: '', comment: '' };
 
-  $('p-pub').innerHTML = `${top(p, d.cover)}
+  $('p-pub').innerHTML = `${top(p, d.cover, d.canManage)}
   <div class="block">
     <div class="pct ${p.benchmark ? 'bench' : ''}">${p.benchmark ? '100%' : d.pct == null ? '–' : d.pct + '%'}</div>
     <div class="muted small">${p.benchmark ? 'Lily\'s, Glenavy: the benchmark every pub is measured against' : d.pct == null ? 'Not rated yet. Be the first!' : `of Lily's · from ${d.ratings} rating${d.ratings === 1 ? '' : 's'}`}</div>
@@ -371,6 +372,15 @@ function renderPub(p, d) {
   $('p-pub').querySelector('.gallery')?.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ph]');
     if (b) showPhoto(d.photos[+b.dataset.ph], () => refresh(p.id), d.canManage ? { pubId: p.id, isCover: d.cover?.id === d.photos[+b.dataset.ph].id } : null);
+  });
+  $('cover-file')?.addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const lbl = e.target.closest('.cover');
+    lbl.classList.add('busy');
+    lbl.querySelector('span').textContent = 'Uploading…';
+    try { await uploadPhoto(p.id, f, 'place', '', true); await loadStats(); await refresh(p.id); }
+    catch (err) { alert(err.message); lbl.classList.remove('busy'); lbl.querySelector('span').textContent = 'Add photo'; }
   });
   $('cover')?.addEventListener('click', () => {
     const c = d.cover || { full: state.stats[p.id]?.cover };
