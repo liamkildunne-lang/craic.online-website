@@ -1,0 +1,8 @@
+[
+  {"group": "Stout", "items": ["Guinness", "Guinness Extra Cold", "Murphy's", "Beamish", "Island's Edge", "Mackeson", "Other stout"]},
+  {"group": "Lager", "items": ["Carling", "Tennent's", "Harp", "Stella Artois", "Heineken", "Peroni", "Birra Moretti", "Madrí", "Coors", "Foster's", "Carlsberg", "San Miguel", "Estrella Damm", "Cruzcampo", "Amstel", "Budweiser", "Bud Light", "Corona", "Asahi", "Kronenbourg 1664", "Grolsch", "Staropramen", "Pilsner Urquell", "Poretti", "Camden Hells", "Rockshore Lager", "Hop House 13", "Holt's Diamond", "Other lager"]},
+  {"group": "Ale and bitter", "items": ["Smithwick's", "Kilkenny", "John Smith's", "Boddingtons", "Tetley's", "Holt's Bitter", "Hydes Original", "Robinsons Unicorn", "Timothy Taylor Landlord", "Doom Bar", "London Pride", "Old Speckled Hen", "Wainwright", "Theakston Best", "Other ale"]},
+  {"group": "IPA and craft", "items": ["Beavertown Neck Oil", "BrewDog Punk IPA", "Camden Pale Ale", "Cloudwater", "Blue Moon", "Erdinger", "Other craft beer"]},
+  {"group": "Cider", "items": ["Magners", "Bulmers", "Rockshore Cider", "Strongbow", "Thatchers Gold", "Inch's", "Kopparberg", "Rekorderlig", "Other cider"]},
+  {"group": "Alcohol-free", "items": ["Guinness 0.0", "Heineken 0.0", "Peroni 0.0", "Erdinger Alkoholfrei", "Other alcohol-free"]}
+]

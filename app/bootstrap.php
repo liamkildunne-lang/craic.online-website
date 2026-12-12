@@ -82,6 +82,54 @@ function migrate(PDO $pdo): void
               updated_at INTEGER NOT NULL
             );
         "),
+        4 => fn() => $pdo->exec("
+            -- what a particular pint cost: one price per person per pub per drink (they can update it)
+            CREATE TABLE IF NOT EXISTS prices (
+              user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              pub_id  TEXT NOT NULL,
+              drink   TEXT NOT NULL,
+              price   REAL NOT NULL,
+              at      INTEGER NOT NULL,
+              PRIMARY KEY (user_id, pub_id, drink)
+            );
+            CREATE INDEX IF NOT EXISTS prices_pub ON prices(pub_id, drink);
+            -- the drinks a pub has on
+            CREATE TABLE IF NOT EXISTS pub_drinks (
+              pub_id  TEXT NOT NULL,
+              drink   TEXT NOT NULL,
+              user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+              at      INTEGER NOT NULL,
+              PRIMARY KEY (pub_id, drink)
+            );
+            -- photos of a pub, or of a poster / what's on
+            CREATE TABLE IF NOT EXISTS photos (
+              id         INTEGER PRIMARY KEY AUTOINCREMENT,
+              pub_id     TEXT NOT NULL,
+              user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              kind       TEXT NOT NULL,
+              file       TEXT NOT NULL,
+              caption    TEXT,
+              w          INTEGER NOT NULL,
+              h          INTEGER NOT NULL,
+              created_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS photos_pub ON photos(pub_id, created_at);
+            -- gigs and other things on at a pub, one row per night
+            CREATE TABLE IF NOT EXISTS events (
+              id         INTEGER PRIMARY KEY AUTOINCREMENT,
+              pub_id     TEXT NOT NULL,
+              user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              kind       TEXT NOT NULL,
+              title      TEXT NOT NULL,
+              day        TEXT NOT NULL,
+              time       TEXT,
+              details    TEXT,
+              photo_id   INTEGER REFERENCES photos(id) ON DELETE SET NULL,
+              created_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS events_day ON events(day);
+            CREATE INDEX IF NOT EXISTS events_pub ON events(pub_id, day);
+        "),
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;

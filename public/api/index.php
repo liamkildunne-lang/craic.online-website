@@ -126,6 +126,88 @@ function check_pub(string $id): void
 {
     if (!array_key_exists($id, pub_ids())) fail('Unknown pub.', 404);
 }
+const EVENT_KINDS = [
+    'music' => 'Live music', 'trad' => 'Trad session', 'dj' => 'DJ', 'quiz' => 'Quiz',
+    'sport' => 'Sport on TV', 'comedy' => 'Comedy', 'other' => 'Other',
+];
+const MUSIC_KINDS = ['music', 'trad', 'dj'];
+function drinks(): array
+{
+    static $all = null;
+    if ($all === null) {
+        $all = [];
+        foreach (json_decode(file_get_contents(__DIR__ . '/../track/drinks.json'), true) as $g) foreach ($g['items'] as $d) $all[$d] = true;
+    }
+    return $all;
+}
+function check_drink($d): string
+{
+    $d = trim((string)$d);
+    if (!isset(drinks()[$d])) fail('Pick a drink from the list.');
+    return $d;
+}
+function photo_dir(): string
+{
+    return dirname(cfg('db_path')) . '/photos';
+}
+function photo_out(array $p, int $uid): array
+{
+    return [
+        'id' => (int)$p['id'], 'kind' => $p['kind'], 'caption' => $p['caption'],
+        'thumb' => '/api/photos/t-' . $p['file'], 'full' => '/api/photos/' . $p['file'],
+        'w' => (int)$p['w'], 'h' => (int)$p['h'], 'at' => (int)$p['created_at'],
+        'by' => $p['name'] ?? null,
+        'canDelete' => $uid && ((int)$p['user_id'] === $uid || is_owner($uid, $p['pub_id'])),
+    ];
+}
+/** Re-draws an uploaded picture as WebP (which strips location data and anything hidden in the file):
+ *  a big copy up to 1600px and a 480px thumbnail. Returns [file, width, height]. */
+function save_photo(string $raw, string $prefix): array
+{
+    if (strlen($raw) < 100) fail('Choose a photo.');
+    if (strlen($raw) > 3_000_000) fail('That photo is too big. Try a smaller one.');
+    $info = @getimagesizefromstring($raw);
+    if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP, IMAGETYPE_GIF], true)) fail('That isn\'t a photo we can use. Try a JPG or PNG.');
+    if ($info[0] * $info[1] > 40_000_000) fail('That photo is too big. Try a smaller one.');
+    $src = @imagecreatefromstring($raw);
+    if (!$src) fail('That photo couldn\'t be read. Try another one.');
+    $dir = photo_dir();
+    if (!is_dir($dir)) mkdir($dir, 0770, true);
+    $file = $prefix . '-' . bin2hex(random_bytes(8)) . '.webp';
+    $w = imagesx($src); $h = imagesy($src);
+    $out = [];
+    foreach ([['', 1600, 80], ['t-', 480, 72]] as [$pre, $max, $quality]) {
+        $k = min(1, $max / max($w, $h));
+        $nw = max(1, (int)round($w * $k)); $nh = max(1, (int)round($h * $k));
+        $dst = imagecreatetruecolor($nw, $nh);
+        imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+        if (!imagewebp($dst, "$dir/$pre$file", $quality)) fail('Couldn\'t save the photo. Try again.', 500);
+        if ($pre === '') $out = [$file, $nw, $nh];
+    }
+    return $out;
+}
+function delete_photo_files(string $file): void
+{
+    $file = basename($file);
+    @unlink(photo_dir() . '/' . $file);
+    @unlink(photo_dir() . '/t-' . $file);
+}
+function event_out(array $e, int $uid): array
+{
+    return [
+        'id' => (int)$e['id'], 'pubId' => $e['pub_id'], 'kind' => $e['kind'], 'title' => $e['title'],
+        'day' => $e['day'], 'time' => $e['time'], 'details' => $e['details'],
+        'photo' => $e['file'] ? ['thumb' => '/api/photos/t-' . $e['file'], 'full' => '/api/photos/' . $e['file']] : null,
+        'fromPub' => is_owner((int)$e['user_id'], $e['pub_id']),
+        'by' => $e['name'],
+        'canDelete' => $uid && ((int)$e['user_id'] === $uid || is_owner($uid, $e['pub_id'])),
+    ];
+}
+const EVENT_SELECT = 'SELECT e.*, p.file, u.name FROM events e LEFT JOIN photos p ON p.id = e.photo_id JOIN users u ON u.id = e.user_id';
+function report_sig(string $type, int $id): string
+{
+    return hash_hmac('sha256', "report|$type|$id", server_secret());
+}
 function score($v): int
 {
     $n = (int)$v;
@@ -447,6 +529,7 @@ try {
             $u = need_user();
             if ($method === 'DELETE') {
                 if ($u['avatar']) @unlink(dirname(cfg('db_path')) . '/avatars/' . basename($u['avatar']));
+                foreach (q('SELECT file FROM photos WHERE user_id = ?', [$u['id']]) as $ph) delete_photo_files($ph['file']);
                 q('DELETE FROM users WHERE id = ?', [$u['id']]);
                 start_session();
                 $_SESSION = [];
@@ -492,6 +575,11 @@ try {
                     $res[$r['pub_id']]['craic'] = (int)round((float)$r['lvl']);
                     $res[$r['pub_id']]['craicVotes'] = (int)$r['n'];
                 }
+                foreach (q('SELECT pub_id, drink FROM pub_drinks ORDER BY drink') as $r) $res[$r['pub_id']]['drinks'][] = $r['drink'];
+                foreach (q('SELECT pub_id, COUNT(*) n FROM photos GROUP BY pub_id') as $r) $res[$r['pub_id']]['photos'] = (int)$r['n'];
+                $mk = "'" . implode("','", MUSIC_KINDS) . "'";
+                foreach (q("SELECT pub_id, MIN(day) d FROM events WHERE day >= ? AND kind IN ($mk) GROUP BY pub_id", [date('Y-m-d')]) as $r) $res[$r['pub_id']]['music'] = $r['d'];
+                foreach (q('SELECT pub_id, COUNT(*) n FROM events WHERE day >= ? GROUP BY pub_id', [date('Y-m-d')]) as $r) $res[$r['pub_id']]['events'] = (int)$r['n'];
                 if ($uid) {
                     foreach (q('SELECT pub_id, COUNT(*) n FROM visits WHERE user_id = ? GROUP BY pub_id', [$uid]) as $r) {
                         $res[$r['pub_id']]['myVisits'] = (int)$r['n'];
@@ -507,6 +595,8 @@ try {
 
             if ($sub === '' && $method === 'GET') {
                 $agg = q('SELECT COUNT(*) n, AVG(pint) pint, AVG(atmosphere) atmosphere, AVG(food_staff) foodStaff, AVG(craic) craic, AVG(NULLIF(price,0)) price FROM ratings WHERE pub_id = ?', [$pid])->fetch();
+                $pp = q('SELECT AVG(price) FROM prices WHERE pub_id = ?', [$pid])->fetchColumn();
+                if ($pp !== null && $pp !== false) $agg['price'] = $pp;
                 $cv = q('SELECT COUNT(*) n, AVG(level) lvl FROM craic_votes WHERE pub_id = ? AND night = ?', [$pid, $night])->fetch();
                 $comments = q('SELECT u.id uid, u.name, u.avatar, u.area, u.town, r.comment, r.at, (r.pint + r.atmosphere + r.food_staff + r.craic) * 2.5 pct
                                FROM ratings r JOIN users u ON u.id = r.user_id
@@ -517,6 +607,7 @@ try {
                 $n = (int)$agg['n'];
                 out([
                     'ratings' => $n,
+                    'avgPrice' => $agg['price'] !== null ? round((float)$agg['price'], 2) : null,
                     'avg' => $n ? [
                         'pint' => round((float)$agg['pint'], 1), 'atmosphere' => round((float)$agg['atmosphere'], 1),
                         'foodStaff' => round((float)$agg['foodStaff'], 1), 'craic' => round((float)$agg['craic'], 1),
@@ -534,6 +625,15 @@ try {
                     'mine' => $mine ?: null,
                     'myCraic' => $myVote === false ? null : (int)$myVote,
                     'visits' => $visits,
+                    'photos' => array_map(fn($ph) => photo_out($ph, $uid),
+                        q('SELECT p.*, u.name FROM photos p JOIN users u ON u.id = p.user_id WHERE p.pub_id = ? ORDER BY p.created_at DESC LIMIT 60', [$pid])->fetchAll()),
+                    'events' => array_map(fn($e) => event_out($e, $uid),
+                        q(EVENT_SELECT . ' WHERE e.pub_id = ? AND e.day >= ? ORDER BY e.day, e.time LIMIT 50', [$pid, date('Y-m-d')])->fetchAll()),
+                    'prices' => array_map(fn($r) => ['drink' => $r['drink'], 'price' => round((float)$r['avg'], 2), 'n' => (int)$r['n'], 'at' => (int)$r['at']],
+                        q('SELECT drink, AVG(price) avg, COUNT(*) n, MAX(at) at FROM prices WHERE pub_id = ? GROUP BY drink ORDER BY drink', [$pid])->fetchAll()),
+                    'myPrices' => $uid ? q('SELECT drink, price FROM prices WHERE user_id = ? AND pub_id = ?', [$uid, $pid])->fetchAll(PDO::FETCH_KEY_PAIR) : [],
+                    'drinks' => array_map(fn($r) => ['drink' => $r['drink'], 'canRemove' => $uid && ((int)$r['user_id'] === $uid || is_owner($uid, $pid))],
+                        q('SELECT drink, user_id FROM pub_drinks WHERE pub_id = ? ORDER BY drink', [$pid])->fetchAll()),
                 ]);
             }
 
@@ -572,6 +672,52 @@ try {
                 out(['ok' => true]);
             }
 
+            if ($sub === 'price' && $method === 'POST') {
+                $u = need_user(true);
+                $b = body();
+                $drink = check_drink($b['drink'] ?? '');
+                $raw = $b['price'] ?? null;
+                if ($raw === null || $raw === '') {
+                    q('DELETE FROM prices WHERE user_id = ? AND pub_id = ? AND drink = ?', [$u['id'], $pid, $drink]);
+                    out(['ok' => true]);
+                }
+                $price = round((float)$raw, 2);
+                if ($price < 1 || $price > 20) fail('Enter what the pint cost, e.g. 5.80.');
+                if (rate_limited('price:' . $u['id'], 60, 86400)) fail('That\'s a lot of prices for one day. Try again tomorrow.', 429);
+                q('INSERT OR REPLACE INTO prices (user_id, pub_id, drink, price, at) VALUES (?, ?, ?, ?, ?)', [$u['id'], $pid, $drink, $price, now()]);
+                q('INSERT OR IGNORE INTO pub_drinks (pub_id, drink, user_id, at) VALUES (?, ?, ?, ?)', [$pid, $drink, $u['id'], now()]);
+                out(['ok' => true]);
+            }
+
+            if ($sub === 'drinks' && $method === 'POST') {
+                $u = need_user(true);
+                $b = body();
+                $drink = check_drink($b['drink'] ?? '');
+                if (!empty($b['remove'])) {
+                    $row = q('SELECT user_id FROM pub_drinks WHERE pub_id = ? AND drink = ?', [$pid, $drink])->fetch();
+                    if ($row && (int)$row['user_id'] !== (int)$u['id'] && !is_owner((int)$u['id'], $pid)) fail('Only the person who added it, or the pub, can take it off.', 403);
+                    q('DELETE FROM pub_drinks WHERE pub_id = ? AND drink = ?', [$pid, $drink]);
+                    out(['ok' => true]);
+                }
+                if (rate_limited('drink:' . $u['id'], 80, 86400)) fail('That\'s a lot for one day. Try again tomorrow.', 429);
+                q('INSERT OR IGNORE INTO pub_drinks (pub_id, drink, user_id, at) VALUES (?, ?, ?, ?)', [$pid, $drink, $u['id'], now()]);
+                out(['ok' => true]);
+            }
+
+            if ($sub === 'photos' && $method === 'POST') {
+                // raw image in the body; ?kind=place|poster&caption=...
+                $u = need_user(true);
+                $kind = ($_GET['kind'] ?? 'place') === 'poster' ? 'poster' : 'place';
+                $caption = clean_text($_GET['caption'] ?? '', 120, 'caption');
+                if (rate_limited('photo:' . $u['id'], 30, 86400)) fail('That\'s 30 photos today. Try again tomorrow.', 429);
+                $raw = file_get_contents('php://input', false, null, 0, 3_000_001);
+                [$file, $w, $h] = save_photo((string)$raw, 'p' . $u['id']);
+                q('INSERT INTO photos (pub_id, user_id, kind, file, caption, w, h, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [$pid, $u['id'], $kind, $file, $caption, $w, $h, now()]);
+                $id = (int)db()->lastInsertId();
+                $ph = q('SELECT p.*, u.name FROM photos p JOIN users u ON u.id = p.user_id WHERE p.id = ?', [$id])->fetch();
+                out(['photo' => photo_out($ph, (int)$u['id'])]);
+            }
+
             if ($sub === 'visits' && $method === 'POST') {
                 $u = need_user();
                 $b = body();
@@ -583,6 +729,124 @@ try {
                 out(['ok' => true]);
             }
             fail('Not found.', 404);
+
+        case 'photos':
+            if ($method === 'DELETE') {
+                // DELETE /api/photos/{id}: the person who added it, or the pub
+                $u = need_user();
+                $ph = q('SELECT * FROM photos WHERE id = ?', [(int)($parts[1] ?? 0)])->fetch();
+                if (!$ph) fail('Not found.', 404);
+                if ((int)$ph['user_id'] !== (int)$u['id'] && !is_owner((int)$u['id'], $ph['pub_id'])) fail('Only the person who added it, or the pub, can delete it.', 403);
+                q('DELETE FROM photos WHERE id = ?', [$ph['id']]);
+                delete_photo_files($ph['file']);
+                out(['ok' => true]);
+            }
+            // GET /api/photos/{file}: photos are stored outside the web root
+            $file = basename((string)($parts[1] ?? ''));
+            $path = photo_dir() . '/' . $file;
+            if (!preg_match('/^(t-)?p\d+-[0-9a-f]{16}\.webp$/', $file) || !is_file($path)) fail('Not found.', 404);
+            header_remove('Cache-Control');
+            header('Content-Type: image/webp');
+            header('Cache-Control: public, max-age=31536000, immutable');
+            header('Content-Length: ' . filesize($path));
+            readfile($path);
+            exit;
+
+        case 'events':
+            $u = current_user();
+            $uid = $u ? (int)$u['id'] : 0;
+            if ($method === 'GET' && !isset($parts[1])) {
+                // GET /api/events : everything on from today, for the next 90 days
+                $rows = q(EVENT_SELECT . ' WHERE e.day >= ? AND e.day <= ? ORDER BY e.day, e.time IS NULL, e.time, e.id LIMIT 400',
+                    [date('Y-m-d'), date('Y-m-d', strtotime('+90 days'))])->fetchAll();
+                out(['events' => array_map(fn($e) => event_out($e, $uid), $rows), 'today' => date('Y-m-d'), 'kinds' => EVENT_KINDS]);
+            }
+            if ($method === 'POST' && !isset($parts[1])) {
+                // POST /api/events {pubId, kind, details, photoId, nights: [{day, time, title}]}
+                $u = need_user(true);
+                $b = body();
+                $pid = (string)($b['pubId'] ?? '');
+                check_pub($pid);
+                $kind = (string)($b['kind'] ?? '');
+                if (!isset(EVENT_KINDS[$kind])) fail('Pick what kind of thing is on.');
+                $details = clean_text($b['details'] ?? '', 500, 'details');
+                $photoId = null;
+                if (!empty($b['photoId'])) {
+                    $ph = q('SELECT id FROM photos WHERE id = ? AND pub_id = ? AND user_id = ?', [(int)$b['photoId'], $pid, $u['id']])->fetch();
+                    if (!$ph) fail('That poster photo couldn\'t be found. Add it again.');
+                    $photoId = (int)$ph['id'];
+                }
+                $nights = is_array($b['nights'] ?? null) ? array_slice($b['nights'], 0, 21) : [];
+                if (!$nights) fail('Add at least one night.');
+                if (count($nights) > 20) fail('That\'s more than 20 nights. Add them in two goes.');
+                if (rate_limited('events:' . $u['id'], 60, 86400)) fail('That\'s a lot for one day. Try again tomorrow.', 429);
+                $rows = [];
+                foreach ($nights as $i => $n) {
+                    $row = $i + 1;
+                    $day = (string)($n['day'] ?? '');
+                    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) || $day < date('Y-m-d') || $day > date('Y-m-d', strtotime('+365 days'))) fail("Night $row: pick a date from today on.");
+                    $time = trim((string)($n['time'] ?? ''));
+                    if ($time !== '' && !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time)) fail("Night $row: the time doesn't look right.");
+                    $title = trim(preg_replace('/\s+/', ' ', (string)($n['title'] ?? '')));
+                    if ($title === '') fail("Night $row: say who's on or what it is.");
+                    if (mb_strlen($title) > 80) fail("Night $row: keep it under 80 characters.");
+                    $rows[] = [$day, $time ?: null, $title];
+                }
+                $now = now();
+                foreach ($rows as [$day, $time, $title]) {
+                    q('INSERT INTO events (pub_id, user_id, kind, title, day, time, details, photo_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                        [$pid, $u['id'], $kind, $title, $day, $time, $details, $photoId, $now]);
+                }
+                out(['ok' => true, 'added' => count($rows)]);
+            }
+            if ($method === 'DELETE' && isset($parts[1])) {
+                $u = need_user();
+                $e = q('SELECT * FROM events WHERE id = ?', [(int)$parts[1]])->fetch();
+                if (!$e) fail('Not found.', 404);
+                if ((int)$e['user_id'] !== (int)$u['id'] && !is_owner((int)$u['id'], $e['pub_id'])) fail('Only the person who added it, or the pub, can delete it.', 403);
+                q('DELETE FROM events WHERE id = ?', [$e['id']]);
+                out(['ok' => true]);
+            }
+            fail('Not found.', 404);
+
+        case 'report':
+            // GET /api/report/remove?type&id&sig : the signed link in the email to support@
+            if (($parts[1] ?? '') === 'remove' && $method === 'GET') {
+                header('Content-Type: text/html; charset=utf-8');
+                $type = (string)($_GET['type'] ?? ''); $id = (int)($_GET['id'] ?? 0);
+                $page = fn($t) => exit('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:sans-serif;padding:30px;background:#f5ebd7"><h2>' . htmlspecialchars($t) . '</h2><p><a href="/track/">Back to Craic Track</a></p>');
+                if (!in_array($type, ['photo', 'event'], true) || !hash_equals(report_sig($type, $id), (string)($_GET['sig'] ?? ''))) $page('That link isn\'t valid.');
+                if ($type === 'photo') {
+                    $ph = q('SELECT * FROM photos WHERE id = ?', [$id])->fetch();
+                    if (!$ph) $page('Already gone.');
+                    q('DELETE FROM photos WHERE id = ?', [$id]);
+                    delete_photo_files($ph['file']);
+                } else {
+                    if (!q('SELECT 1 FROM events WHERE id = ?', [$id])->fetch()) $page('Already gone.');
+                    q('DELETE FROM events WHERE id = ?', [$id]);
+                }
+                $page('Removed. Thanks for keeping it tidy.');
+            }
+            if ($method !== 'POST') fail('Use POST.', 405);
+            $b = body();
+            $type = (string)($b['type'] ?? ''); $id = (int)($b['id'] ?? 0);
+            if (!in_array($type, ['photo', 'event'], true)) fail('Bad request.');
+            if (rate_limited('report:' . client_ip(), 10, 3600)) fail('Too many reports. Try again later.', 429);
+            $reason = clean_text($b['reason'] ?? '', 300, 'reason') ?? '';
+            if ($type === 'photo') {
+                $it = q('SELECT p.*, u.name, u.email FROM photos p JOIN users u ON u.id = p.user_id WHERE p.id = ?', [$id])->fetch();
+                $what = $it ? 'A photo at ' . (pubs_by_id()[$it['pub_id']]['name'] ?? $it['pub_id']) . ': ' . cfg('base_url') . '/api/photos/' . $it['file'] : '';
+            } else {
+                $it = q('SELECT e.*, u.name, u.email FROM events e JOIN users u ON u.id = e.user_id WHERE e.id = ?', [$id])->fetch();
+                $what = $it ? 'An event at ' . (pubs_by_id()[$it['pub_id']]['name'] ?? $it['pub_id']) . ": \"{$it['title']}\" on {$it['day']}" : '';
+            }
+            if (!$it) fail('Not found.', 404);
+            $url = cfg('base_url') . '/api/report/remove?' . http_build_query(['type' => $type, 'id' => $id, 'sig' => report_sig($type, $id)]);
+            $text = "Someone reported this on Craic Track.\n\n$what\nAdded by: {$it['name']} <{$it['email']}>\nReason: " . ($reason ?: '(none given)') . "\n\nRemove it: $url\n\nIf it's fine, ignore this email.";
+            if (mail_ready()) send_mail(cfg('support_email'), 'Reported on Craic Track', $text,
+                email_html('Something was reported', "$what. Added by {$it['name']}. Reason: " . ($reason ?: 'none given') . '. If it\'s fine, ignore this email.', 'Remove it', $url));
+            q('INSERT INTO messages (name, email, message, emailed, at) VALUES (?, ?, ?, ?, ?)', ['Report', 'report@craic.online', $text, mail_ready() ? 1 : 0, now()]);
+            out(['ok' => true]);
 
         case 'visits':
             // DELETE /api/visits/{id}

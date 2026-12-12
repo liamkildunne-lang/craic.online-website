@@ -9,7 +9,7 @@
   <link rel="icon" href="/img/brand/craic-track-icon.png">
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
-  <link rel="stylesheet" href="/track/track.css?v=3">
+  <link rel="stylesheet" href="/track/track.css?v=4">
 </head>
 <body class="app">
   <header class="site-head">
@@ -30,6 +30,7 @@
     <aside class="side" id="side">
       <div class="side-tabs" role="tablist">
         <button role="tab" data-tab="pubs" aria-selected="true"><svg class="i" aria-hidden="true"><use href="/img/icons.svg#list"/></svg> Pubs</button>
+        <button role="tab" data-tab="gigs" aria-selected="false"><svg class="i" aria-hidden="true"><use href="/img/icons.svg#music"/></svg> <span class="long">Live music</span><span class="short">Music</span></button>
         <button role="tab" data-tab="mine" aria-selected="false"><svg class="i" aria-hidden="true"><use href="/img/icons.svg#star"/></svg> My pubs</button>
         <button role="tab" data-tab="map" aria-selected="false" class="only-mobile"><svg class="i" aria-hidden="true"><use href="/img/icons.svg#map"/></svg> Map</button>
       </div>
@@ -37,7 +38,7 @@
       <div class="panel" id="p-pubs">
         <div class="filters">
           <input id="q" type="search" placeholder="Search pubs, towns or streets" aria-label="Search pubs">
-          <div class="chips" id="regions"></div>
+          <div class="filter-row" data-filters></div>
           <div class="row">
             <select id="sort" aria-label="Sort by">
               <option value="lilys">Sort: vs Lily's</option>
@@ -45,16 +46,13 @@
               <option value="near">Sort: nearest</option>
               <option value="az">Sort: A–Z</option>
             </select>
-            <select id="been" aria-label="Been or not">
-              <option value="all">All pubs</option>
-              <option value="been">Been there</option>
-              <option value="todo">Not been yet</option>
-            </select>
           </div>
         </div>
         <div class="count muted small" id="count"></div>
         <ul class="list" id="list"></ul>
       </div>
+
+      <div class="panel hidden" id="p-gigs"></div>
 
       <div class="panel hidden" id="p-mine"></div>
 
@@ -62,12 +60,15 @@
     </aside>
 
     <div class="map-wrap" id="map-wrap">
+      <div class="map-filters filter-row only-mobile" data-filters></div>
       <div id="map" aria-label="Map of pubs"></div>
       <button class="near-btn" id="near" title="Pubs near me"><svg class="i" aria-hidden="true"><use href="/img/icons.svg#locate"/></svg> Near me</button>
     </div>
   </div>
 
+  <dialog id="dlg" class="dlg"></dialog>
+
   <script src="/vendor/leaflet/leaflet.js"></script>
-  <script type="module" src="/track/app.js?v=3"></script>
+  <script type="module" src="/track/app.js?v=4"></script>
 </body>
 </html>

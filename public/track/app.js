@@ -15,6 +15,18 @@ const REGIONS = [
   { key: 'manchester', label: 'Greater Manchester', center: [53.48, -2.24], zoom: 11 },
   { key: 'antrim', label: 'Co. Antrim', center: [54.72, -6.15], zoom: 9 },
 ];
+const KINDS = { music: 'Live music', trad: 'Trad session', dj: 'DJ', quiz: 'Quiz', sport: 'Sport on TV', comedy: 'Comedy', other: 'Other' };
+const MUSIC = ['music', 'trad', 'dj'];
+const SHOW = [
+  ['all', 'All pubs'],
+  ['music-tonight', 'Live music tonight'],
+  ['music-week', 'Live music this week'],
+  ['music-any', 'Any live music coming up'],
+  ['photos', 'Has photos'],
+  ['rated', 'Rated by people'],
+  ['been', "Pubs I've been to"],
+  ['todo', "Pubs I haven't been to"],
+];
 const SCORES = [
   ['pint', 'The pint'],
   ['atmosphere', 'Atmosphere & music'],
@@ -25,7 +37,8 @@ const SCORES = [
 const $ = (id) => document.getElementById(id);
 const state = {
   pubs: [], byId: new Map(), stats: {}, user: null,
-  region: 'all', q: '', sort: 'lilys', been: 'all', here: null, selected: null, tab: 'pubs',
+  region: 'all', q: '', sort: 'lilys', show: 'all', drink: '', here: null, selected: null, tab: 'pubs',
+  drinks: [], gigs: null, gigKind: 'allmusic', gigArea: 'all',
 };
 const mobile = () => matchMedia('(max-width: 820px)').matches;
 
@@ -39,19 +52,41 @@ const pctOf = (p) => (p.benchmark ? 100 : state.stats[p.id]?.pct ?? null);
 const pctLabel = (p) => (p.benchmark ? 'The Benchmark' : pctOf(p) == null ? 'Not rated yet' : `${pctOf(p)}% of Lily's`);
 const craicOf = (p) => state.stats[p.id]?.craic ?? null;
 const been = (p) => (state.stats[p.id]?.myVisits ?? 0) > 0;
+const musicOn = (p) => state.stats[p.id]?.music ?? null;
+function matches(p) {
+  const s = state.stats[p.id] || {};
+  const m = musicOn(p);
+  const ok = {
+    all: true,
+    'music-tonight': m === today(),
+    'music-week': m != null && m <= inDays(6),
+    'music-any': m != null,
+    photos: (s.photos ?? 0) > 0,
+    rated: (s.ratings ?? 0) > 0 || p.benchmark,
+    been: been(p),
+    todo: !been(p),
+  }[state.show];
+  return ok && (state.region === 'all' || p.region === state.region) && (!state.drink || (s.drinks || []).includes(state.drink));
+}
 const craicColour = (v) => (v >= MAX_CRAIC ? 'var(--gold)' : v >= 55 ? 'var(--green-2)' : v >= 30 ? '#8da05a' : '#9c8c74');
 const fmtDay = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const today = () => ymd(new Date());
+const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
+const money = (n) => `£${Number(n).toFixed(2)}`;
+const drinkOptions = (sel = '', blank = 'Pick a drink') => `<option value="">${blank}</option>` + state.drinks.map((g) =>
+  `<optgroup label="${esc(g.group)}">${g.items.map((d) => `<option${d === sel ? ' selected' : ''}>${esc(d)}</option>`).join('')}</optgroup>`).join('');
+const dayLabel = (d) => (d === today() ? 'Tonight' : d === inDays(1) ? 'Tomorrow'
+  : new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }));
+const timeLabel = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''}${h < 12 ? 'am' : 'pm'}`; };
 
 /* ---------- map ---------- */
-const map = L.map('map', { zoomControl: true }).setView(REGIONS[0].center, REGIONS[0].zoom);
+const map = L.map('map', { zoomControl: false }).setView(REGIONS[0].center, REGIONS[0].zoom);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 }).addTo(map);
+L.control.zoom({ position: 'bottomleft' }).addTo(map);
 const markers = new Map();
 
 function pinIcon(p) {
@@ -63,11 +98,14 @@ function drawMarkers() {
   for (const p of state.pubs) {
     let m = markers.get(p.id);
     if (!m) {
-      m = L.marker([p.lat, p.lon], { title: p.name, zIndexOffset: p.benchmark ? 1000 : 0 }).addTo(map);
+      m = L.marker([p.lat, p.lon], { title: p.name, zIndexOffset: p.benchmark ? 1000 : 0 });
       m.on('click', () => openPub(p.id));
       markers.set(p.id, m);
     }
     m.setIcon(pinIcon(p));
+    const show = matches(p) || p.id === state.selected;
+    if (show && !map.hasLayer(m)) m.addTo(map);
+    if (!show && map.hasLayer(m)) m.remove();
   }
 }
 
@@ -79,10 +117,7 @@ function fitRegion() {
 /* ---------- list ---------- */
 function filtered() {
   const q = state.q.trim().toLowerCase();
-  let list = state.pubs.filter((p) =>
-    (state.region === 'all' || p.region === state.region) &&
-    (!q || `${p.name} ${p.town} ${p.address}`.toLowerCase().includes(q)) &&
-    (state.been === 'all' || (state.been === 'been') === been(p)));
+  let list = state.pubs.filter((p) => matches(p) && (!q || `${p.name} ${p.town} ${p.address}`.toLowerCase().includes(q)));
   const by = {
     lilys: (a, b) => (b.benchmark - a.benchmark) || ((pctOf(b) ?? -1) - (pctOf(a) ?? -1)) || a.name.localeCompare(b.name),
     craic: (a, b) => ((craicOf(b) ?? -1) - (craicOf(a) ?? -1)) || a.name.localeCompare(b.name),
@@ -93,13 +128,13 @@ function filtered() {
 }
 function renderList() {
   const list = filtered();
-  $('count').textContent = `${list.length} pub${list.length === 1 ? '' : 's'}${state.sort === 'near' && !state.here ? ' · allow location to sort by distance' : ''}`;
+  $('count').textContent = `${list.length} pub${list.length === 1 ? '' : 's'}${state.sort === 'near' && !state.here ? ' · allow location to sort by distance' : ''}${state.drink ? ` · showing pubs people have said serve ${state.drink}` : ''}`;
   $('list').innerHTML = list.map((p) => {
     const c = craicOf(p);
     const dist = state.here ? ` · ${km(state.here, p).toFixed(1)} km` : '';
     return `<li tabindex="0" data-id="${esc(p.id)}">
       <div class="pin ${p.benchmark ? 'lilys' : been(p) ? 'been' : ''}">${p.benchmark ? 'L' : been(p) ? icon('check') : icon('pint')}</div>
-      <div class="main"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.town || p.address)}${dist}</div></div>
+      <div class="main"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.town || p.address)}${dist}</div>${musicOn(p) ? `<div class="tag">${icon('music')} ${musicOn(p) === today() ? 'Live music tonight' : 'Live music ' + esc(dayLabel(musicOn(p)).replace(/^Tomorrow$/, 'tomorrow'))}</div>` : ''}</div>
       <div class="score">${esc(pctLabel(p))}${c != null ? `<span class="c">Craic ${c}/90</span>` : ''}</div>
     </li>`;
   }).join('') || '<li class="muted">No pubs match. Try another search or area.</li>';
@@ -107,18 +142,34 @@ function renderList() {
 $('list').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openPub(li.dataset.id); });
 $('list').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-id]'); if (li) openPub(li.dataset.id); } });
 
-$('regions').innerHTML = REGIONS.map((r) => `<button class="chip" data-r="${r.key}" aria-pressed="${r.key === 'all'}">${r.label}</button>`).join('');
-$('regions').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-r]');
-  if (!b) return;
-  state.region = b.dataset.r;
-  for (const c of $('regions').children) c.setAttribute('aria-pressed', String(c === b));
-  fitRegion();
+// The filter dropdowns appear twice (above the list, and over the map on phones); both stay in step.
+function drawFilters() {
+  const html = `<select data-f="region" aria-label="Area">${REGIONS.map((r) => `<option value="${r.key}">${r.label}</option>`).join('')}</select>
+    <select data-f="show" aria-label="Show">${SHOW.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
+    <select data-f="drink" aria-label="Pint served">${drinkOptions('', 'Any pint')}</select>`;
+  for (const el of document.querySelectorAll('[data-filters]')) el.innerHTML = html;
+  syncFilters();
+}
+function syncFilters() {
+  for (const sel of document.querySelectorAll('[data-f]')) {
+    sel.value = state[sel.dataset.f];
+    sel.classList.toggle('on', !!state[sel.dataset.f] && !['all'].includes(state[sel.dataset.f]));
+  }
+}
+document.addEventListener('change', (e) => {
+  const sel = e.target.closest('[data-f]');
+  if (!sel) return;
+  state[sel.dataset.f] = sel.value;
+  if ((sel.dataset.f === 'show' && (sel.value === 'been' || sel.value === 'todo')) && !state.user) {
+    alert('Sign in to see the pubs you\'ve been to.');
+  }
+  syncFilters();
+  drawMarkers();
+  if (sel.dataset.f === 'region') fitRegion();
   renderList();
 });
 $('q').addEventListener('input', (e) => { state.q = e.target.value; renderList(); });
 $('sort').addEventListener('change', (e) => { state.sort = e.target.value; if (state.sort === 'near' && !state.here) locate(); renderList(); });
-$('been').addEventListener('change', (e) => { state.been = e.target.value; renderList(); });
 
 function locate() {
   if (!navigator.geolocation) return;
@@ -139,10 +190,13 @@ function setTab(tab) {
   for (const b of document.querySelectorAll('.side-tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
   $('p-pubs').classList.toggle('hidden', tab !== 'pubs' && tab !== 'map');
   $('p-mine').classList.toggle('hidden', tab !== 'mine');
+  $('p-gigs').classList.toggle('hidden', tab !== 'gigs');
   $('p-pub').classList.toggle('hidden', tab !== 'pub');
   document.body.classList.toggle('show-map', tab === 'map');
+  if (tab === 'map') document.documentElement.style.setProperty('--map-top', document.querySelector('.side-tabs').getBoundingClientRect().bottom + 'px');
   if (tab === 'map') setTimeout(() => { map.invalidateSize(); if (!state.selected && !state.here) fitRegion(); }, 50);
   if (tab === 'mine') renderMine();
+  if (tab === 'gigs') renderGigs();
 }
 document.querySelector('.side-tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]');
@@ -200,18 +254,48 @@ function renderPub(p, d) {
     <div class="pct ${p.benchmark ? 'bench' : ''}">${p.benchmark ? '100%' : d.pct == null ? '–' : d.pct + '%'}</div>
     <div class="muted small">${p.benchmark ? 'Lily\'s, Glenavy: the benchmark every pub is measured against' : d.pct == null ? 'Not rated yet. Be the first!' : `of Lily's · from ${d.ratings} rating${d.ratings === 1 ? '' : 's'}`}</div>
     ${d.avg ? `<div class="bars">${SCORES.map(([k, label]) => `<span>${label}</span><div class="bar"><i style="width:${d.avg[k] * 10}%"></i></div><b>${d.avg[k]}</b>`).join('')}</div>
-      ${d.avg.price ? `<p class="small" style="margin-top:10px">Average pint: <b>£${d.avg.price.toFixed(2)}</b></p>` : ''}` : ''}
+` : ''}
     ${d.owners.length ? `<p class="small" style="margin:12px 0 0;display:flex;gap:8px;align-items:center">${d.owners.map((o) => avatarHtml(o, 'sm')).join('')}<span>Run by ${d.owners.map((o) => esc(o.name)).join(' & ')}</span><span class="pill green">Verified</span></p>` : ''}
     ${p.source ? `<p class="small muted" style="margin-top:10px">Listed from: ${esc(p.source)}</p>` : ''}
     ${!d.owners.length && !d.myClaim ? `<p class="small muted" style="margin:10px 0 0">Run this pub? <a href="/account/?mode=signup">Claim it</a> to post what's on.</p>` : d.myClaim === 'pending' ? '<p class="small muted" style="margin:10px 0 0">Your claim for this pub is being checked.</p>' : ''}
   </div>
 
-  ${d.note || d.iOwn ? `<div class="block whats-on">
+  <div class="block">
+    <h3>Photos ${d.photos.length ? `<span class="muted small">(${d.photos.length})</span>` : ''}</h3>
+    ${d.photos.length ? `<div class="gallery">${d.photos.map((ph, i) => `<button class="ph" data-ph="${i}" aria-label="Open photo${ph.caption ? ': ' + esc(ph.caption) : ''}"><img src="${ph.thumb}" alt="" loading="lazy">${ph.kind === 'poster' ? '<span>Poster</span>' : ''}</button>`).join('')}</div>`
+      : '<p class="muted small">No photos yet. Add one so people can see what it\'s like.</p>'}
+    ${u && u.verified ? `<form id="photo-form" class="photo-form">
+      <label class="btn small ghost-dark file-btn">${icon('camera')} Add a photo<input type="file" name="file" accept="image/*" hidden></label>
+      <select name="kind" aria-label="What the photo shows"><option value="place">Photo of the pub</option><option value="poster">Poster or what's on</option></select>
+      <input name="caption" maxlength="120" placeholder="Caption (optional)">
+      <span class="small muted" id="photo-out"></span>
+    </form>` : signin('add photos')}
+  </div>
+
+  <div class="block whats-on">
     <h3>What's on</h3>
-    ${d.note ? `<p style="white-space:pre-line;margin:0">${esc(d.note.text)}</p><p class="small muted" style="margin:6px 0 0">From the pub · ${new Date(d.note.updatedAt * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</p>` : ''}
-    ${d.iOwn ? `<form id="note" style="margin-top:10px"><textarea name="text" maxlength="600" placeholder="Trad session Thursday 9pm, all matches shown, quiz Sunday…" style="min-height:80px">${esc(d.note?.text || '')}</textarea>
-      <div class="form-actions"><button class="btn green small" type="submit">Update what's on</button><span class="small muted" id="note-out"></span></div></form>` : ''}
-  </div>` : ''}
+    ${d.note ? `<p style="white-space:pre-line;margin:0 0 4px">${esc(d.note.text)}</p><p class="small muted" style="margin:0 0 10px">From the pub · ${new Date(d.note.updatedAt * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</p>` : ''}
+    ${d.events.length ? `<div class="gigs">${d.events.map((e) => gigHtml(e, false)).join('')}</div>` : '<p class="muted small">Nothing listed yet. Seen a poster? Add the gigs so everyone knows.</p>'}
+    ${u && u.verified ? `<button class="btn green small" id="add-gig" style="margin-top:10px">Add live music or an event</button>` : signin('add what\'s on')}
+    ${d.iOwn ? `<form id="note" style="margin-top:14px"><label for="note-text" class="small">Regular notice from the pub (shown at the top)</label><textarea id="note-text" name="text" maxlength="600" placeholder="Trad session every Thursday 9pm, all matches shown, quiz Sunday…" style="min-height:70px">${esc(d.note?.text || '')}</textarea>
+      <div class="form-actions"><button class="btn green small" type="submit">Update notice</button><span class="small muted" id="note-out"></span></div></form>` : ''}
+  </div>
+
+  <div class="block">
+    <h3>Pints and prices</h3>
+    ${d.drinks.length ? `<p class="small" style="margin:0 0 6px"><b>On here:</b></p><div class="taps">${d.drinks.map((x) => `<span class="tap">${esc(x.drink)}${x.canRemove ? `<button data-undrink="${esc(x.drink)}" aria-label="Take ${esc(x.drink)} off">×</button>` : ''}</span>`).join('')}</div>`
+      : '<p class="muted small">Nobody has listed the pints here yet.</p>'}
+    ${d.prices.length ? `<table class="prices"><thead><tr><th>Pint</th><th>Price</th><th></th></tr></thead><tbody>${d.prices.map((x) => `<tr><td>${esc(x.drink)}</td><td><b>${money(x.price)}</b></td><td class="muted small">${x.n === 1 ? '1 report' : x.n + ' reports'}${d.myPrices[x.drink] != null ? ` · you: ${money(d.myPrices[x.drink])}` : ''}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${d.avgPrice ? `<p class="small muted" style="margin:6px 0 0">Average pint here: <b>${money(d.avgPrice)}</b></p>` : ''}
+    ${u && u.verified ? `<form id="price-form" class="price-form">
+      <label for="pr-drink">What did your pint cost?</label>
+      <div class="price-row"><select id="pr-drink" name="drink" required>${drinkOptions()}</select>
+      <span class="money"><span>£</span><input name="price" type="number" step="0.01" min="1" max="20" inputmode="decimal" placeholder="5.80" aria-label="Price in pounds"></span>
+      <button class="btn green small" type="submit">Save</button></div>
+      <p class="small muted" style="margin:6px 0 0">Leave the price empty to just say they have it on.</p>
+      <span class="small" id="price-out"></span>
+    </form>` : signin('add pints and prices')}
+  </div>
 
   <div class="block">
     <h3>Craic Bar <span class="muted small" style="font-weight:600;float:right">${c == null ? 'No craic reported tonight' : `${v} / ${MAX_CRAIC}`}</span></h3>
@@ -227,8 +311,6 @@ function renderPub(p, d) {
     ${u && u.verified ? `<form id="rate">
       ${SCORES.map(([k, label]) => `<div class="score-row"><label for="r-${k}">${label}</label><output id="o-${k}">${mine[k]}</output>
         <input type="range" id="r-${k}" name="${k}" min="1" max="10" value="${mine[k]}"></div>`).join('')}
-      <label for="r-price">What did a pint cost? (£, optional)</label>
-      <input id="r-price" name="price" type="number" step="0.01" min="0" max="50" inputmode="decimal" value="${mine.price ?? ''}" placeholder="e.g. 5.80">
       <label for="r-comment">Comment (optional, others can see it)</label>
       <textarea id="r-comment" name="comment" maxlength="500" style="min-height:70px">${esc(mine.comment ?? '')}</textarea>
       <div class="form-actions"><button class="btn green" type="submit">${d.mine ? 'Update rating' : 'Save rating'}</button><span class="small muted" id="rate-out"></span></div>
@@ -270,13 +352,41 @@ function renderPub(p, d) {
     catch (err) { $('note-out').textContent = err.message; }
   });
 
+  $('add-gig')?.addEventListener('click', () => gigForm(p.id));
+
+  const pf = $('photo-form');
+  pf?.elements.file.addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    $('photo-out').textContent = 'Uploading…';
+    try {
+      await uploadPhoto(p.id, f, pf.elements.kind.value, pf.elements.caption.value);
+      await refresh(p.id);
+    } catch (err) { $('photo-out').textContent = err.message; }
+  });
+  $('p-pub').querySelector('.gallery')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ph]');
+    if (b) showPhoto(d.photos[+b.dataset.ph], () => refresh(p.id));
+  });
+
+  $('price-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target.elements;
+    if (!f.drink.value) { $('price-out').textContent = 'Pick the drink first.'; return; }
+    try {
+      if (f.price.value === '') await api(`pubs/${encodeURIComponent(p.id)}/drinks`, { method: 'POST', body: { drink: f.drink.value } });
+      else await api(`pubs/${encodeURIComponent(p.id)}/price`, { method: 'POST', body: { drink: f.drink.value, price: +f.price.value } });
+      await refresh(p.id);
+    } catch (err) { $('price-out').textContent = err.message; }
+  });
+
   const rate = $('rate');
   if (rate) {
     for (const [k] of SCORES) $(`r-${k}`).addEventListener('input', (e) => { $(`o-${k}`).textContent = e.target.value; });
     rate.addEventListener('submit', async (e) => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(rate));
-      const body = { pint: +f.pint, atmosphere: +f.atmosphere, foodStaff: +f.foodStaff, craic: +f.craic, price: f.price === '' ? null : +f.price, comment: f.comment };
+      const body = { pint: +f.pint, atmosphere: +f.atmosphere, foodStaff: +f.foodStaff, craic: +f.craic, price: mine.price ?? null, comment: f.comment };
       try { await api(`pubs/${encodeURIComponent(p.id)}/rating`, { method: 'POST', body }); await refresh(p.id); }
       catch (err) { $('rate-out').textContent = err.message; }
     });
@@ -293,6 +403,14 @@ function renderPub(p, d) {
 }
 // one listener for the "Delete" buttons on visits, whichever pub is open
 $('p-pub').addEventListener('click', async (e) => {
+  const un = e.target.closest('[data-undrink]');
+  if (un) {
+    if (!confirm(`Take ${un.dataset.undrink} off the list?`)) return;
+    try { await api(`pubs/${encodeURIComponent(state.selected)}/drinks`, { method: 'POST', body: { drink: un.dataset.undrink, remove: true } }); await refresh(state.selected); }
+    catch (err) { alert(err.message); }
+    return;
+  }
+  if (await gigAction(e, () => refresh(state.selected))) return;
   const b = e.target.closest('[data-del]');
   if (!b || !confirm('Delete this visit?')) return;
   try { await api(`visits/${b.dataset.del}`, { method: 'DELETE' }); await refresh(state.selected); }
@@ -307,6 +425,212 @@ async function refresh(id) {
   $('p-pub').scrollTop = scroll;
   window.scrollTo(0, pageScroll);
 }
+
+/* ---------- live music: gig cards, the add form, photos ---------- */
+function gigHtml(e, showPub = true) {
+  const p = state.byId.get(e.pubId);
+  const bits = [showPub ? null : dayLabel(e.day), timeLabel(e.time), KINDS[e.kind]].filter(Boolean).map(esc).join(' · ');
+  return `<div class="gig">
+    ${e.photo ? `<button class="gig-thumb" data-poster="${esc(e.photo.full)}" aria-label="Open the poster"><img src="${e.photo.thumb}" alt="" loading="lazy"></button>` : `<div class="gig-thumb none">${icon(MUSIC.includes(e.kind) ? 'music' : 'spark')}</div>`}
+    <div class="gig-main">
+      <div class="gig-title">${esc(e.title)}${e.fromPub ? ' <span class="pill green">From the pub</span>' : ''}</div>
+      <div class="small muted">${bits}</div>
+      ${showPub && p ? `<button class="linkish gig-pub" data-open="${esc(p.id)}">${icon('pin')} ${esc(p.name)}${p.town ? ', ' + esc(p.town) : ''}</button>` : ''}
+      ${e.details ? `<div class="small">${esc(e.details)}</div>` : ''}
+      <div class="gig-acts small">${e.canDelete ? `<button class="linkish" data-gig-del="${e.id}">Delete</button>` : ''}<button class="linkish muted" data-gig-report="${e.id}">Report</button></div>
+    </div>
+  </div>`;
+}
+async function report(type, id) {
+  const reason = prompt('What\'s wrong with it? (optional) We\'ll take a look.');
+  if (reason === null) return;
+  try { await api('report', { method: 'POST', body: { type, id, reason } }); alert('Thanks. We\'ll check it.'); }
+  catch (err) { alert(err.message); }
+}
+// clicks inside a gig card; returns true if it handled the click
+async function gigAction(e, after) {
+  const open = e.target.closest('[data-open]');
+  if (open) { openPub(open.dataset.open); return true; }
+  const poster = e.target.closest('[data-poster]');
+  if (poster) { showPhoto({ full: poster.dataset.poster }); return true; }
+  const del = e.target.closest('[data-gig-del]');
+  if (del) {
+    if (confirm('Delete this from the listings?')) {
+      try { await api(`events/${del.dataset.gigDel}`, { method: 'DELETE' }); await after(); } catch (err) { alert(err.message); }
+    }
+    return true;
+  }
+  const rep = e.target.closest('[data-gig-report]');
+  if (rep) { await report('event', +rep.dataset.gigReport); return true; }
+  return false;
+}
+
+// Shrinks a photo in the browser before upload (phones take huge ones), then sends it.
+async function uploadPhoto(pubId, file, kind, caption) {
+  let src;
+  try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch {
+    src = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('That photo couldn\'t be opened. Try a JPG or PNG.')); i.src = URL.createObjectURL(file); });
+  }
+  const w = src.width, h = src.height, k = Math.min(1, 2000 / Math.max(w, h));
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
+  const qs = new URLSearchParams({ kind, caption: caption || '' });
+  const res = await fetch(`/api/pubs/${encodeURIComponent(pubId)}/photos?${qs}`, { method: 'POST', credentials: 'same-origin', headers: { 'X-Craic': '1', 'Content-Type': 'image/jpeg' }, body: blob });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'The photo didn\'t upload. Try again.');
+  return data.photo;
+}
+
+const dlg = $('dlg');
+dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
+function showPhoto(ph, after) {
+  dlg.className = 'dlg photo';
+  dlg.innerHTML = `<img src="${esc(ph.full)}" alt="${esc(ph.caption || '')}">
+    <div class="ph-bar">${ph.caption ? `<b>${esc(ph.caption)}</b>` : ''}${ph.by ? `<span class="muted small">Added by ${esc(ph.by)}</span>` : ''}
+      <span class="sp"></span>${ph.canDelete ? '<button class="linkish" data-ph-del>Delete</button>' : ''}${ph.id ? '<button class="linkish" data-ph-report>Report</button>' : ''}<button class="btn small" data-close>Close</button></div>`;
+  dlg.querySelector('[data-ph-del]')?.addEventListener('click', async () => {
+    if (!confirm('Delete this photo?')) return;
+    try { await api(`photos/${ph.id}`, { method: 'DELETE' }); dlg.close(); after && after(); } catch (err) { alert(err.message); }
+  });
+  dlg.querySelector('[data-ph-report]')?.addEventListener('click', () => report('photo', ph.id));
+  dlg.showModal();
+}
+
+function nightRow(time = '') {
+  return `<div class="night"><input type="date" name="day" min="${today()}" value="" required aria-label="Date">
+    <input type="time" name="time" value="${esc(time)}" aria-label="Start time">
+    <input name="title" maxlength="80" placeholder="Who's on, e.g. The Lagan Boys" required aria-label="Who's on">
+    <button type="button" class="linkish" data-rm aria-label="Remove this night">×</button></div>`;
+}
+function gigForm(pubId = null) {
+  const fixed = pubId && state.byId.get(pubId);
+  dlg.className = 'dlg form';
+  dlg.innerHTML = `<form method="dialog" id="gig-form" novalidate>
+    <h3>Add live music or an event</h3>
+    <p class="small muted" style="margin-top:0">Seen a poster? Snap it and add every night on it in one go.</p>
+    ${fixed ? `<p><b>${esc(fixed.name)}</b>${fixed.town ? ', ' + esc(fixed.town) : ''}</p>`
+      : `<label for="g-pub">Which pub?</label><input id="g-pub" autocomplete="off" placeholder="Start typing the pub's name"><ul class="suggest hidden" id="g-sug"></ul>`}
+    <label for="g-kind">What's on</label>
+    <select id="g-kind" name="kind">${Object.entries(KINDS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
+    <label>The poster (optional)</label>
+    <label class="btn small ghost-dark file-btn">${icon('camera')} Snap or choose the poster<input type="file" name="poster" accept="image/*" hidden></label>
+    <img id="g-prev" class="hidden poster-prev" alt="">
+    <label>Nights</label>
+    <div id="g-nights">${nightRow('21:00')}</div>
+    <button type="button" class="linkish" id="g-more">+ Add another night</button>
+    <label for="g-details">Anything else (optional)</label>
+    <textarea id="g-details" name="details" maxlength="500" placeholder="Free in, tickets £10 on the door…" style="min-height:60px"></textarea>
+    <div class="msg hidden" id="g-out" role="status"></div>
+    <div class="form-actions"><button class="btn green" type="submit">Add to listings</button><button class="linkish" type="button" data-close>Cancel</button></div>
+  </form>`;
+  const f = $('gig-form');
+  let chosen = fixed ? pubId : null;
+  if (!fixed) {
+    const inp = $('g-pub'), sug = $('g-sug');
+    inp.addEventListener('input', () => {
+      chosen = null;
+      const q = inp.value.trim().toLowerCase();
+      const hits = q.length < 2 ? [] : state.pubs.filter((p) => `${p.name} ${p.town}`.toLowerCase().includes(q)).slice(0, 8);
+      sug.innerHTML = hits.map((p) => `<li data-id="${esc(p.id)}">${esc(p.name)} <span class="muted small">${esc(p.town || '')}</span></li>`).join('');
+      sug.classList.toggle('hidden', !hits.length);
+    });
+    sug.addEventListener('click', (e) => {
+      const li = e.target.closest('li[data-id]');
+      if (!li) return;
+      chosen = li.dataset.id;
+      const p = state.byId.get(chosen);
+      inp.value = p.name + (p.town ? ', ' + p.town : '');
+      sug.classList.add('hidden');
+    });
+  }
+  f.elements.poster.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    $('g-prev').classList.toggle('hidden', !file);
+    if (file) $('g-prev').src = URL.createObjectURL(file);
+  });
+  $('g-more').addEventListener('click', () => {
+    const rows = $('g-nights').querySelectorAll('.night');
+    if (rows.length >= 20) return;
+    const last = rows[rows.length - 1];
+    $('g-nights').insertAdjacentHTML('beforeend', nightRow(last?.querySelector('[name=time]').value || ''));
+  });
+  $('g-nights').addEventListener('click', (e) => {
+    const rm = e.target.closest('[data-rm]');
+    if (rm && $('g-nights').children.length > 1) rm.closest('.night').remove();
+  });
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const out = $('g-out');
+    if (!chosen) return showOut(out, 'Pick the pub from the list.');
+    const nights = [...$('g-nights').querySelectorAll('.night')].map((r) => ({
+      day: r.querySelector('[name=day]').value, time: r.querySelector('[name=time]').value, title: r.querySelector('[name=title]').value.trim(),
+    })).filter((n) => n.day || n.title);
+    if (!nights.length) return showOut(out, 'Add at least one night: the date and who\'s on.');
+    const btn = f.querySelector('[type=submit]');
+    btn.disabled = true;
+    try {
+      let photoId = null;
+      const file = f.elements.poster.files[0];
+      if (file) { showOut(out, 'Uploading the poster…', true); photoId = (await uploadPhoto(chosen, file, 'poster', '')).id; }
+      const r = await api('events', { method: 'POST', body: { pubId: chosen, kind: f.elements.kind.value, details: f.elements.details.value, photoId, nights } });
+      dlg.close();
+      state.gigs = null;
+      await loadStats();
+      if (state.tab === 'gigs') renderGigs();
+      if (state.tab === 'pub' && state.selected) await refresh(state.selected);
+      toast(`Added ${r.added === 1 ? 'it' : r.added + ' nights'} to the listings.`);
+    } catch (err) { showOut(out, err.message); btn.disabled = false; }
+  });
+  dlg.showModal();
+}
+function showOut(el, text, ok = false) { el.textContent = text; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
+function toast(text) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = text;
+  document.body.append(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+/* ---------- live music tab ---------- */
+const GIG_KINDS = [['allmusic', 'All live music'], ['music', 'Bands and singers'], ['trad', 'Trad sessions'], ['dj', 'DJs'], ['everything', 'Everything on (quiz, sport…)']];
+async function renderGigs() {
+  const el = $('p-gigs');
+  const u = state.user;
+  if (!state.gigs) {
+    el.innerHTML = '<div class="mine muted">Loading…</div>';
+    try { state.gigs = (await api('events')).events; } catch (err) { el.innerHTML = `<div class="mine msg err">${esc(err.message)}</div>`; return; }
+  }
+  const list = state.gigs.filter((e) => {
+    const p = state.byId.get(e.pubId);
+    const kindOk = state.gigKind === 'everything' || (state.gigKind === 'allmusic' ? MUSIC.includes(e.kind) : e.kind === state.gigKind);
+    return p && kindOk && (state.gigArea === 'all' || p.region === state.gigArea);
+  });
+  const days = [];
+  for (const e of list) { if (!days.length || days[days.length - 1][0] !== e.day) days.push([e.day, []]); days[days.length - 1][1].push(e); }
+  el.innerHTML = `<div class="gigs-page">
+    <div class="gigs-head">
+      <h3>Live music</h3>
+      ${u && u.verified ? '<button class="btn green small" id="gig-add">Add a gig</button>' : ''}
+    </div>
+    <p class="small muted" style="margin:0 0 10px">What's on in the pubs, added by the pubs and by people who've seen the posters.</p>
+    <div class="filter-row">
+      <select id="gk" aria-label="Type">${GIG_KINDS.map(([k, l]) => `<option value="${k}"${k === state.gigKind ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <select id="ga" aria-label="Area">${REGIONS.map((r) => `<option value="${r.key}"${r.key === state.gigArea ? ' selected' : ''}>${r.label}</option>`).join('')}</select>
+    </div>
+    ${!u ? `<div class="signin-note" style="margin-top:10px"><a href="/account/?next=/track/">Sign in</a> or <a href="/account/?mode=signup">create an account</a> to add gigs. Run a pub? Claim it and your listings get a "From the pub" badge.</div>`
+      : !u.verified ? '<div class="signin-note" style="margin-top:10px">Confirm your email to add gigs.</div>' : ''}
+    ${days.length ? days.map(([day, es]) => `<h4 class="day">${esc(dayLabel(day))}</h4><div class="gigs">${es.map((e) => gigHtml(e)).join('')}</div>`).join('')
+      : `<div class="empty"><p><b>Nothing listed${state.gigArea !== 'all' ? ' here' : ''} yet.</b></p><p class="small muted">Seen a poster in a pub? Add the gigs and they'll show up here for everyone.</p></div>`}
+  </div>`;
+  $('gk').onchange = (e) => { state.gigKind = e.target.value; renderGigs(); };
+  $('ga').onchange = (e) => { state.gigArea = e.target.value; renderGigs(); };
+  $('gig-add')?.addEventListener('click', () => gigForm());
+}
+$('p-gigs').addEventListener('click', (e) => gigAction(e, async () => { state.gigs = null; await loadStats(); renderGigs(); }));
 
 /* ---------- my pubs ---------- */
 async function renderMine() {
@@ -353,9 +677,12 @@ window.addEventListener('popstate', () => {
 });
 
 (async () => {
-  const [pubs, user] = await Promise.all([fetch('/track/pubs.json').then((r) => r.json()), me()]);
+  const [pubs, user, drinks] = await Promise.all([fetch('/track/pubs.json').then((r) => r.json()), me(), fetch('/track/drinks.json').then((r) => r.json())]);
   state.pubs = pubs;
   state.user = user;
+  state.drinks = drinks;
+  drawFilters();
+  if (new URLSearchParams(location.search).get('tab') === 'music') setTab('gigs');
   for (const p of pubs) state.byId.set(p.id, p);
   await loadStats();
   fitRegion();
