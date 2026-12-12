@@ -68,6 +68,14 @@ Then open **https://craic.online** 🎉
 ---
 
 ## 6. Email: support@ and noreply@
+
+**craic.online uses Namecheap Private Email.** To connect the site, create the mailbox noreply@craic.online in Namecheap. Then open hPanel → VPS → **Browser terminal** and run:
+```
+bash /var/www/craic.online/deploy/set-mail.sh
+```
+Press Enter twice to accept the defaults, then type the noreply@ password (it stays hidden). The script sends a test email to support@.
+
+### Other providers (reference)
 A VPS doesn't come with mailboxes, so email is set up separately. The site needs two addresses:
 
 - **support@craic.online**: a real inbox you read. The contact form sends here, and replies to site emails land here.

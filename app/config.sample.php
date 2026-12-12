@@ -12,12 +12,13 @@ return [
     'timezone' => 'Europe/London',
 
     // Outgoing email (sign-up confirmations and password resets) goes out as noreply@craic.online.
-    // Hostinger Email: smtp.hostinger.com, port 465, encryption 'ssl', the mailbox's full address and password.
+    // Namecheap Private Email: mail.privateemail.com, port 465, 'ssl', the mailbox's full address and password.
+    // (Hostinger Email would be smtp.hostinger.com, port 465.) Easiest way to set this: deploy/set-mail.sh
     'mail' => [
         'from_email' => 'noreply@craic.online',
         'from_name'  => 'Craic Online',
         'reply_to'   => 'support@craic.online',
-        'smtp_host'  => 'smtp.hostinger.com',
+        'smtp_host'  => 'mail.privateemail.com',
         'smtp_port'  => 465,
         'smtp_secure'=> 'ssl',            // 'ssl' (port 465) or 'tls' (STARTTLS, port 587)
         'smtp_user'  => 'noreply@craic.online',
