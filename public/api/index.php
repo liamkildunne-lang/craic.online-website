@@ -364,7 +364,7 @@ try {
             }
             $sent = send_link($u, 'verify');
             sign_in($u);
-            out(['user' => public_user($u), 'emailSent' => $sent, 'emailReady' => mail_ready()]);
+            out(['user' => public_user($u), 'emailSent' => $sent, 'emailReady' => mail_ready()] + (!empty($b['app']) ? ['token' => issue_app_token($u)] : []));
 
         case 'login':
             if ($method !== 'POST') fail('Use POST.', 405);
@@ -383,9 +383,13 @@ try {
                 q('UPDATE users SET password_hash = ? WHERE id = ?', [hash_password((string)$b['password']), $u['id']]);
             }
             sign_in($u);
-            out(['user' => public_user($u)]);
+            out(['user' => public_user($u)] + (!empty($b['app']) ? ['token' => issue_app_token($u)] : []));
 
         case 'logout':
+            if (app_token_header() !== '') {
+                q('DELETE FROM app_tokens WHERE token_hash = ?', [hash('sha256', app_token_header())]);
+                out(['ok' => true]);
+            }
             start_session();
             $_SESSION = [];
             session_destroy();

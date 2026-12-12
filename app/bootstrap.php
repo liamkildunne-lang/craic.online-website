@@ -141,6 +141,17 @@ function migrate(PDO $pdo): void
               at       INTEGER NOT NULL
             );
         "),
+        6 => fn() => $pdo->exec("
+            -- sign-ins from the Craic Track phone app: a long-lived key instead of a browser cookie
+            CREATE TABLE IF NOT EXISTS app_tokens (
+              token_hash   TEXT PRIMARY KEY,
+              user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              ver          INTEGER NOT NULL,
+              created_at   INTEGER NOT NULL,
+              last_used_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS app_tokens_user ON app_tokens(user_id);
+        "),
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;
@@ -187,8 +198,32 @@ function start_session(): void
     session_start();
 }
 
+/** The key the phone app sends in the X-Craic-Auth header, if any. */
+function app_token_header(): string
+{
+    return trim((string)($_SERVER['HTTP_X_CRAIC_AUTH'] ?? ''));
+}
+/** Makes a sign-in key for the phone app. Only its hash is stored. */
+function issue_app_token(array $u): string
+{
+    $t = 'ct_' . bin2hex(random_bytes(32));
+    q('INSERT INTO app_tokens (token_hash, user_id, ver, created_at, last_used_at) VALUES (?, ?, ?, ?, ?)',
+        [hash('sha256', $t), $u['id'], (int)$u['session_ver'], time(), time()]);
+    return $t;
+}
 function current_user(): ?array
 {
+    static $tokenUser = false;
+    $t = app_token_header();
+    if ($t !== '') {
+        if ($tokenUser !== false) return $tokenUser;
+        $row = q('SELECT * FROM app_tokens WHERE token_hash = ?', [hash('sha256', $t)])->fetch();
+        $u = $row ? q('SELECT * FROM users WHERE id = ?', [$row['user_id']])->fetch() : null;
+        // a password change or "sign out everywhere" bumps session_ver, which also ends app sign-ins
+        if (!$u || (int)$u['session_ver'] !== (int)$row['ver']) return $tokenUser = null;
+        if ($row['last_used_at'] < time() - 3600) q('UPDATE app_tokens SET last_used_at = ? WHERE token_hash = ?', [time(), $row['token_hash']]);
+        return $tokenUser = $u;
+    }
     start_session();
     $id = $_SESSION['uid'] ?? null;
     if (!$id) return null;
