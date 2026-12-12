@@ -1,0 +1,9 @@
+<?php
+// Local testing only: php -S localhost:8080 -t public deploy/dev-router.php
+// Does what the nginx config does on the server: /api/... goes to the API, folders serve index.html.
+$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if (str_starts_with($path, '/api/') || $path === '/api') { require __DIR__ . '/../public/api/index.php'; return true; }
+$file = __DIR__ . '/../public' . $path;
+if (is_dir($file) && is_file(rtrim($file, '/') . '/index.html')) { header('Content-Type: text/html'); readfile(rtrim($file, '/') . '/index.html'); return true; }
+if (is_file($file)) return false;
+http_response_code(404); readfile(__DIR__ . '/../public/404.html'); return true;

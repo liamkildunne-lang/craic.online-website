@@ -1,0 +1,106 @@
+# Putting craic.online live on the Hostinger VPS
+
+You can do all of this from your phone using hPanel and its **Browser terminal**. It takes about 30 minutes, plus some waiting for DNS.
+
+Commands are in grey boxes. Copy each one, paste it into the terminal and press Enter.
+
+---
+
+## 0. Set up the VPS
+In hPanel → **VPS** → set up your server:
+- **Plain OS → Ubuntu 24.04 LTS**
+- Pick a strong **root password** and save it somewhere safe.
+- No control panel, no Docker.
+
+When it's ready, the VPS overview page shows its **IP address** (four numbers like `82.25.xx.xx`). You'll need it in the next step.
+
+## 1. Point craic.online at the server (DNS)
+hPanel → **Domains** → craic.online → **DNS / Nameservers** → DNS records:
+
+| Type | Name | Points to | TTL |
+|---|---|---|---|
+| A | `@` | your VPS IP | 3600 |
+| A | `www` | your VPS IP | 3600 |
+
+Delete any other **A** records for `@` and `www` (Hostinger often adds a "parked" one). **Don't touch the MX, TXT or CNAME records**: email needs them.
+
+DNS changes take anywhere from a few minutes to a couple of hours.
+
+## 2. Open the terminal
+hPanel → **VPS** → your server → **Browser terminal** (top right). Log in as `root` with your root password.
+
+## 3. Give the server read access to the GitHub repo
+The repo is private, so the server needs its own key.
+
+```
+ssh-keygen -t ed25519 -N "" -f /root/.ssh/craic_deploy -C craic-vps && cat /root/.ssh/craic_deploy.pub
+```
+
+Copy the line it prints (it starts with `ssh-ed25519`). Then on GitHub:
+**liamkildunne-lang/craic.online-website → Settings → Deploy keys → Add deploy key**
+- Title: `Hostinger VPS`
+- Key: paste the line
+- Leave **Allow write access** off
+- **Add key**
+
+## 4. Download the site onto the server
+```
+apt-get update && apt-get install -y git && GIT_SSH_COMMAND="ssh -i /root/.ssh/craic_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" git clone git@github.com:liamkildunne-lang/craic.online-website.git /var/www/craic.online
+```
+
+## 5. Run the setup script
+```
+bash /var/www/craic.online/deploy/setup.sh
+```
+This installs the web server (nginx), PHP, a firewall, automatic security updates and a free HTTPS certificate. If it says the certificate failed, DNS hasn't caught up yet. Wait a bit and run the same command again.
+
+Then open **https://craic.online** 🎉
+
+---
+
+## 6. Email: support@ and noreply@
+A VPS doesn't come with mailboxes, so email is set up separately. The site needs two addresses:
+
+- **support@craic.online**: a real inbox you read. The contact form sends here, and replies to site emails land here.
+- **noreply@craic.online**: the site sends sign-up confirmations and password resets from this one.
+
+### Easiest: Hostinger Email
+1. hPanel → **Emails**. If your domain came with a free email offer, it shows here. If not, buy the cheapest **Hostinger Email** plan for craic.online.
+2. Choose craic.online. Because the domain is at Hostinger, it sets up the DNS (MX, SPF, DKIM) for you. Say yes when it offers.
+3. Create the mailbox **support@craic.online**.
+4. Create a second mailbox, **noreply@craic.online**, with a long random password. If your plan only allows one mailbox, make noreply@ the mailbox and add support@ as an **alias** or **forwarder** to your own email instead.
+5. Put the noreply password into the site's settings. In the Browser terminal:
+   ```
+   nano /var/www/craic.online/app/config.php
+   ```
+   Change `'smtp_pass' => 'CHANGE-ME'` to your noreply@ password (keep the quotes). Save with **Ctrl+O**, Enter, then exit with **Ctrl+X**. The other mail settings (`smtp.hostinger.com`, port `465`) are already correct for Hostinger Email.
+6. Test it: create an account on https://craic.online/account/ with your own email. The confirmation email should arrive within a minute. If it doesn't, see what went wrong:
+   ```
+   cat /var/www/craic.online/data/mail.log
+   ```
+
+Read your support@ mail at **mail.hostinger.com** or add it to the Gmail / Outlook app on your phone (hPanel → Emails → **Connect apps & devices** gives the settings).
+
+### If you use a different email provider later
+Change the `smtp_host`, `smtp_port`, `smtp_secure` (`ssl` for port 465, `tls` for 587), `smtp_user` and `smtp_pass` values in `app/config.php`. Nothing else needs changing.
+
+---
+
+## Updating the site later
+When there are new changes on GitHub:
+```
+bash /var/www/craic.online/deploy/update.sh
+```
+
+## Backups
+Everything people add (accounts, ratings, visits) is in one file: `/var/www/craic.online/data/craic.sqlite`. Turn on **weekly backups** for the VPS in hPanel, or copy the file somewhere now and then:
+```
+sqlite3 /var/www/craic.online/data/craic.sqlite ".backup /root/craic-backup-$(date +%F).sqlite"
+```
+
+## Trying it on a computer first (optional)
+```
+cp app/config.sample.php app/config.php     # set 'log_only' => true so emails go to data/mail.log
+php -S localhost:8080 -t public deploy/dev-router.php
+```
+Then open http://localhost:8080.

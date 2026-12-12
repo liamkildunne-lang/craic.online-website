@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Craic Online</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0b3d2e">
+  <link rel="icon" href="/img/brand/craic-track-icon.png">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <header class="site-head">
+    <div class="wrap">
+      <a class="brand" href="/">☘️ <span>craic<span class="dot">.</span>online</span></a>
+      <button class="menu-btn" aria-label="Menu" aria-expanded="false">☰</button>
+      <nav class="nav">
+        <a href="/#apps">Apps</a>
+        <a href="/track/">Craic Track</a>
+        <a href="/craic-gaa-27/">Craic GAA 27</a>
+        <a href="/#contact">Contact</a>
+        <a class="btn" id="nav-auth" href="/account/" aria-current="page">Sign in</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="auth">
+      <!-- signed out -->
+      <div id="v-auth" class="hidden">
+        <div class="tabs" role="tablist">
+          <button role="tab" id="t-signin" aria-selected="true">Sign in</button>
+          <button role="tab" id="t-signup" aria-selected="false">Create account</button>
+        </div>
+
+        <form class="card" id="f-signin">
+          <h2>Welcome back</h2>
+          <label for="si-email">Email</label>
+          <input id="si-email" name="email" type="email" autocomplete="email" required>
+          <label for="si-pw">Password</label>
+          <input id="si-pw" name="password" type="password" autocomplete="current-password" required>
+          <div class="form-actions">
+            <button class="btn green" type="submit">Sign in</button>
+            <button class="linkish" type="button" id="to-forgot">Forgotten your password?</button>
+          </div>
+          <div class="msg hidden" role="status"></div>
+        </form>
+
+        <form class="card hidden" id="f-signup">
+          <h2>Create your account</h2>
+          <p class="muted small">One account for Craic Track and everything else on craic.online.</p>
+          <label for="su-name">Your name</label>
+          <input id="su-name" name="name" autocomplete="nickname" maxlength="40" required>
+          <label for="su-email">Email</label>
+          <input id="su-email" name="email" type="email" autocomplete="email" required>
+          <label for="su-pw">Password (at least 8 characters)</label>
+          <input id="su-pw" name="password" type="password" autocomplete="new-password" minlength="8" required>
+          <p class="small muted" style="margin-top:12px">We'll email you a link from noreply@craic.online to confirm your address. See our <a href="/privacy/">privacy notice</a>.</p>
+          <div class="form-actions"><button class="btn green" type="submit">Create account</button></div>
+          <div class="msg hidden" role="status"></div>
+        </form>
+
+        <form class="card hidden" id="f-forgot">
+          <h2>Reset your password</h2>
+          <p class="muted">Enter your email and we'll send you a link to choose a new password.</p>
+          <label for="fg-email">Email</label>
+          <input id="fg-email" name="email" type="email" autocomplete="email" required>
+          <div class="form-actions">
+            <button class="btn green" type="submit">Send reset link</button>
+            <button class="linkish" type="button" id="back-signin">Back to sign in</button>
+          </div>
+          <div class="msg hidden" role="status"></div>
+        </form>
+      </div>
+
+      <!-- from the password reset email -->
+      <form class="card hidden" id="f-reset">
+        <h2>Choose a new password</h2>
+        <label for="rs-pw">New password (at least 8 characters)</label>
+        <input id="rs-pw" name="password" type="password" autocomplete="new-password" minlength="8" required>
+        <div class="form-actions"><button class="btn green" type="submit">Save password</button></div>
+        <div class="msg hidden" role="status"></div>
+      </form>
+
+      <!-- signed in -->
+      <div class="card hidden" id="v-account">
+        <h2>Hi, <span id="a-name"></span></h2>
+        <p class="muted" id="a-email"></p>
+        <div class="msg hidden" id="a-verify" role="status"></div>
+        <div class="form-actions">
+          <a class="btn green" href="/track/">Open Craic Track</a>
+          <button class="btn ghost" id="a-resend" type="button">Resend confirmation email</button>
+          <button class="btn ghost" id="a-out" type="button">Sign out</button>
+        </div>
+        <hr style="border:0;border-top:1px solid var(--cream-2);margin:24px 0 12px">
+        <p class="small muted">Want your account gone? This deletes your ratings, craic reports and visits too.</p>
+        <button class="linkish small" id="a-delete" type="button" style="color:var(--red)">Delete my account</button>
+        <div class="msg hidden" id="a-out-msg" role="status"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap">
+      <div>☘️ craic.online · © <span id="year"></span></div>
+      <div><a href="mailto:support@craic.online">support@craic.online</a> · <a href="/privacy/">Privacy</a></div>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { api, me, showMsg } from '/js/common.js';
+    const $ = (id) => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+    const next = params.get('next') && params.get('next').startsWith('/') && !params.get('next').startsWith('//') ? params.get('next') : null;
+
+    function show(form) {
+      for (const id of ['f-signin', 'f-signup', 'f-forgot']) $(id).classList.toggle('hidden', id !== form);
+      $('t-signin').setAttribute('aria-selected', String(form === 'f-signin'));
+      $('t-signup').setAttribute('aria-selected', String(form === 'f-signup'));
+    }
+    $('t-signin').onclick = () => show('f-signin');
+    $('t-signup').onclick = () => show('f-signup');
+    $('to-forgot').onclick = () => show('f-forgot');
+    $('back-signin').onclick = () => show('f-signin');
+
+    function signedIn(u, note) {
+      if (next && u.verified && !note) { location.href = next; return; }
+      $('v-auth').classList.add('hidden');
+      $('f-reset').classList.add('hidden');
+      $('v-account').classList.remove('hidden');
+      $('a-name').textContent = u.name;
+      $('a-email').textContent = u.email;
+      $('a-resend').classList.toggle('hidden', u.verified);
+      const v = $('a-verify');
+      if (note) showMsg(v, note, true);
+      else if (!u.verified) showMsg(v, `Check your inbox for a link from noreply@craic.online to confirm ${u.email}. You can look around now, but you need to confirm before rating pubs.`, false);
+      else v.classList.add('hidden');
+      const navAuth = $('nav-auth'); navAuth.textContent = `👤 ${u.name}`;
+    }
+    function signedOut() {
+      $('v-account').classList.add('hidden');
+      $('v-auth').classList.remove('hidden');
+      show(params.get('mode') === 'signup' ? 'f-signup' : 'f-signin');
+    }
+
+    function wire(formId, path, after) {
+      const f = $(formId);
+      f.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const out = f.querySelector('.msg');
+        const btn = f.querySelector('button[type=submit]');
+        btn.disabled = true;
+        out.classList.add('hidden');
+        try {
+          const body = Object.fromEntries(new FormData(f));
+          const r = await api(path, { method: 'POST', body: { ...body, token: params.get('reset') || undefined } });
+          after(r, out);
+        } catch (err) {
+          showMsg(out, err.message);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    }
+    wire('f-signin', 'login', (r) => signedIn(r.user));
+    wire('f-signup', 'signup', (r) => signedIn(r.user, r.emailSent
+      ? `Account created! We've sent a link to ${r.user.email} to confirm it's you. Check spam if it isn't there in a minute or two.`
+      : `Account created, but the confirmation email didn't send. Try "Resend confirmation email" in a minute.`));
+    wire('f-forgot', 'forgot', (r, out) => showMsg(out, 'If there\'s an account with that email, a reset link is on its way. It works for 1 hour.', true));
+    wire('f-reset', 'reset', (r) => { history.replaceState(null, '', '/account/'); signedIn(r.user, 'Password changed. You\'re signed in.'); });
+
+    $('a-resend').onclick = async () => {
+      try { await api('resend', { method: 'POST' }); showMsg($('a-verify'), 'Sent! Check your inbox (and spam).', true); }
+      catch (err) { showMsg($('a-verify'), err.message); }
+    };
+    $('a-out').onclick = async () => { await api('logout', { method: 'POST' }); location.href = '/'; };
+    $('a-delete').onclick = async () => {
+      if (!confirm('Delete your account and everything you\'ve added? This can\'t be undone.')) return;
+      try { await api('account', { method: 'DELETE' }); location.href = '/'; }
+      catch (err) { showMsg($('a-out-msg'), err.message); }
+    };
+
+    (async () => {
+      if (params.get('verify')) {
+        try {
+          const r = await api('verify', { method: 'POST', body: { token: params.get('verify') } });
+          history.replaceState(null, '', '/account/');
+          signedIn(r.user, 'Email confirmed. You\'re all set: go rate a pint!');
+        } catch (err) {
+          const u = await me();
+          if (u) { signedIn(u); showMsg($('a-verify'), err.message); }
+          else { signedOut(); showMsg($('f-signin').querySelector('.msg'), err.message); }
+        }
+        return;
+      }
+      if (params.get('reset')) { $('f-reset').classList.remove('hidden'); return; }
+      const u = await me();
+      u ? signedIn(u) : signedOut();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Craic Track · Irish pubs, rated against Lily's</title>
+  <meta name="description" content="Find Irish pubs, rate the pint and see how the craic is tonight. Every pub is measured against Lily's in Glenavy.">
+  <meta name="theme-color" content="#0b3d2e">
+  <link rel="icon" href="/img/brand/craic-track-icon.png">
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/track/track.css">
+</head>
+<body class="app">
+  <header class="site-head">
+    <div class="wrap">
+      <a class="brand" href="/">☘️ <span>craic<span class="dot">.</span>online</span></a>
+      <span class="app-name">Craic Track</span>
+      <button class="menu-btn" aria-label="Menu" aria-expanded="false">☰</button>
+      <nav class="nav">
+        <a href="/#apps">Apps</a>
+        <a href="/track/" aria-current="page">Craic Track</a>
+        <a href="/craic-gaa-27/">Craic GAA 27</a>
+        <a class="btn" id="nav-auth" href="/account/?next=/track/">Sign in</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="side" id="side">
+      <div class="side-tabs" role="tablist">
+        <button role="tab" data-tab="pubs" aria-selected="true">🍺 Pubs</button>
+        <button role="tab" data-tab="mine" aria-selected="false">⭐ My pubs</button>
+        <button role="tab" data-tab="map" aria-selected="false" class="only-mobile">🗺️ Map</button>
+      </div>
+
+      <div class="panel" id="p-pubs">
+        <div class="filters">
+          <input id="q" type="search" placeholder="Search pubs, towns or streets" aria-label="Search pubs">
+          <div class="chips" id="regions"></div>
+          <div class="row">
+            <select id="sort" aria-label="Sort by">
+              <option value="lilys">Sort: vs Lily's</option>
+              <option value="craic">Sort: craic tonight</option>
+              <option value="near">Sort: nearest</option>
+              <option value="az">Sort: A–Z</option>
+            </select>
+            <select id="been" aria-label="Been or not">
+              <option value="all">All pubs</option>
+              <option value="been">Been ✓</option>
+              <option value="todo">Not been yet</option>
+            </select>
+          </div>
+        </div>
+        <div class="count muted small" id="count"></div>
+        <ul class="list" id="list"></ul>
+      </div>
+
+      <div class="panel hidden" id="p-mine"></div>
+
+      <div class="panel hidden detail" id="p-pub"></div>
+    </aside>
+
+    <div class="map-wrap" id="map-wrap">
+      <div id="map" aria-label="Map of pubs"></div>
+      <button class="near-btn" id="near" title="Pubs near me">📍 Near me</button>
+    </div>
+  </div>
+
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="/track/app.js"></script>
+</body>
+</html>
