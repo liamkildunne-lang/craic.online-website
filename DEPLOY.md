@@ -121,3 +121,17 @@ cp app/config.sample.php app/config.php     # set 'log_only' => true so emails g
 php -S localhost:8080 -t public deploy/dev-router.php
 ```
 Then open http://localhost:8080.
+
+## Craic Track app: the "update available" pop-up
+
+The phone app (irish-pub repo, version 0.4.0 and later) reads `public/app-version.json` each time it opens.
+If the app is older than `latest`, it shows an "Update available" pop-up with a button to the store.
+
+When a new version is live in the store:
+
+1. Change `latest` to that version (the `version` in the app's `app.json`), and push. The site picks it up within 5 minutes.
+2. Optional: change `message` to say what's new, e.g. "Live music listings and pub photos are here."
+3. Only for a version older apps can't work with: set `minimum` to it. Apps below `minimum` get a pop-up with no "Not now".
+
+"Not now" hides the pop-up for 3 days. `ios` is `null` until the app is on the App Store: put its App Store link there and iPhones get the pop-up too.
+Only update `latest` once the new version is actually downloadable, or people get sent to a store page that still has the old one.
