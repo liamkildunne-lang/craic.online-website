@@ -73,11 +73,24 @@ body.app { height: 100vh; height: 100dvh; display: flex; flex-direction: column;
 .stat { background: var(--cream); border-radius: 12px; padding: 12px; text-align: center; }
 .stat b { display: block; font-family: var(--display); font-size: 1.6rem; color: var(--green); }
 
+/* Phones: the whole page scrolls (no small inner scroll box), the tabs stay at the top,
+   the area chips are one swipeable row, and the Map tab fills the screen. */
 @media (max-width: 820px) {
-  .layout { grid-template-columns: minmax(0, 1fr); position: relative; }
-  .side { border-right: 0; }
+  body.app { height: auto; overflow: visible; display: block; }
+  .layout { display: block; }
+  .side { border-right: 0; min-height: calc(100dvh - 62px); }
+  .side-tabs { position: sticky; top: 62px; z-index: 900; background: var(--cream); padding: 8px 10px 0; }
+  .side-tabs button { padding: 8px 4px; font-size: .95rem; }
+  .panel { overflow: visible; flex: none; }
+  .filters { position: static; padding: 10px; }
+  .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin-right: -10px; padding-right: 10px; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { white-space: nowrap; flex: none; }
+  .list li { padding: 11px 12px; }
+  .detail .top { position: static; }
   .only-mobile { display: block; }
   .app-name { display: none; }
-  .map-wrap { position: absolute; inset: 52px 0 0 0; z-index: 1; visibility: hidden; }
-  body.show-map .map-wrap { visibility: visible; z-index: 5; }
+  .map-wrap { position: fixed; top: 110px; left: 0; right: 0; bottom: 0; z-index: 800; display: none; }
+  body.show-map { overflow: hidden; }
+  body.show-map .map-wrap { display: block; }
 }

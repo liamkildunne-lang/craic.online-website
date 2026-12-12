@@ -150,10 +150,11 @@ document.querySelector('.side-tabs').addEventListener('click', (e) => {
 
 /* ---------- pub page ---------- */
 let lastListTab = 'pubs';
+let listScroll = 0;
 async function openPub(id, { push = true } = {}) {
   const p = state.byId.get(id);
   if (!p) return;
-  if (state.tab !== 'pub') lastListTab = state.tab === 'map' ? 'pubs' : state.tab;
+  if (state.tab !== 'pub') { lastListTab = state.tab === 'map' ? 'pubs' : state.tab; listScroll = window.scrollY; }
   state.selected = id;
   drawMarkers();
   if (push) history.pushState({ id }, '', `/track/?pub=${encodeURIComponent(id)}`);
@@ -162,6 +163,7 @@ async function openPub(id, { push = true } = {}) {
   if (!mobile()) map.setView([p.lat, p.lon], Math.max(map.getZoom(), 15));
   const el = $('p-pub');
   el.scrollTop = 0;
+  if (mobile()) window.scrollTo(0, 0);
   el.innerHTML = `${top(p)}<div class="block muted">Loading…</div>`;
   let d;
   try { d = await api(`pubs/${encodeURIComponent(id)}`); }
@@ -240,7 +242,7 @@ function renderPub(p, d) {
     ${d.comments.length ? d.comments.map((x) => `<div class="comment"><span class="who">${esc(x.name)}</span> <span class="muted small">· ${x.pct}% of Lily's · ${new Date(x.at * 1000).toLocaleDateString('en-GB')}</span><div>${esc(x.comment)}</div></div>`).join('') : '<p class="muted small">No comments yet.</p>'}
   </div>`;
 
-  $('back').onclick = () => { history.pushState(null, '', '/track/'); state.selected = null; drawMarkers(); document.title = 'Craic Track · Irish pubs, rated against Lily\'s'; setTab(lastListTab); };
+  $('back').onclick = () => { history.pushState(null, '', '/track/'); state.selected = null; drawMarkers(); document.title = 'Craic Track · Irish pubs, rated against Lily\'s'; setTab(lastListTab); if (mobile()) window.scrollTo(0, listScroll); };
 
   $('craic-btns')?.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-l]');
@@ -280,9 +282,11 @@ $('p-pub').addEventListener('click', async (e) => {
 async function refresh(id) {
   await loadStats();
   const scroll = $('p-pub').scrollTop;
+  const pageScroll = window.scrollY;
   const d = await api(`pubs/${encodeURIComponent(id)}`);
   renderPub(state.byId.get(id), d);
   $('p-pub').scrollTop = scroll;
+  window.scrollTo(0, pageScroll);
 }
 
 /* ---------- my pubs ---------- */
@@ -326,7 +330,7 @@ async function loadStats() {
 window.addEventListener('popstate', () => {
   const id = new URLSearchParams(location.search).get('pub');
   if (id) openPub(id, { push: false });
-  else { state.selected = null; drawMarkers(); setTab(lastListTab); }
+  else { state.selected = null; drawMarkers(); setTab(lastListTab); if (mobile()) window.scrollTo(0, listScroll); }
 });
 
 (async () => {
