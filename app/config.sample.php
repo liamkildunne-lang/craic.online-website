@@ -27,6 +27,10 @@ return [
         'log_only'   => false,
     ],
 
+    // Admin accounts: they can set any pub's main photo and remove any photo or listing.
+    // An account only becomes admin once its owner has clicked a link emailed to that address.
+    'admin_emails' => ['support@craic.online'],
+
     // Where the contact form's messages go.
     'support_email' => 'support@craic.online',
 ];

@@ -130,6 +130,17 @@ function migrate(PDO $pdo): void
             CREATE INDEX IF NOT EXISTS events_day ON events(day);
             CREATE INDEX IF NOT EXISTS events_pub ON events(pub_id, day);
         "),
+        5 => fn() => $pdo->exec("
+            -- set only when someone clicks an emailed link, so it proves they own the address (needed for admin)
+            ALTER TABLE users ADD COLUMN email_proven_at INTEGER;
+            -- a pub's main photo, like a profile picture: chosen by an admin or the pub's owner
+            CREATE TABLE IF NOT EXISTS pub_covers (
+              pub_id   TEXT PRIMARY KEY,
+              photo_id INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
+              user_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+              at       INTEGER NOT NULL
+            );
+        "),
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;

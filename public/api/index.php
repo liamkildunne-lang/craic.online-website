@@ -43,6 +43,25 @@ function avatar_url(?string $file): ?string
 {
     return $file ? '/api/avatars/' . $file : null;
 }
+function admin_listed(array $u): bool
+{
+    return in_array(strtolower($u['email']), array_map('strtolower', (array)cfg('admin_emails', ['support@craic.online'])), true);
+}
+function is_admin(array $u): bool
+{
+    return admin_listed($u) && !empty($u['email_proven_at']);
+}
+/** True if this user may look after this pub's photos and listings: an admin, or the pub's approved owner. */
+function can_manage(int $uid, string $pid): bool
+{
+    static $admin = [];
+    if (!$uid) return false;
+    if (!isset($admin[$uid])) {
+        $row = q('SELECT email, email_proven_at FROM users WHERE id = ?', [$uid])->fetch();
+        $admin[$uid] = $row ? is_admin($row) : false;
+    }
+    return $admin[$uid] || is_owner($uid, $pid);
+}
 function public_user(array $u): array
 {
     $id = (int)$u['id'];
@@ -54,6 +73,8 @@ function public_user(array $u): array
         'verified' => (bool)$u['verified_at'] || !mail_ready(),
         'emailConfirmed' => (bool)$u['verified_at'],
         'type' => $u['account_type'] ?? 'drinker',
+        'admin' => is_admin($u),
+        'adminPending' => admin_listed($u) && !is_admin($u),
         'area' => $u['area'] ?? null,
         'town' => $u['town'] ?? null,
         'bio' => $u['bio'] ?? null,
@@ -157,7 +178,7 @@ function photo_out(array $p, int $uid): array
         'thumb' => '/api/photos/t-' . $p['file'], 'full' => '/api/photos/' . $p['file'],
         'w' => (int)$p['w'], 'h' => (int)$p['h'], 'at' => (int)$p['created_at'],
         'by' => $p['name'] ?? null,
-        'canDelete' => $uid && ((int)$p['user_id'] === $uid || is_owner($uid, $p['pub_id'])),
+        'canDelete' => $uid && ((int)$p['user_id'] === $uid || can_manage($uid, $p['pub_id'])),
     ];
 }
 /** Re-draws an uploaded picture as WebP (which strips location data and anything hidden in the file):
@@ -200,7 +221,7 @@ function event_out(array $e, int $uid): array
         'photo' => $e['file'] ? ['thumb' => '/api/photos/t-' . $e['file'], 'full' => '/api/photos/' . $e['file']] : null,
         'fromPub' => is_owner((int)$e['user_id'], $e['pub_id']),
         'by' => $e['name'],
-        'canDelete' => $uid && ((int)$e['user_id'] === $uid || is_owner($uid, $e['pub_id'])),
+        'canDelete' => $uid && ((int)$e['user_id'] === $uid || can_manage($uid, $e['pub_id'])),
     ];
 }
 const EVENT_SELECT = 'SELECT e.*, p.file, u.name FROM events e LEFT JOIN photos p ON p.id = e.photo_id JOIN users u ON u.id = e.user_id';
@@ -375,6 +396,7 @@ try {
             $u = use_token((string)(body()['token'] ?? ''), 'verify');
             if (!$u) fail('That link has expired or was already used. Sign in and send a new one.');
             q('UPDATE users SET verified_at = ? WHERE id = ? AND verified_at IS NULL', [now(), $u['id']]);
+            q('UPDATE users SET email_proven_at = ? WHERE id = ?', [now(), $u['id']]);
             sign_in(q('SELECT * FROM users WHERE id = ?', [$u['id']])->fetch());
             out(['user' => public_user(current_user())]);
 
@@ -383,6 +405,17 @@ try {
             if ($u['verified_at']) out(['ok' => true]);
             if (rate_limited('resend:' . $u['id'], 3, 3600)) fail('We\'ve sent a few already. Check your spam folder, or try again in an hour.', 429);
             out(['ok' => send_link($u, 'verify')]);
+
+        case 'admin-confirm':
+            // Sends a link to an admin address; clicking it switches admin on for that account.
+            if ($method !== 'POST') fail('Use POST.', 405);
+            $u = need_user();
+            if (!admin_listed($u)) fail('This account isn\'t an admin address.', 403);
+            if (is_admin($u)) out(['ok' => true, 'already' => true]);
+            if (!mail_ready()) fail('Email isn\'t connected yet.', 503);
+            if (rate_limited('adminconfirm:' . $u['id'], 3, 3600)) fail('We\'ve sent a few already. Check the inbox and spam folder.', 429);
+            send_link($u, 'verify');
+            out(['ok' => true]);
 
         case 'forgot':
             if ($method !== 'POST') fail('Use POST.', 405);
@@ -403,8 +436,8 @@ try {
             if ($p = password_problem((string)($b['password'] ?? ''), $row['email'], $row['name'])) fail($p);
             $u = use_token((string)$b['token'], 'reset');
             // a new password signs out every other device
-            q('UPDATE users SET password_hash = ?, verified_at = COALESCE(verified_at, ?), session_ver = session_ver + 1, password_changed_at = ? WHERE id = ?',
-                [hash_password((string)$b['password']), now(), now(), $u['id']]);
+            q('UPDATE users SET password_hash = ?, verified_at = COALESCE(verified_at, ?), email_proven_at = ?, session_ver = session_ver + 1, password_changed_at = ? WHERE id = ?',
+                [hash_password((string)$b['password']), now(), now(), now(), $u['id']]);
             sign_in(q('SELECT * FROM users WHERE id = ?', [$u['id']])->fetch());
             out(['user' => public_user(current_user())]);
 
@@ -482,7 +515,7 @@ try {
             if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) fail('Enter a valid email address.');
             if ($email === $u['email']) out(['user' => public_user($u)]);
             if (q('SELECT 1 FROM users WHERE email = ?', [$email])->fetch()) fail('Another account already uses that email.', 409);
-            q('UPDATE users SET email = ?, verified_at = NULL WHERE id = ?', [$email, $u['id']]);
+            q('UPDATE users SET email = ?, verified_at = NULL, email_proven_at = NULL WHERE id = ?', [$email, $u['id']]);
             $u = current_user();
             send_link($u, 'verify');
             out(['user' => public_user($u), 'emailReady' => mail_ready()]);
@@ -576,6 +609,7 @@ try {
                     $res[$r['pub_id']]['craicVotes'] = (int)$r['n'];
                 }
                 foreach (q('SELECT pub_id, drink FROM pub_drinks ORDER BY drink') as $r) $res[$r['pub_id']]['drinks'][] = $r['drink'];
+                foreach (q('SELECT c.pub_id, p.file FROM pub_covers c JOIN photos p ON p.id = c.photo_id') as $r) $res[$r['pub_id']]['cover'] = '/api/photos/t-' . $r['file'];
                 foreach (q('SELECT pub_id, COUNT(*) n FROM photos GROUP BY pub_id') as $r) $res[$r['pub_id']]['photos'] = (int)$r['n'];
                 $mk = "'" . implode("','", MUSIC_KINDS) . "'";
                 foreach (q("SELECT pub_id, MIN(day) d FROM events WHERE day >= ? AND kind IN ($mk) GROUP BY pub_id", [date('Y-m-d')]) as $r) $res[$r['pub_id']]['music'] = $r['d'];
@@ -625,6 +659,8 @@ try {
                     'mine' => $mine ?: null,
                     'myCraic' => $myVote === false ? null : (int)$myVote,
                     'visits' => $visits,
+                    'cover' => ($cv2 = q('SELECT p.*, u.name FROM pub_covers c JOIN photos p ON p.id = c.photo_id JOIN users u ON u.id = p.user_id WHERE c.pub_id = ?', [$pid])->fetch()) ? photo_out($cv2, $uid) : null,
+                    'canManage' => can_manage($uid, $pid),
                     'photos' => array_map(fn($ph) => photo_out($ph, $uid),
                         q('SELECT p.*, u.name FROM photos p JOIN users u ON u.id = p.user_id WHERE p.pub_id = ? ORDER BY p.created_at DESC LIMIT 60', [$pid])->fetchAll()),
                     'events' => array_map(fn($e) => event_out($e, $uid),
@@ -632,7 +668,7 @@ try {
                     'prices' => array_map(fn($r) => ['drink' => $r['drink'], 'price' => round((float)$r['avg'], 2), 'n' => (int)$r['n'], 'at' => (int)$r['at']],
                         q('SELECT drink, AVG(price) avg, COUNT(*) n, MAX(at) at FROM prices WHERE pub_id = ? GROUP BY drink ORDER BY drink', [$pid])->fetchAll()),
                     'myPrices' => $uid ? q('SELECT drink, price FROM prices WHERE user_id = ? AND pub_id = ?', [$uid, $pid])->fetchAll(PDO::FETCH_KEY_PAIR) : [],
-                    'drinks' => array_map(fn($r) => ['drink' => $r['drink'], 'canRemove' => $uid && ((int)$r['user_id'] === $uid || is_owner($uid, $pid))],
+                    'drinks' => array_map(fn($r) => ['drink' => $r['drink'], 'canRemove' => $uid && ((int)$r['user_id'] === $uid || can_manage($uid, $pid))],
                         q('SELECT drink, user_id FROM pub_drinks WHERE pub_id = ? ORDER BY drink', [$pid])->fetchAll()),
                 ]);
             }
@@ -689,13 +725,24 @@ try {
                 out(['ok' => true]);
             }
 
+            if ($sub === 'cover' && $method === 'POST') {
+                // {photoId} makes that photo the pub's main photo; {photoId: null} takes it off
+                $u = need_user();
+                if (!can_manage((int)$u['id'], $pid)) fail('Only an admin or the pub can choose its main photo.', 403);
+                $photoId = (int)(body()['photoId'] ?? 0);
+                if (!$photoId) { q('DELETE FROM pub_covers WHERE pub_id = ?', [$pid]); out(['ok' => true]); }
+                if (!q('SELECT 1 FROM photos WHERE id = ? AND pub_id = ?', [$photoId, $pid])->fetch()) fail('That photo isn\'t on this pub.');
+                q('INSERT OR REPLACE INTO pub_covers (pub_id, photo_id, user_id, at) VALUES (?, ?, ?, ?)', [$pid, $photoId, $u['id'], now()]);
+                out(['ok' => true]);
+            }
+
             if ($sub === 'drinks' && $method === 'POST') {
                 $u = need_user(true);
                 $b = body();
                 $drink = check_drink($b['drink'] ?? '');
                 if (!empty($b['remove'])) {
                     $row = q('SELECT user_id FROM pub_drinks WHERE pub_id = ? AND drink = ?', [$pid, $drink])->fetch();
-                    if ($row && (int)$row['user_id'] !== (int)$u['id'] && !is_owner((int)$u['id'], $pid)) fail('Only the person who added it, or the pub, can take it off.', 403);
+                    if ($row && (int)$row['user_id'] !== (int)$u['id'] && !can_manage((int)$u['id'], $pid)) fail('Only the person who added it, or the pub, can take it off.', 403);
                     q('DELETE FROM pub_drinks WHERE pub_id = ? AND drink = ?', [$pid, $drink]);
                     out(['ok' => true]);
                 }
@@ -714,6 +761,9 @@ try {
                 [$file, $w, $h] = save_photo((string)$raw, 'p' . $u['id']);
                 q('INSERT INTO photos (pub_id, user_id, kind, file, caption, w, h, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [$pid, $u['id'], $kind, $file, $caption, $w, $h, now()]);
                 $id = (int)db()->lastInsertId();
+                if (!empty($_GET['cover']) && can_manage((int)$u['id'], $pid)) {
+                    q('INSERT OR REPLACE INTO pub_covers (pub_id, photo_id, user_id, at) VALUES (?, ?, ?, ?)', [$pid, $id, $u['id'], now()]);
+                }
                 $ph = q('SELECT p.*, u.name FROM photos p JOIN users u ON u.id = p.user_id WHERE p.id = ?', [$id])->fetch();
                 out(['photo' => photo_out($ph, (int)$u['id'])]);
             }
@@ -736,7 +786,7 @@ try {
                 $u = need_user();
                 $ph = q('SELECT * FROM photos WHERE id = ?', [(int)($parts[1] ?? 0)])->fetch();
                 if (!$ph) fail('Not found.', 404);
-                if ((int)$ph['user_id'] !== (int)$u['id'] && !is_owner((int)$u['id'], $ph['pub_id'])) fail('Only the person who added it, or the pub, can delete it.', 403);
+                if ((int)$ph['user_id'] !== (int)$u['id'] && !can_manage((int)$u['id'], $ph['pub_id'])) fail('Only the person who added it, or the pub, can delete it.', 403);
                 q('DELETE FROM photos WHERE id = ?', [$ph['id']]);
                 delete_photo_files($ph['file']);
                 out(['ok' => true]);
@@ -803,7 +853,7 @@ try {
                 $u = need_user();
                 $e = q('SELECT * FROM events WHERE id = ?', [(int)$parts[1]])->fetch();
                 if (!$e) fail('Not found.', 404);
-                if ((int)$e['user_id'] !== (int)$u['id'] && !is_owner((int)$u['id'], $e['pub_id'])) fail('Only the person who added it, or the pub, can delete it.', 403);
+                if ((int)$e['user_id'] !== (int)$u['id'] && !can_manage((int)$u['id'], $e['pub_id'])) fail('Only the person who added it, or the pub, can delete it.', 403);
                 q('DELETE FROM events WHERE id = ?', [$e['id']]);
                 out(['ok' => true]);
             }

@@ -169,6 +169,7 @@ function showProfile(u, note) {
   const where = [u.town, areaLabel(u.area)].filter(Boolean).join(', ');
   const owner = u.claims.find((c) => c.status === 'approved');
   $('p-pills').innerHTML = [
+    u.admin && '<span class="pill gold">Admin</span>',
     owner ? `<span class="pill green">${esc(owner.role[0].toUpperCase() + owner.role.slice(1))}, ${esc(pubName(owner))}</span>`
       : u.type === 'owner' ? '<span class="pill gold">Pub owner (being checked)</span>' : '<span class="pill">Drinker</span>',
     where && `<span class="pill grey">${esc(where)}</span>`,
@@ -189,6 +190,15 @@ function showProfile(u, note) {
   renderClaims();
   $('sec-email').innerHTML = esc(u.email) + (u.verified ? '' : ' <span class="pill gold">not confirmed</span> <button class="linkish small" id="b-resend" type="button">Resend link</button>');
   $('b-resend')?.addEventListener('click', resend);
+  if (u.adminPending) {
+    $('sec-email').insertAdjacentHTML('beforeend', '<div style="margin-top:8px"><span class="pill gold">Admin address</span> <button class="linkish small" id="b-admin" type="button">Switch on admin</button> <span class="small muted" id="admin-out"></span></div>');
+    $('b-admin').addEventListener('click', async () => {
+      try {
+        const r = await api('admin-confirm', { method: 'POST' });
+        $('admin-out').textContent = r.already ? 'Admin is already on.' : `Sent. Open the link in the email to ${u.email} to switch admin on.`;
+      } catch (err) { $('admin-out').textContent = err.message; }
+    });
+  }
   $('sec-pw').textContent = u.passwordChanged ? `Last changed ${new Date(u.passwordChanged * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Set when you signed up';
 
   const n = $('p-notice');

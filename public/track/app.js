@@ -133,7 +133,8 @@ function renderList() {
     const c = craicOf(p);
     const dist = state.here ? ` · ${km(state.here, p).toFixed(1)} km` : '';
     return `<li tabindex="0" data-id="${esc(p.id)}">
-      <div class="pin ${p.benchmark ? 'lilys' : been(p) ? 'been' : ''}">${p.benchmark ? 'L' : been(p) ? icon('check') : icon('pint')}</div>
+      ${state.stats[p.id]?.cover ? `<div class="pin photo${p.benchmark ? ' lilys' : ''}"><img src="${esc(state.stats[p.id].cover)}" alt="" loading="lazy">${been(p) ? `<span class="tick">${icon('check')}</span>` : ''}</div>`
+        : `<div class="pin ${p.benchmark ? 'lilys' : been(p) ? 'been' : ''}">${p.benchmark ? 'L' : been(p) ? icon('check') : icon('pint')}</div>`}
       <div class="main"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.town || p.address)}${dist}</div>${musicOn(p) ? `<div class="tag">${icon('music')} ${musicOn(p) === today() ? 'Live music tonight' : 'Live music ' + esc(dayLabel(musicOn(p)).replace(/^Tomorrow$/, 'tomorrow'))}</div>` : ''}</div>
       <div class="score">${esc(pctLabel(p))}${c != null ? `<span class="c">Craic ${c}/90</span>` : ''}</div>
     </li>`;
@@ -226,15 +227,17 @@ async function openPub(id, { push = true } = {}) {
   if (state.selected !== id) return;
   renderPub(p, d);
 }
-function top(p) {
+function top(p, cover = null) {
   const links = [
     p.website && `<a href="${esc(p.website)}" target="_blank" rel="noopener">Website ↗</a>`,
     p.phone && `<a href="tel:${esc(p.phone)}">${esc(p.phone)}</a>`,
     `<a href="https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=18/${p.lat}/${p.lon}" target="_blank" rel="noopener">Map ↗</a>`,
     `<a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">Directions ↗</a>`,
   ].filter(Boolean).join('');
-  return `<div class="top">
+  const thumb = cover || (state.stats[p.id]?.cover ? { thumb: state.stats[p.id].cover } : null);
+  return `<div class="top${thumb ? ' has-cover' : ''}">
     <button class="back" id="back">← Back</button>
+    ${thumb ? `<button class="cover" id="cover" aria-label="Open the main photo"><img src="${esc(thumb.full || thumb.thumb)}" alt=""></button>` : ''}
     <h2>${esc(p.name)}</h2>
     <div class="addr">${esc(p.address || p.town)}</div>
   </div>
@@ -249,7 +252,7 @@ function renderPub(p, d) {
     : !u.verified ? `<div class="signin-note">Confirm your email to ${what}. Check your inbox for a link from noreply@craic.online, or <a href="/account/">resend it</a>.</div>` : '');
   const mine = d.mine || { pint: 7, atmosphere: 7, foodStaff: 7, craic: 7, price: '', comment: '' };
 
-  $('p-pub').innerHTML = `${top(p)}
+  $('p-pub').innerHTML = `${top(p, d.cover)}
   <div class="block">
     <div class="pct ${p.benchmark ? 'bench' : ''}">${p.benchmark ? '100%' : d.pct == null ? '–' : d.pct + '%'}</div>
     <div class="muted small">${p.benchmark ? 'Lily\'s, Glenavy: the benchmark every pub is measured against' : d.pct == null ? 'Not rated yet. Be the first!' : `of Lily's · from ${d.ratings} rating${d.ratings === 1 ? '' : 's'}`}</div>
@@ -262,12 +265,13 @@ function renderPub(p, d) {
 
   <div class="block">
     <h3>Photos ${d.photos.length ? `<span class="muted small">(${d.photos.length})</span>` : ''}</h3>
-    ${d.photos.length ? `<div class="gallery">${d.photos.map((ph, i) => `<button class="ph" data-ph="${i}" aria-label="Open photo${ph.caption ? ': ' + esc(ph.caption) : ''}"><img src="${ph.thumb}" alt="" loading="lazy">${ph.kind === 'poster' ? '<span>Poster</span>' : ''}</button>`).join('')}</div>`
+    ${d.photos.length ? `<div class="gallery">${d.photos.map((ph, i) => `<button class="ph" data-ph="${i}" aria-label="Open photo${ph.caption ? ': ' + esc(ph.caption) : ''}"><img src="${ph.thumb}" alt="" loading="lazy">${d.cover?.id === ph.id ? '<span class="main">Main photo</span>' : ph.kind === 'poster' ? '<span>Poster</span>' : ''}</button>`).join('')}</div>`
       : '<p class="muted small">No photos yet. Add one so people can see what it\'s like.</p>'}
     ${u && u.verified ? `<form id="photo-form" class="photo-form">
       <label class="btn small ghost-dark file-btn">${icon('camera')} Add a photo<input type="file" name="file" accept="image/*" hidden></label>
       <select name="kind" aria-label="What the photo shows"><option value="place">Photo of the pub</option><option value="poster">Poster or what's on</option></select>
       <input name="caption" maxlength="120" placeholder="Caption (optional)">
+      ${d.canManage ? `<label class="check-inline"><input type="checkbox" name="cover"${d.cover ? '' : ' checked'}> Make it the main photo</label>` : ''}
       <span class="small muted" id="photo-out"></span>
     </form>` : signin('add photos')}
   </div>
@@ -360,13 +364,17 @@ function renderPub(p, d) {
     if (!f) return;
     $('photo-out').textContent = 'Uploading…';
     try {
-      await uploadPhoto(p.id, f, pf.elements.kind.value, pf.elements.caption.value);
+      await uploadPhoto(p.id, f, pf.elements.kind.value, pf.elements.caption.value, pf.elements.cover?.checked);
       await refresh(p.id);
     } catch (err) { $('photo-out').textContent = err.message; }
   });
   $('p-pub').querySelector('.gallery')?.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ph]');
-    if (b) showPhoto(d.photos[+b.dataset.ph], () => refresh(p.id));
+    if (b) showPhoto(d.photos[+b.dataset.ph], () => refresh(p.id), d.canManage ? { pubId: p.id, isCover: d.cover?.id === d.photos[+b.dataset.ph].id } : null);
+  });
+  $('cover')?.addEventListener('click', () => {
+    const c = d.cover || { full: state.stats[p.id]?.cover };
+    showPhoto(c, () => refresh(p.id), d.canManage && d.cover ? { pubId: p.id, isCover: true } : null);
   });
 
   $('price-form')?.addEventListener('submit', async (e) => {
@@ -466,7 +474,7 @@ async function gigAction(e, after) {
 }
 
 // Shrinks a photo in the browser before upload (phones take huge ones), then sends it.
-async function uploadPhoto(pubId, file, kind, caption) {
+async function uploadPhoto(pubId, file, kind, caption, cover = false) {
   let src;
   try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
   catch {
@@ -478,6 +486,7 @@ async function uploadPhoto(pubId, file, kind, caption) {
   c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
   const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
   const qs = new URLSearchParams({ kind, caption: caption || '' });
+  if (cover) qs.set('cover', '1');
   const res = await fetch(`/api/pubs/${encodeURIComponent(pubId)}/photos?${qs}`, { method: 'POST', credentials: 'same-origin', headers: { 'X-Craic': '1', 'Content-Type': 'image/jpeg' }, body: blob });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'The photo didn\'t upload. Try again.');
@@ -486,15 +495,21 @@ async function uploadPhoto(pubId, file, kind, caption) {
 
 const dlg = $('dlg');
 dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
-function showPhoto(ph, after) {
+function showPhoto(ph, after, manage = null) {
   dlg.className = 'dlg photo';
   dlg.innerHTML = `<img src="${esc(ph.full)}" alt="${esc(ph.caption || '')}">
     <div class="ph-bar">${ph.caption ? `<b>${esc(ph.caption)}</b>` : ''}${ph.by ? `<span class="muted small">Added by ${esc(ph.by)}</span>` : ''}
-      <span class="sp"></span>${ph.canDelete ? '<button class="linkish" data-ph-del>Delete</button>' : ''}${ph.id ? '<button class="linkish" data-ph-report>Report</button>' : ''}<button class="btn small" data-close>Close</button></div>`;
+      <span class="sp"></span>${manage ? (manage.isCover ? '<button class="linkish" data-ph-uncover>Remove as main photo</button>' : '<button class="btn small" data-ph-cover>Make this the main photo</button>') : ''}${ph.canDelete ? '<button class="linkish" data-ph-del>Delete</button>' : ''}${ph.id ? '<button class="linkish" data-ph-report>Report</button>' : ''}<button class="btn small" data-close>Close</button></div>`;
   dlg.querySelector('[data-ph-del]')?.addEventListener('click', async () => {
     if (!confirm('Delete this photo?')) return;
     try { await api(`photos/${ph.id}`, { method: 'DELETE' }); dlg.close(); after && after(); } catch (err) { alert(err.message); }
   });
+  const setCover = async (photoId) => {
+    try { await api(`pubs/${encodeURIComponent(manage.pubId)}/cover`, { method: 'POST', body: { photoId } }); dlg.close(); await loadStats(); after && after(); }
+    catch (err) { alert(err.message); }
+  };
+  dlg.querySelector('[data-ph-cover]')?.addEventListener('click', () => setCover(ph.id));
+  dlg.querySelector('[data-ph-uncover]')?.addEventListener('click', () => setCover(null));
   dlg.querySelector('[data-ph-report]')?.addEventListener('click', () => report('photo', ph.id));
   dlg.showModal();
 }
