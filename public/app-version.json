@@ -1,7 +1,7 @@
 {
-  "latest": "0.4.0",
+  "latest": "0.4.1",
   "minimum": "0.1.0",
-  "message": "Update to get the latest pubs, features and fixes.",
-  "android": "https://play.google.com/store/apps/details?id=com.irishpub.craicfinder",
+  "message": "Test: this is how the update pop-up will look when a new version is out.",
+  "android": "https://craic.online/",
   "ios": null
 }
