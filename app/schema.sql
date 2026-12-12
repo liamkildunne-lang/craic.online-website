@@ -58,3 +58,13 @@ CREATE TABLE IF NOT EXISTS hits (
   at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS hits_k ON hits(k, at);
+
+-- Contact form messages are kept here too (and are the only copy until email is set up).
+CREATE TABLE IF NOT EXISTS messages (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  name    TEXT,
+  email   TEXT NOT NULL,
+  message TEXT NOT NULL,
+  emailed INTEGER NOT NULL DEFAULT 0,
+  at      INTEGER NOT NULL
+);

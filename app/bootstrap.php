@@ -7,6 +7,13 @@ date_default_timezone_set(cfg('timezone'));
 
 require __DIR__ . '/mailer.php';
 
+/** True once outgoing email is set up (a real SMTP password, or log-only mode for testing). */
+function mail_ready(): bool
+{
+    $m = cfg('mail');
+    return !empty($m['log_only']) || (($m['smtp_pass'] ?? '') !== '' && $m['smtp_pass'] !== 'CHANGE-ME');
+}
+
 function cfg(string $key, $default = null)
 {
     return $GLOBALS['CFG'][$key] ?? $default;
@@ -17,15 +24,17 @@ function db(): PDO
     static $pdo = null;
     if ($pdo) return $pdo;
     $path = cfg('db_path');
-    $fresh = !is_file($path);
     if (!is_dir(dirname($path))) mkdir(dirname($path), 0770, true);
     $pdo = new PDO('sqlite:' . $path, null, null, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     ]);
     $pdo->exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
-    if ($fresh || !$pdo->query("SELECT name FROM sqlite_master WHERE name='users'")->fetch()) {
+    // schema.sql only uses CREATE ... IF NOT EXISTS, so it is re-run whenever SCHEMA_VERSION goes up
+    $schemaVersion = 2;
+    if ((int)$pdo->query('PRAGMA user_version')->fetchColumn() < $schemaVersion) {
         $pdo->exec(file_get_contents(__DIR__ . '/schema.sql'));
+        $pdo->exec('PRAGMA user_version = ' . $schemaVersion);
     }
     return $pdo;
 }

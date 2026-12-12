@@ -7,24 +7,27 @@ set -euo pipefail
 SITE=/var/www/craic.online
 DOMAIN=craic.online
 EMAIL=support@craic.online
+QUICK=${1:-}   # --quick: skip installing packages (used by autoupdate.sh)
 
 if [ "$(id -u)" -ne 0 ]; then echo "Run this as root (or with sudo)."; exit 1; fi
 if [ ! -f "$SITE/public/index.html" ]; then echo "Clone the repo to $SITE first (see DEPLOY.md)."; exit 1; fi
 
-echo "==> Installing nginx, PHP, HTTPS tools and the firewall"
-export DEBIAN_FRONTEND=noninteractive
-apt-get update -y
-apt-get install -y nginx php8.3-fpm php8.3-sqlite3 php8.3-mbstring php8.3-cli \
-  certbot python3-certbot-nginx ufw git unattended-upgrades fail2ban sqlite3
+if [ "$QUICK" != "--quick" ]; then
+  echo "==> Installing nginx, PHP, HTTPS tools and the firewall"
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -y
+  apt-get install -y nginx php8.3-fpm php8.3-sqlite3 php8.3-mbstring php8.3-cli \
+    certbot python3-certbot-nginx ufw git unattended-upgrades fail2ban sqlite3 curl
 
-echo "==> Firewall: allow SSH and web only"
-ufw allow OpenSSH >/dev/null
-ufw allow 'Nginx Full' >/dev/null
-ufw --force enable
+  echo "==> Firewall: allow SSH and web only"
+  ufw allow OpenSSH >/dev/null
+  ufw allow 'Nginx Full' >/dev/null
+  ufw --force enable
 
-echo "==> Automatic security updates"
-dpkg-reconfigure -f noninteractive unattended-upgrades || true
-systemctl enable --now fail2ban
+  echo "==> Automatic security updates"
+  dpkg-reconfigure -f noninteractive unattended-upgrades || true
+  systemctl enable --now fail2ban
+fi
 
 echo "==> Site files and database folder"
 git config --global --add safe.directory "$SITE" || true
@@ -47,14 +50,24 @@ systemctl enable --now php8.3-fpm nginx
 systemctl reload nginx
 
 echo "==> HTTPS certificate (free, from Let's Encrypt)"
-if certbot --nginx -d $DOMAIN -d www.$DOMAIN --redirect --agree-tos -m $EMAIL -n; then
-  echo "    HTTPS is on."
-else
-  echo
-  echo "    !! The certificate failed. Usually that means craic.online doesn't point at this server yet."
-  echo "    !! Check the DNS A records (DEPLOY.md step 1), wait 10-30 minutes, then run this script again."
+if [ -d /etc/letsencrypt/live/$DOMAIN ]; then
+  # put the HTTPS settings back into the freshly copied nginx file
+  certbot --nginx -d $DOMAIN -d www.$DOMAIN --redirect --agree-tos -m $EMAIL -n --keep-until-expiring || true
+elif [ "$QUICK" != "--quick" ]; then
+  if certbot --nginx -d $DOMAIN -d www.$DOMAIN --redirect --agree-tos -m $EMAIL -n; then
+    echo "    HTTPS is on."
+  else
+    echo "    The certificate will be fetched automatically once craic.online points at this server."
+  fi
 fi
 
+echo "==> Auto-update from GitHub every 5 minutes"
+cat > /etc/cron.d/craic-online <<CRON
+*/5 * * * * root $SITE/deploy/autoupdate.sh >> /var/log/craic-autoupdate.log 2>&1
+CRON
+chmod 644 /etc/cron.d/craic-online
+
+[ "$QUICK" = "--quick" ] && exit 0
 IP=$(curl -s -4 https://ifconfig.me || hostname -I | awk '{print $1}')
 echo
 echo "All done. This server's IP address is: $IP"

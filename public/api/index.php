@@ -26,12 +26,13 @@ function need_user(bool $verified = false): array
 {
     $u = current_user();
     if (!$u) fail('Sign in first.', 401);
-    if ($verified && !$u['verified_at']) fail('Confirm your email address first: check your inbox for the link from noreply@craic.online.', 403);
+    // Confirming the email address is only required once the site can actually send email.
+    if ($verified && !$u['verified_at'] && mail_ready()) fail('Confirm your email address first: check your inbox for the link from noreply@craic.online.', 403);
     return $u;
 }
 function public_user(array $u): array
 {
-    return ['id' => (int)$u['id'], 'name' => $u['name'], 'email' => $u['email'], 'verified' => (bool)$u['verified_at']];
+    return ['id' => (int)$u['id'], 'name' => $u['name'], 'email' => $u['email'], 'verified' => (bool)$u['verified_at'] || !mail_ready()];
 }
 function pub_ids(): array
 {
@@ -55,6 +56,7 @@ function score($v): int
 }
 function send_link(array $u, string $kind): bool
 {
+    if (!mail_ready()) return false;
     $t = token();
     $ttl = $kind === 'verify' ? 86400 * 3 : 3600;
     q('DELETE FROM tokens WHERE user_id = ? AND kind = ?', [$u['id'], $kind]);
@@ -93,7 +95,7 @@ try {
 
         case 'me':
             $u = current_user();
-            out(['user' => $u ? public_user($u) : null]);
+            out(['user' => $u ? public_user($u) : null, 'emailReady' => mail_ready()]);
 
         case 'signup':
             if ($method !== 'POST') fail('Use POST.', 405);
@@ -113,7 +115,7 @@ try {
             start_session();
             session_regenerate_id(true);
             $_SESSION['uid'] = (int)$u['id'];
-            out(['user' => public_user($u), 'emailSent' => $sent]);
+            out(['user' => public_user($u), 'emailSent' => $sent, 'emailReady' => mail_ready()]);
 
         case 'login':
             if ($method !== 'POST') fail('Use POST.', 405);
@@ -158,6 +160,7 @@ try {
             if ($method !== 'POST') fail('Use POST.', 405);
             $email = strtolower(trim((string)(body()['email'] ?? '')));
             if (rate_limited('forgot:' . client_ip(), 5, 3600)) fail('Too many requests. Try again later.', 429);
+            if (!mail_ready()) fail('Password reset by email isn\'t switched on yet. Sorry! It\'s coming soon.', 503);
             $u = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
             if ($u && !rate_limited('forgot:' . $u['id'], 3, 3600)) send_link($u, 'reset');
             // Same answer either way, so nobody can use this to find out who has an account.
@@ -196,10 +199,14 @@ try {
             $name = trim((string)($b['name'] ?? ''));
             if (!filter_var($from, FILTER_VALIDATE_EMAIL)) fail('Enter a valid email address so we can reply.');
             if ($msg === '' || mb_strlen($msg) > 4000) fail('Write a message (up to 4000 characters).');
+            q('INSERT INTO messages (name, email, message, at) VALUES (?, ?, ?, ?)', [$name ?: null, $from, $msg, now()]);
+            $id = db()->lastInsertId();
+            if (!mail_ready()) out(['ok' => true]);
             $ok = send_mail(cfg('support_email'), 'Website message from ' . ($name ?: $from),
                 "From: $name <$from>\n\n$msg",
                 '<p><b>From:</b> ' . htmlspecialchars("$name <$from>") . '</p><p>' . nl2br(htmlspecialchars($msg)) . '</p>', $from);
-            if (!$ok) fail('Sorry, the message didn\'t send. Email support@craic.online directly.', 502);
+            if ($ok) q('UPDATE messages SET emailed = 1 WHERE id = ?', [$id]);
+            // It's saved either way, so the person doesn't need to try again.
             out(['ok' => true]);
 
         /* ----- Craic Track ----- */

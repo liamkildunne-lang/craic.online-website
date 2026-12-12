@@ -163,7 +163,7 @@
       });
     }
     wire('f-signin', 'login', (r) => signedIn(r.user));
-    wire('f-signup', 'signup', (r) => signedIn(r.user, r.emailSent
+    wire('f-signup', 'signup', (r) => signedIn(r.user, !r.emailReady ? `Account created. You're signed in: go rate a pint!` : r.emailSent
       ? `Account created! We've sent a link to ${r.user.email} to confirm it's you. Check spam if it isn't there in a minute or two.`
       : `Account created, but the confirmation email didn't send. Try "Resend confirmation email" in a minute.`));
     wire('f-forgot', 'forgot', (r, out) => showMsg(out, 'If there\'s an account with that email, a reset link is on its way. It works for 1 hour.', true));

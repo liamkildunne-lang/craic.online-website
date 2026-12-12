@@ -1,5 +1,14 @@
 # Putting craic.online live on the Hostinger VPS
 
+## How it's set up now
+- The VPS (Ubuntu 24.04, IP **72.61.206.212**) was reinstalled through the Hostinger API with a **post-install script**. On first boot it cloned this repo to `/var/www/craic.online` and ran `deploy/setup.sh`. The script's output is in `/post_install.log` on the server.
+- Every 5 minutes `deploy/autoupdate.sh` pulls new commits from GitHub and puts them live. **To update the site, push to the repo's default branch.**
+- The same job fetches the free HTTPS certificate as soon as craic.online and www.craic.online point at the server.
+- The domain is registered at **Namecheap**, so its DNS is set there: Advanced DNS → A Record `@` → 72.61.206.212 and A Record `www` → 72.61.206.212. Remove the parking-page records.
+- Email isn't set up yet. Until it is, sign-ups don't need confirming, password reset is switched off, and contact-form messages are saved in the database (`messages` table). See step 6 below.
+
+The steps below are the manual way to do the same thing, e.g. on a new server.
+
 You can do all of this from your phone using hPanel and its **Browser terminal**. It takes about 30 minutes, plus some waiting for DNS.
 
 Commands are in grey boxes. Copy each one, paste it into the terminal and press Enter.
@@ -15,14 +24,14 @@ In hPanel → **VPS** → set up your server:
 When it's ready, the VPS overview page shows its **IP address** (four numbers like `82.25.xx.xx`). You'll need it in the next step.
 
 ## 1. Point craic.online at the server (DNS)
-hPanel → **Domains** → craic.online → **DNS / Nameservers** → DNS records:
+Wherever the domain's DNS is managed (for craic.online that's Namecheap → Domain List → Manage → **Advanced DNS**):
 
 | Type | Name | Points to | TTL |
 |---|---|---|---|
 | A | `@` | your VPS IP | 3600 |
 | A | `www` | your VPS IP | 3600 |
 
-Delete any other **A** records for `@` and `www` (Hostinger often adds a "parked" one). **Don't touch the MX, TXT or CNAME records**: email needs them.
+Delete any other **A**, **CNAME** or **URL Redirect** records for `@` and `www` (registrars add parking-page ones). **Don't touch the MX, TXT or CNAME records**: email needs them.
 
 DNS changes take anywhere from a few minutes to a couple of hours.
 
