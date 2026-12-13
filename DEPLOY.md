@@ -137,9 +137,9 @@ When a new version is live in the store:
 Only update `latest` once the new version is actually downloadable, or people get sent to a store page that still has the old one.
 
 ## Gigs: "Irish acts on tour"
-Craic Track's Live music tab (and the app's Gigs tab) lists UK and Ireland gigs for the Irish music acts in `app/irish-acts.json`, each with a Ticketmaster link to buy tickets and the nearest Irish pub to the venue.
+Craic Track's Live music tab (and the app's Gigs tab) lists UK and Ireland gigs for the Irish music acts in `app/irish-acts.json`, each with links to buy tickets and the nearest Irish pub to the venue. Dates come from Ticketmaster and Skiddle; a gig on both shows both links.
 
-- **Turn it on:** get a free key at developer.ticketmaster.com (My Apps, the "Consumer Key"), sign in to craic.online as support@, open **craic.online/setup-gigs/** and paste it. The key is checked with Ticketmaster and kept only on the server (`data/ticketmaster.json`).
-- **Refreshing:** cron runs `deploy/fetch-tours.php --if-due` every 10 minutes; it does the real work once a day, or within 10 minutes after the key is saved or "Refresh gigs now" is pressed. About 220 Ticketmaster calls a run (the free limit is 5,000 a day).
-- **Which acts:** Irish music only (trad, folk, ballads, Irish rock, country & Irish, Celtic punk, dance shows), not every act from Ireland. Add or remove lines in `app/irish-acts.json`. If the wrong Ticketmaster artist is picked, pin the right one with `"tm": "<attraction id>"`. The setup page lists acts Ticketmaster doesn't have.
+- **Turn it on:** sign in to craic.online as support@, open **craic.online/setup-gigs/** and paste either key or both: Ticketmaster (free at developer.ticketmaster.com, My Apps, the "Consumer Key") and Skiddle (free at skiddle.com/api/join.php, emailed to you). Each key is checked with its site and kept only on the server (`data/ticketmaster.json`, `data/skiddle.json`).
+- **Refreshing:** cron runs `deploy/fetch-tours.php --if-due` every 10 minutes; it does the real work once a day, or within 10 minutes after the key is saved or "Refresh gigs now" is pressed. About 230 calls to each site a run (Ticketmaster's free limit is 5,000 a day).
+- **Which acts:** Irish music only (trad, folk, ballads, Irish rock, country & Irish, Celtic punk, dance shows), not every act from Ireland. Add or remove lines in `app/irish-acts.json`. If the wrong artist is picked, pin the right one with `"tm": "<Ticketmaster attraction id>"` or `"skiddle": "<Skiddle artist id>"`. The setup page lists acts neither site has.
 - Cancelled gigs, add-ons (parking, VIP packages) and gigs outside the UK and Ireland are left out.

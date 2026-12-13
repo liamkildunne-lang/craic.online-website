@@ -907,7 +907,7 @@ try {
             q('INSERT INTO messages (name, email, message, emailed, at) VALUES (?, ?, ?, ?, ?)', ['Report', 'report@craic.online', $text, mail_ready() ? 1 : 0, now()]);
             out(['ok' => true]);
 
-        /* ----- Irish acts on tour (from Ticketmaster, refreshed daily by deploy/fetch-tours.php) ----- */
+        /* ----- Irish acts on tour (from Ticketmaster and Skiddle, refreshed daily by deploy/fetch-tours.php) ----- */
 
         case 'tours':
             $sub = $parts[1] ?? '';
@@ -921,21 +921,26 @@ try {
             $u = need_user();
             if (!is_admin($u)) fail('Only the admin account can set up gigs.', 403);
             if ($sub === 'status' && $method === 'GET') {
-                out(['hasKey' => (bool)tm_key(), 'status' => tours_status(), 'pending' => is_file(tours_dir() . '/tours.refresh'),
-                     'acts' => count(tours_acts()['acts'])]);
+                out(['keys' => ['ticketmaster' => (bool)tours_key('ticketmaster'), 'skiddle' => (bool)tours_key('skiddle')],
+                     'status' => tours_status(), 'pending' => is_file(tours_dir() . '/tours.refresh'), 'acts' => count(tours_acts()['acts'])]);
             }
             if ($sub === 'key' && $method === 'POST') {
-                $key = trim((string)(body()['key'] ?? ''));
-                if (!preg_match('/^[A-Za-z0-9]{16,64}$/', $key)) fail('That doesn\'t look like a Ticketmaster key: it\'s the "Consumer Key", about 32 letters and numbers.');
-                if (rate_limited('tmkey:' . $u['id'], 10, 3600)) fail('Too many tries. Wait an hour.', 429);
-                try { tm_get('attractions.json', ['keyword' => 'Riverdance', 'size' => 1], $key); }
+                $b = body();
+                $source = (string)($b['source'] ?? 'ticketmaster');
+                if (!isset(TOURS_SOURCES[$source])) fail('Pick Ticketmaster or Skiddle.');
+                $key = trim((string)($b['key'] ?? ''));
+                if (!preg_match('/^[A-Za-z0-9]{16,64}$/', $key)) fail($source === 'ticketmaster'
+                    ? 'That doesn\'t look like a Ticketmaster key: it\'s the "Consumer Key", about 32 letters and numbers.'
+                    : 'That doesn\'t look like a Skiddle key: it\'s a long string of letters and numbers.');
+                if (rate_limited('tourkey:' . $u['id'], 10, 3600)) fail('Too many tries. Wait an hour.', 429);
+                try { tours_check_key($source, $key); }
                 catch (RuntimeException $e) { fail($e->getMessage()); }
-                tm_save_key($key);
+                tours_save_key($source, $key);
                 touch(tours_dir() . '/tours.refresh');
                 out(['ok' => true]);
             }
             if ($sub === 'refresh' && $method === 'POST') {
-                if (!tm_key()) fail('Add the Ticketmaster key first.');
+                if (!tours_any_key()) fail('Add a ticket site key first.');
                 touch(tours_dir() . '/tours.refresh');
                 out(['ok' => true]);
             }

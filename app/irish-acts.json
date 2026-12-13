@@ -1,5 +1,5 @@
 {
-  "about": "Acts whose gigs show in Craic Track's 'Irish acts on tour' list: Irish music (trad, folk, ballads, Irish rock and folk-rock, country & Irish, Celtic punk, Irish dance shows), not every act from Ireland. Pop, indie and urban acts from Ireland that don't play Irish music are left out on purpose (e.g. Maverick Sabre, Niall Horan, Dermot Kennedy, Kodaline, The Script). To add an act, add a line; to pin the exact Ticketmaster artist, add \"tm\": \"<attraction id>\".",
+  "about": "Acts whose gigs show in Craic Track's 'Irish acts on tour' list: Irish music (trad, folk, ballads, Irish rock and folk-rock, country & Irish, Celtic punk, Irish dance shows), not every act from Ireland. Pop, indie and urban acts from Ireland that don't play Irish music are left out on purpose (e.g. Maverick Sabre, Niall Horan, Dermot Kennedy, Kodaline, The Script). A few acts with a strong Irish identity are in by choice (CMAT, Hozier, Fontaines D.C., Kneecap). To add an act, add a line; to pin the exact artist, add \"tm\": \"<Ticketmaster attraction id>\" or \"skiddle\": \"<Skiddle artist id>\".",
   "styles": {
     "trad": "Trad & folk",
     "ballads": "Ballads",
@@ -7,7 +7,8 @@
     "rock": "Irish rock",
     "punk": "Celtic punk",
     "country": "Country & Irish",
-    "show": "Irish dance & shows"
+    "show": "Irish dance & shows",
+    "alt": "Irish alt, post-punk & rap"
   },
   "acts": [
     { "name": "Kingfishr", "style": "folkpop" },
@@ -16,6 +17,8 @@
     { "name": "Hermitage Green", "style": "folkpop" },
     { "name": "Ye Vagabonds", "style": "trad" },
     { "name": "Mundy", "style": "folkpop" },
+    { "name": "CMAT", "style": "folkpop" },
+    { "name": "Hozier", "style": "folkpop" },
     { "name": "Damien Dempsey", "style": "folkpop" },
     { "name": "Luka Bloom", "style": "folkpop" },
     { "name": "Declan O'Rourke", "style": "folkpop" },
@@ -119,6 +122,9 @@
     { "name": "Philomena Begley", "style": "country" },
     { "name": "Declan Nerney", "style": "country" },
     { "name": "Patrick Feeney", "style": "country" },
+
+    { "name": "Fontaines D.C.", "style": "alt" },
+    { "name": "Kneecap", "style": "alt" },
 
     { "name": "Riverdance", "style": "show" },
     { "name": "Lord of the Dance", "style": "show" },
