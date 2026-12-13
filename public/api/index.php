@@ -125,7 +125,11 @@ function pubs_by_id(): array
     static $by = null;
     if ($by === null) {
         $by = [];
-        foreach (json_decode(file_get_contents(__DIR__ . '/../track/pubs.json'), true) as $p) $by[$p['id']] = $p;
+        // Pubs taken off the list still have names for emails about them.
+        foreach (['retired', 'pubs'] as $f) {
+            $list = json_decode((string)@file_get_contents(__DIR__ . "/../track/$f.json"), true);
+            foreach (is_array($list) ? $list : [] as $p) $by[$p['id']] = $p;
+        }
     }
     return $by;
 }

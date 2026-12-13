@@ -32,6 +32,7 @@ body.app { height: 100vh; height: 100dvh; display: flex; flex-direction: column;
 .map-wrap { position: relative; min-height: 0; }
 #map { position: absolute; inset: 0; }
 .near-btn { position: absolute; z-index: 500; right: 12px; bottom: 24px; font: inherit; font-weight: 700; padding: 10px 14px; border-radius: 10px; border: 0; background: var(--white); box-shadow: var(--shadow); cursor: pointer; }
+.pin-cluster { border-radius: 50%; background: var(--stout, #0f3b2e); color: #fff; border: 3px solid rgba(255,255,255,.85); box-shadow: 0 1px 4px rgba(0,0,0,.45); display: grid; place-items: center; font: 700 13px/1 system-ui, sans-serif; }
 .pub-pin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); background: #8a6a45; }
 .pub-pin.been { background: #2e9b62; }
 .pub-pin.hot { box-shadow: 0 0 0 4px rgba(201,162,39,.55), 0 1px 4px rgba(0,0,0,.4); }

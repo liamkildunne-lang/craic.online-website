@@ -14,6 +14,12 @@ const REGIONS = [
   { key: 'all', label: 'Everywhere', center: [54.1, -4.2], zoom: 7 },
   { key: 'manchester', label: 'Greater Manchester', center: [53.48, -2.24], zoom: 11 },
   { key: 'antrim', label: 'Co. Antrim', center: [54.72, -6.15], zoom: 9 },
+  { key: 'ni', label: 'Rest of Northern Ireland', center: [54.6, -6.9], zoom: 8 },
+  { key: 'dublin', label: 'Dublin', center: [53.35, -6.26], zoom: 11 },
+  { key: 'leinster', label: 'Leinster (outside Dublin)', center: [53.0, -7.2], zoom: 8 },
+  { key: 'munster', label: 'Munster', center: [52.3, -8.9], zoom: 8 },
+  { key: 'connacht', label: 'Connacht', center: [53.75, -9.0], zoom: 8 },
+  { key: 'ulster', label: 'Donegal, Cavan & Monaghan', center: [54.6, -7.7], zoom: 8 },
   { key: 'london', label: 'London', center: [51.51, -0.12], zoom: 10 },
   { key: 'northwest', label: 'North West England', center: [53.75, -2.75], zoom: 8 },
   { key: 'yorkshire', label: 'Yorkshire', center: [53.7, -1.35], zoom: 8 },
@@ -99,6 +105,12 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
 }).addTo(map);
 L.control.zoom({ position: 'bottomleft' }).addTo(map);
 const markers = new Map();
+// Nearby pins merge into a numbered circle until you zoom in. Lily's and the open pub stay their own pins.
+const cluster = L.markerClusterGroup({
+  maxClusterRadius: 45, disableClusteringAtZoom: 14, showCoverageOnHover: false, spiderfyOnMaxZoom: false, chunkedLoading: true,
+  iconCreateFunction: (c) => { const n = c.getChildCount(), s = n < 10 ? 30 : n < 100 ? 36 : 44; return L.divIcon({ className: '', html: `<div class="pin-cluster" style="width:${s}px;height:${s}px">${n}</div>`, iconSize: [s, s] }); },
+}).addTo(map);
+const solo = L.layerGroup().addTo(map);
 
 function pinIcon(p) {
   if (p.benchmark) return L.divIcon({ className: '', html: '<div class="lilys-pin">L</div>', iconSize: [26, 26], iconAnchor: [13, 13] });
@@ -106,6 +118,7 @@ function pinIcon(p) {
   return L.divIcon({ className: '', html: `<div class="${cls}"></div>`, iconSize: [18, 18], iconAnchor: [9, 9] });
 }
 function drawMarkers() {
+  const grouped = [], alone = [];
   for (const p of state.pubs) {
     let m = markers.get(p.id);
     if (!m) {
@@ -114,10 +127,13 @@ function drawMarkers() {
       markers.set(p.id, m);
     }
     m.setIcon(pinIcon(p));
-    const show = matches(p) || p.id === state.selected;
-    if (show && !map.hasLayer(m)) m.addTo(map);
-    if (!show && map.hasLayer(m)) m.remove();
+    if (!(matches(p) || p.id === state.selected)) continue;
+    (p.benchmark || p.id === state.selected ? alone : grouped).push(m);
   }
+  cluster.clearLayers();
+  cluster.addLayers(grouped);
+  solo.clearLayers();
+  for (const m of alone) solo.addLayer(m);
 }
 
 function fitRegion() {
@@ -231,6 +247,7 @@ async function openPub(id, { push = true } = {}) {
   const el = $('p-pub');
   el.scrollTop = 0;
   if (mobile()) window.scrollTo(0, 0);
+  if (p.retired) { el.innerHTML = `${top(p)}<div class="block muted">No longer on the Irish pub list. Your own visits and ratings for it are kept.</div>`; return; }
   el.innerHTML = `${top(p)}<div class="block muted">Loading…</div>`;
   let d;
   try { d = await api(`pubs/${encodeURIComponent(id)}`); }
@@ -716,7 +733,10 @@ window.addEventListener('popstate', () => {
 });
 
 (async () => {
-  const [pubs, user, drinks] = await Promise.all([fetch('/track/pubs.json').then((r) => r.json()), me(), fetch('/track/drinks.json').then((r) => r.json())]);
+  const [pubs, user, drinks, retired] = await Promise.all([fetch('/track/pubs.json').then((r) => r.json()), me(), fetch('/track/drinks.json').then((r) => r.json()),
+    fetch('/track/retired.json').then((r) => r.json()).catch(() => [])]);
+  // Pubs taken off the list: not on the map or in the list, but your earlier visits and ratings still show.
+  for (const p of retired) state.byId.set(p.id, { ...p, retired: true });
   state.pubs = pubs;
   state.user = user;
   state.drinks = drinks;
