@@ -14,6 +14,17 @@ const REGIONS = [
   { key: 'all', label: 'Everywhere', center: [54.1, -4.2], zoom: 7 },
   { key: 'manchester', label: 'Greater Manchester', center: [53.48, -2.24], zoom: 11 },
   { key: 'antrim', label: 'Co. Antrim', center: [54.72, -6.15], zoom: 9 },
+  { key: 'london', label: 'London', center: [51.51, -0.12], zoom: 10 },
+  { key: 'northwest', label: 'North West England', center: [53.75, -2.75], zoom: 8 },
+  { key: 'yorkshire', label: 'Yorkshire', center: [53.7, -1.35], zoom: 8 },
+  { key: 'northeast', label: 'North East England', center: [54.85, -1.6], zoom: 9 },
+  { key: 'westmids', label: 'West Midlands', center: [52.48, -2.0], zoom: 9 },
+  { key: 'eastmids', label: 'East Midlands', center: [52.85, -1.0], zoom: 8 },
+  { key: 'east', label: 'East of England', center: [52.1, 0.4], zoom: 8 },
+  { key: 'southeast', label: 'South East England', center: [51.2, -0.8], zoom: 8 },
+  { key: 'southwest', label: 'South West England', center: [50.95, -3.2], zoom: 8 },
+  { key: 'wales', label: 'Wales', center: [52.2, -3.6], zoom: 8 },
+  { key: 'scotland', label: 'Scotland', center: [56.2, -3.8], zoom: 7 },
 ];
 const KINDS = { music: 'Live music', trad: 'Trad session', dj: 'DJ', quiz: 'Quiz', sport: 'Sport on TV', comedy: 'Comedy', other: 'Other' };
 const MUSIC = ['music', 'trad', 'dj'];
@@ -260,7 +271,8 @@ function renderPub(p, d) {
     ${d.avg ? `<div class="bars">${SCORES.map(([k, label]) => `<span>${label}</span><div class="bar"><i style="width:${d.avg[k] * 10}%"></i></div><b>${d.avg[k]}</b>`).join('')}</div>
 ` : ''}
     ${d.owners.length ? `<p class="small" style="margin:12px 0 0;display:flex;gap:8px;align-items:center">${d.owners.map((o) => avatarHtml(o, 'sm')).join('')}<span>Run by ${d.owners.map((o) => esc(o.name)).join(' & ')}</span><span class="pill green">Verified</span></p>` : ''}
-    ${p.source ? `<p class="small muted" style="margin-top:10px">Listed from: ${esc(p.source)}</p>` : ''}
+    ${p.note ? `<p class="small muted" style="margin-top:10px"><i>${esc(p.note)}</i></p>` : ''}
+    ${p.source ? `<p class="small muted" style="margin-top:10px">Listed from: ${/^https:\/\//.test(p.source) ? `<a href="${esc(p.source)}" target="_blank" rel="noopener">${esc(p.source.replace(/^https:\/\/(www\.)?/, '').split('/')[0])}</a>` : esc(p.source)}</p>` : ''}
     ${!d.owners.length && !d.myClaim ? `<p class="small muted" style="margin:10px 0 0">Run this pub? <a href="/account/?mode=signup">Claim it</a> to post what's on.</p>` : d.myClaim === 'pending' ? '<p class="small muted" style="margin:10px 0 0">Your claim for this pub is being checked.</p>' : ''}
   </div>
 
@@ -671,6 +683,8 @@ async function renderMine() {
   const prog = REGIONS.filter((r) => r.key !== 'all').map((r) => {
     const all = state.pubs.filter((p) => p.region === r.key);
     const n = all.filter((p) => beenIds.has(p.id)).length;
+    // Home areas always show; the rest once you've been to a pub there.
+    if (!n && r.key !== 'manchester' && r.key !== 'antrim') return '';
     return `<div class="progress"><div class="small"><b>${r.label}</b> <span class="muted">· ${n} of ${all.length}</span></div><div class="bar"><i style="width:${all.length ? (n / all.length) * 100 : 0}%"></i></div></div>`;
   }).join('');
   const prices = d.ratings.map((r) => r.price).filter((x) => x > 0);
