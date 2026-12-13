@@ -90,7 +90,10 @@ const fmtDay = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { we
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => ymd(new Date());
 const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
-const money = (n) => `£${Number(n).toFixed(2)}`;
+// Prices are in the pub's own currency: euros in the Republic of Ireland, pounds everywhere else.
+const EURO_AREAS = new Set(['dublin', 'leinster', 'munster', 'connacht', 'ulster']);
+const symbolFor = (p) => (p && EURO_AREAS.has(p.region) ? '€' : '£');
+const money = (n, p) => `${symbolFor(p)}${Number(n).toFixed(2)}`;
 const drinkOptions = (sel = '', blank = 'Pick a drink') => `<option value="">${blank}</option>` + state.drinks.map((g) =>
   `<optgroup label="${esc(g.group)}">${g.items.map((d) => `<option${d === sel ? ' selected' : ''}>${esc(d)}</option>`).join('')}</optgroup>`).join('');
 const dayLabel = (d) => (d === today() ? 'Tonight' : d === inDays(1) ? 'Tomorrow'
@@ -319,12 +322,12 @@ function renderPub(p, d) {
     <h3>Pints and prices</h3>
     ${d.drinks.length ? `<p class="small" style="margin:0 0 6px"><b>On here:</b></p><div class="taps">${d.drinks.map((x) => `<span class="tap">${esc(x.drink)}${x.canRemove ? `<button data-undrink="${esc(x.drink)}" aria-label="Take ${esc(x.drink)} off">×</button>` : ''}</span>`).join('')}</div>`
       : '<p class="muted small">Nobody has listed the pints here yet.</p>'}
-    ${d.prices.length ? `<table class="prices"><thead><tr><th>Pint</th><th>Price</th><th></th></tr></thead><tbody>${d.prices.map((x) => `<tr><td>${esc(x.drink)}</td><td><b>${money(x.price)}</b></td><td class="muted small">${x.n === 1 ? '1 report' : x.n + ' reports'}${d.myPrices[x.drink] != null ? ` · you: ${money(d.myPrices[x.drink])}` : ''}</td></tr>`).join('')}</tbody></table>` : ''}
-    ${d.avgPrice ? `<p class="small muted" style="margin:6px 0 0">Average pint here: <b>${money(d.avgPrice)}</b></p>` : ''}
+    ${d.prices.length ? `<table class="prices"><thead><tr><th>Pint</th><th>Price</th><th></th></tr></thead><tbody>${d.prices.map((x) => `<tr><td>${esc(x.drink)}</td><td><b>${money(x.price, p)}</b></td><td class="muted small">${x.n === 1 ? '1 report' : x.n + ' reports'}${d.myPrices[x.drink] != null ? ` · you: ${money(d.myPrices[x.drink], p)}` : ''}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${d.avgPrice ? `<p class="small muted" style="margin:6px 0 0">Average pint here: <b>${money(d.avgPrice, p)}</b></p>` : ''}
     ${u && u.verified ? `<form id="price-form" class="price-form">
       <label for="pr-drink">What did your pint cost?</label>
       <div class="price-row"><select id="pr-drink" name="drink" required>${drinkOptions()}</select>
-      <span class="money"><span>£</span><input name="price" type="number" step="0.01" min="1" max="20" inputmode="decimal" placeholder="5.80" aria-label="Price in pounds"></span>
+      <span class="money"><span>${symbolFor(p)}</span><input name="price" type="number" step="0.01" min="1" max="20" inputmode="decimal" placeholder="${symbolFor(p) === '€' ? '6.20' : '5.80'}" aria-label="Price in ${symbolFor(p) === '€' ? 'euros' : 'pounds'}"></span>
       <button class="btn green small" type="submit">Save</button></div>
       <p class="small muted" style="margin:6px 0 0">Leave the price empty to just say they have it on.</p>
       <span class="small" id="price-out"></span>
@@ -704,12 +707,19 @@ async function renderMine() {
     if (!n && r.key !== 'manchester' && r.key !== 'antrim') return '';
     return `<div class="progress"><div class="small"><b>${r.label}</b> <span class="muted">· ${n} of ${all.length}</span></div><div class="bar"><i style="width:${all.length ? (n / all.length) * 100 : 0}%"></i></div></div>`;
   }).join('');
-  const prices = d.ratings.map((r) => r.price).filter((x) => x > 0);
+  // Average pint per currency, so pounds and euros aren't mixed.
+  const avgBy = {};
+  for (const r of d.ratings) {
+    if (!(r.price > 0)) continue;
+    const sym = symbolFor(state.byId.get(r.pubId));
+    (avgBy[sym] ||= []).push(r.price);
+  }
+  const avgPint = Object.entries(avgBy).map(([sym, xs]) => sym + (xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(2)).join(' · ');
   el.innerHTML = `<div class="mine">
     <div class="stats">
       <div class="stat"><b>${beenIds.size}</b><span class="small">pubs visited</span></div>
       <div class="stat"><b>${d.visits.length}</b><span class="small">visits</span></div>
-      <div class="stat"><b>${prices.length ? '£' + (prices.reduce((a, b) => a + b, 0) / prices.length).toFixed(2) : '–'}</b><span class="small">avg pint</span></div>
+      <div class="stat"><b>${avgPint || '–'}</b><span class="small">avg pint</span></div>
     </div>
     <h3>Progress</h3>${prog}
     <h3>Your rankings</h3>
