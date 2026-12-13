@@ -201,3 +201,17 @@ ul.suggest { padding: 0; }
   body.show-map { overflow: hidden; }
   body.show-map .map-wrap { display: block; }
 }
+
+/* Live music: "Irish acts on tour" / "In the pubs" switch and tour cards */
+.seg { display: flex; background: var(--cream-2); border-radius: 12px; padding: 3px; gap: 3px; }
+.seg button { flex: 1; border: 0; background: none; padding: 9px 8px; border-radius: 9px; font: inherit; font-weight: 700; color: var(--muted); cursor: pointer; }
+.seg button[aria-selected="true"] { background: var(--white); color: var(--green); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.gigs-page input[type=search] { width: 100%; }
+.gig.tour { align-items: center; }
+.tour-date { flex: none; width: 54px; text-align: center; background: var(--cream-2); border-radius: 10px; padding: 6px 0; display: flex; flex-direction: column; line-height: 1.1; }
+.tour-date b { font-size: 1.25rem; color: var(--green); }
+.tour-date span { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.gig.tour .gig-acts { align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.gig.tour .btn.small { padding: 6px 12px; }
+.pill { display: inline-block; font-size: .72rem; font-weight: 700; background: #fde8c8; color: #8a4b00; border-radius: 999px; padding: 1px 8px; vertical-align: middle; }
+.gig.tour .linkish { text-align: left; }

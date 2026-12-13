@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 // The JSON API behind sign-in and Craic Track. Every request to /api/... comes through here.
 require __DIR__ . '/../../app/bootstrap.php';
+require __DIR__ . '/../../app/tours.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -905,6 +906,40 @@ try {
                 email_html('Something was reported', "$what. Added by {$it['name']}. Reason: " . ($reason ?: 'none given') . '. If it\'s fine, ignore this email.', 'Remove it', $url));
             q('INSERT INTO messages (name, email, message, emailed, at) VALUES (?, ?, ?, ?, ?)', ['Report', 'report@craic.online', $text, mail_ready() ? 1 : 0, now()]);
             out(['ok' => true]);
+
+        /* ----- Irish acts on tour (from Ticketmaster, refreshed daily by deploy/fetch-tours.php) ----- */
+
+        case 'tours':
+            $sub = $parts[1] ?? '';
+            if ($sub === '' && $method === 'GET') {
+                $f = tours_dir() . '/tours.json';
+                $d = is_file($f) ? (json_decode((string)file_get_contents($f), true) ?: []) : [];
+                $today = date('Y-m-d');
+                $events = array_values(array_filter($d['events'] ?? [], fn($e) => $e['date'] >= $today));
+                out(['updated' => $d['updated'] ?? null, 'styles' => $d['styles'] ?? tours_acts()['styles'], 'events' => $events]);
+            }
+            $u = need_user();
+            if (!is_admin($u)) fail('Only the admin account can set up gigs.', 403);
+            if ($sub === 'status' && $method === 'GET') {
+                out(['hasKey' => (bool)tm_key(), 'status' => tours_status(), 'pending' => is_file(tours_dir() . '/tours.refresh'),
+                     'acts' => count(tours_acts()['acts'])]);
+            }
+            if ($sub === 'key' && $method === 'POST') {
+                $key = trim((string)(body()['key'] ?? ''));
+                if (!preg_match('/^[A-Za-z0-9]{16,64}$/', $key)) fail('That doesn\'t look like a Ticketmaster key: it\'s the "Consumer Key", about 32 letters and numbers.');
+                if (rate_limited('tmkey:' . $u['id'], 10, 3600)) fail('Too many tries. Wait an hour.', 429);
+                try { tm_get('attractions.json', ['keyword' => 'Riverdance', 'size' => 1], $key); }
+                catch (RuntimeException $e) { fail($e->getMessage()); }
+                tm_save_key($key);
+                touch(tours_dir() . '/tours.refresh');
+                out(['ok' => true]);
+            }
+            if ($sub === 'refresh' && $method === 'POST') {
+                if (!tm_key()) fail('Add the Ticketmaster key first.');
+                touch(tours_dir() . '/tours.refresh');
+                out(['ok' => true]);
+            }
+            fail('Not found.', 404);
 
         case 'visits':
             // DELETE /api/visits/{id}

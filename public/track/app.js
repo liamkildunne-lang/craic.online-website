@@ -55,7 +55,7 @@ const $ = (id) => document.getElementById(id);
 const state = {
   pubs: [], byId: new Map(), stats: {}, user: null,
   region: 'all', q: '', sort: 'lilys', show: 'all', drink: '', here: null, selected: null, tab: 'pubs',
-  drinks: [], gigs: null, gigKind: 'allmusic', gigArea: 'all',
+  drinks: [], gigs: null, gigKind: 'allmusic', gigArea: 'all', gigMode: 'tour', tours: null, tourStyle: 'all', tourWhere: 'all', tourQ: '', tourLimit: 120,
 };
 const mobile = () => matchMedia('(max-width: 820px)').matches;
 
@@ -214,6 +214,14 @@ function locate() {
   }, () => alert('Couldn\'t get your location. Check your browser lets this site see it.'), { enableHighAccuracy: true, timeout: 10000 });
 }
 $('near').addEventListener('click', locate);
+/** Just finds where you are (for "Near me" gigs), without moving the map. */
+function locateMe() {
+  return new Promise((ok, no) => {
+    if (!navigator.geolocation) return no(new Error('No location'));
+    navigator.geolocation.getCurrentPosition((pos) => { state.here = { lat: pos.coords.latitude, lon: pos.coords.longitude }; ok(); },
+      () => { alert('Couldn\'t get your location. Check your browser lets this site see it.'); no(new Error('No location')); }, { timeout: 10000 });
+  });
+}
 
 /* ---------- tabs ---------- */
 function setTab(tab) {
@@ -654,8 +662,84 @@ function toast(text) {
 
 /* ---------- live music tab ---------- */
 const GIG_KINDS = [['allmusic', 'All live music'], ['music', 'Bands and singers'], ['trad', 'Trad sessions'], ['dj', 'DJs'], ['everything', 'Everything on (quiz, sport…)']];
+const MODE_TABS = () => `<div class="seg" role="tablist" aria-label="Which gigs">
+  <button role="tab" data-mode="tour" aria-selected="${state.gigMode === 'tour'}">Irish acts on tour</button>
+  <button role="tab" data-mode="pubs" aria-selected="${state.gigMode === 'pubs'}">In the pubs</button></div>`;
+$('p-gigs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-mode]');
+  if (b) { state.gigMode = b.dataset.mode; renderGigs(); }
+});
+
+/* Irish acts on tour: UK and Ireland gigs for a hand-picked list of Irish music acts, from Ticketmaster. */
+const monthLabel = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+const shortDay = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+// The nearest Irish pub to a venue, for a pint before the gig (within 1.5 km).
+function pubNear(e) {
+  if (e.lat == null) return null;
+  let best = null;
+  for (const p of state.pubs) {
+    const d = km(e, p);
+    if (d < 1.5 && (!best || d < best[1])) best = [p, d];
+  }
+  return best;
+}
+async function renderTours(el) {
+  if (!state.tours) {
+    el.innerHTML = `<div class="gigs-page">${MODE_TABS()}<p class="muted">Loading…</p></div>`;
+    try { state.tours = await api('tours'); } catch (err) { el.innerHTML = `<div class="gigs-page">${MODE_TABS()}<div class="msg err">${esc(err.message)}</div></div>`; return; }
+  }
+  const t = state.tours;
+  const words = state.tourQ.toLowerCase().split(/\s+/).filter(Boolean);
+  let list = t.events.filter((e) => (state.tourStyle === 'all' || e.style === state.tourStyle)
+    && (state.tourWhere === 'all' || state.tourWhere === 'near' || e.country === state.tourWhere)
+    && words.every((w) => `${e.act} ${e.title} ${e.venue} ${e.city}`.toLowerCase().includes(w)));
+  // Near me: within about 60 km, nearest first.
+  if (state.tourWhere === 'near' && state.here) list = list.filter((e) => e.lat != null && km(state.here, e) < 60);
+  const shown = list.slice(0, state.tourLimit);
+  const months = [];
+  for (const e of shown) { const m = e.date.slice(0, 7); if (!months.length || months[months.length - 1][0] !== m) months.push([m, []]); months[months.length - 1][1].push(e); }
+  const card = (e) => {
+    const near = pubNear(e);
+    const status = { postponed: 'Postponed', rescheduled: 'Rescheduled', offsale: 'Off sale' }[e.status];
+    return `<div class="gig tour">
+      <div class="tour-date"><b>${esc(shortDay(e.date).split(' ')[1])}</b><span>${esc(shortDay(e.date).split(' ')[0])}</span></div>
+      <div class="gig-main">
+        <div class="gig-title">${esc(e.act)}${status ? ` <span class="pill">${status}</span>` : ''}</div>
+        <div class="small">${esc(e.venue)}${e.city ? ', ' + esc(e.city) : ''}${e.time ? ' · ' + esc(timeLabel(e.time)) : ''}</div>
+        ${e.title && tourNorm(e.title) !== tourNorm(e.act) ? `<div class="small muted">${esc(e.title)}</div>` : ''}
+        <div class="gig-acts">
+          ${e.url ? `<a class="btn green small" href="${esc(e.url)}" target="_blank" rel="noopener sponsored">Tickets ↗</a>` : ''}
+          ${near ? `<button class="linkish small" data-pub="${esc(near[0].id)}">Pint nearby: ${esc(near[0].name)} (${near[1] < 1 ? Math.round(near[1] * 1000 / 50) * 50 + ' m' : near[1].toFixed(1) + ' km'})</button>` : ''}
+        </div>
+      </div></div>`;
+  };
+  el.innerHTML = `<div class="gigs-page">${MODE_TABS()}
+    <p class="small muted" style="margin:10px 0">Irish music acts playing the UK and Ireland, from trad and ballads to Irish rock and country &amp; Irish. Dates and tickets from Ticketmaster${t.updated ? `, updated ${new Date(t.updated * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''}.</p>
+    <input id="tq" type="search" placeholder="Search acts, towns or venues" value="${esc(state.tourQ)}" aria-label="Search gigs">
+    <div class="filter-row" style="margin-top:8px">
+      <select id="tw" aria-label="Where">${[['all', 'UK and Ireland'], ['IE', 'Republic of Ireland'], ['GB', 'UK'], ['near', 'Near me']].map(([k, l]) => `<option value="${k}"${k === state.tourWhere ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <select id="ts" aria-label="Style"><option value="all">All styles</option>${Object.entries(t.styles || {}).map(([k, l]) => `<option value="${k}"${k === state.tourStyle ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
+    </div>
+    ${months.length ? months.map(([m, es]) => `<h4 class="day">${esc(monthLabel(m + '-01'))}</h4><div class="gigs">${es.map(card).join('')}</div>`).join('')
+      : `<div class="empty"><p><b>${t.events.length ? 'No gigs match.' : 'Gig dates are on their way.'}</b></p><p class="small muted">${t.events.length ? 'Try another area or style.' : 'They\'re added once a day.'}</p></div>`}
+    ${list.length > shown.length ? `<p style="text-align:center"><button class="btn" id="tmore">Show more (${list.length - shown.length})</button></p>` : ''}
+  </div>`;
+  const q = $('tq');
+  q.oninput = () => { state.tourQ = q.value; state.tourLimit = 120; clearTimeout(q._t); q._t = setTimeout(() => { renderTours(el).then(() => { const n = $('tq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); }, 250); };
+  $('ts').onchange = (e) => { state.tourStyle = e.target.value; state.tourLimit = 120; renderTours(el); };
+  $('tw').onchange = async (e) => {
+    state.tourWhere = e.target.value; state.tourLimit = 120;
+    if (state.tourWhere === 'near' && !state.here) await locateMe().catch(() => {});
+    renderTours(el);
+  };
+  $('tmore')?.addEventListener('click', () => { state.tourLimit += 200; renderTours(el); });
+  for (const b of el.querySelectorAll('[data-pub]')) b.onclick = () => openPub(b.dataset.pub);
+}
+const tourNorm = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
+
 async function renderGigs() {
   const el = $('p-gigs');
+  if (state.gigMode === 'tour') return renderTours(el);
   const u = state.user;
   if (!state.gigs) {
     el.innerHTML = '<div class="mine muted">Loading…</div>';
@@ -668,9 +752,9 @@ async function renderGigs() {
   });
   const days = [];
   for (const e of list) { if (!days.length || days[days.length - 1][0] !== e.day) days.push([e.day, []]); days[days.length - 1][1].push(e); }
-  el.innerHTML = `<div class="gigs-page">
-    <div class="gigs-head">
-      <h3>Live music</h3>
+  el.innerHTML = `<div class="gigs-page">${MODE_TABS()}
+    <div class="gigs-head" style="margin-top:12px">
+      <h3>In the pubs</h3>
       ${u && u.verified ? '<button class="btn green small" id="gig-add">Add a gig</button>' : ''}
     </div>
     <p class="small muted" style="margin:0 0 10px">What's on in the pubs, added by the pubs and by people who've seen the posters.</p>
