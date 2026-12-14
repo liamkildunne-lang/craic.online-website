@@ -101,7 +101,7 @@ const timeLabel = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Nu
 const map = L.map('map', { zoomControl: false }).setView(REGIONS[0].center, REGIONS[0].zoom);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · pubs also from <a href="https://overturemaps.org">Overture Maps</a>',
 }).addTo(map);
 L.control.zoom({ position: 'bottomleft' }).addTo(map);
 const markers = new Map();

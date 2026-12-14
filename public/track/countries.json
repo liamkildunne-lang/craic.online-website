@@ -1,1 +1,442 @@
-[]
+[
+ {
+  "key": "eu-al",
+  "label": "Albania",
+  "currency": "ALL",
+  "center": [
+   40.902,
+   19.824
+  ],
+  "zoom": 9,
+  "pubs": 7
+ },
+ {
+  "key": "eu-ad",
+  "label": "Andorra",
+  "currency": "EUR",
+  "center": [
+   42.572,
+   1.601
+  ],
+  "zoom": 11,
+  "pubs": 4
+ },
+ {
+  "key": "eu-at",
+  "label": "Austria",
+  "currency": "EUR",
+  "center": [
+   47.838,
+   15.442
+  ],
+  "zoom": 7,
+  "pubs": 89
+ },
+ {
+  "key": "eu-be",
+  "label": "Belgium",
+  "currency": "EUR",
+  "center": [
+   50.847,
+   4.444
+  ],
+  "zoom": 9,
+  "pubs": 37
+ },
+ {
+  "key": "eu-ba",
+  "label": "Bosnia & Herzegovina",
+  "currency": "BAM",
+  "center": [
+   44.534,
+   18.362
+  ],
+  "zoom": 7,
+  "pubs": 19
+ },
+ {
+  "key": "eu-bg",
+  "label": "Bulgaria",
+  "currency": "EUR",
+  "center": [
+   42.694,
+   24.746
+  ],
+  "zoom": 7,
+  "pubs": 8
+ },
+ {
+  "key": "eu-hr",
+  "label": "Croatia",
+  "currency": "EUR",
+  "center": [
+   43.617,
+   16.437
+  ],
+  "zoom": 7,
+  "pubs": 13
+ },
+ {
+  "key": "eu-cy",
+  "label": "Cyprus",
+  "currency": "EUR",
+  "center": [
+   34.772,
+   33.091
+  ],
+  "zoom": 9,
+  "pubs": 8
+ },
+ {
+  "key": "eu-cz",
+  "label": "Czechia",
+  "currency": "CZK",
+  "center": [
+   50.081,
+   14.428
+  ],
+  "zoom": 7,
+  "pubs": 21
+ },
+ {
+  "key": "eu-dk",
+  "label": "Denmark",
+  "currency": "DKK",
+  "center": [
+   55.679,
+   12.089
+  ],
+  "zoom": 7,
+  "pubs": 30
+ },
+ {
+  "key": "eu-ee",
+  "label": "Estonia",
+  "currency": "EUR",
+  "center": [
+   59.438,
+   24.745
+  ],
+  "zoom": 11,
+  "pubs": 1
+ },
+ {
+  "key": "eu-fi",
+  "label": "Finland",
+  "currency": "EUR",
+  "center": [
+   61.497,
+   24.94
+  ],
+  "zoom": 6,
+  "pubs": 26
+ },
+ {
+  "key": "eu-fr",
+  "label": "France",
+  "currency": "EUR",
+  "center": [
+   45.829,
+   2.351
+  ],
+  "zoom": 6,
+  "pubs": 294
+ },
+ {
+  "key": "eu-de",
+  "label": "Germany",
+  "currency": "EUR",
+  "center": [
+   50.721,
+   9.588
+  ],
+  "zoom": 6,
+  "pubs": 437
+ },
+ {
+  "key": "eu-gi",
+  "label": "Gibraltar",
+  "currency": "GBP",
+  "center": [
+   36.14,
+   -5.356
+  ],
+  "zoom": 11,
+  "pubs": 1
+ },
+ {
+  "key": "eu-gr",
+  "label": "Greece",
+  "currency": "EUR",
+  "center": [
+   37.743,
+   23.746
+  ],
+  "zoom": 6,
+  "pubs": 31
+ },
+ {
+  "key": "eu-hu",
+  "label": "Hungary",
+  "currency": "HUF",
+  "center": [
+   47.5,
+   19.063
+  ],
+  "zoom": 9,
+  "pubs": 16
+ },
+ {
+  "key": "eu-is",
+  "label": "Iceland",
+  "currency": "ISK",
+  "center": [
+   64.145,
+   -21.929
+  ],
+  "zoom": 11,
+  "pubs": 3
+ },
+ {
+  "key": "eu-it",
+  "label": "Italy",
+  "currency": "EUR",
+  "center": [
+   43.363,
+   12.325
+  ],
+  "zoom": 6,
+  "pubs": 413
+ },
+ {
+  "key": "eu-xk",
+  "label": "Kosovo",
+  "currency": "EUR",
+  "center": [
+   42.607,
+   21.151
+  ],
+  "zoom": 9,
+  "pubs": 4
+ },
+ {
+  "key": "eu-lv",
+  "label": "Latvia",
+  "currency": "EUR",
+  "center": [
+   57.401,
+   21.613
+  ],
+  "zoom": 9,
+  "pubs": 2
+ },
+ {
+  "key": "eu-lt",
+  "label": "Lithuania",
+  "currency": "EUR",
+  "center": [
+   55.71,
+   23.89
+  ],
+  "zoom": 7,
+  "pubs": 2
+ },
+ {
+  "key": "eu-lu",
+  "label": "Luxembourg",
+  "currency": "EUR",
+  "center": [
+   49.612,
+   6.144
+  ],
+  "zoom": 11,
+  "pubs": 5
+ },
+ {
+  "key": "eu-mt",
+  "label": "Malta",
+  "currency": "EUR",
+  "center": [
+   35.924,
+   14.491
+  ],
+  "zoom": 11,
+  "pubs": 6
+ },
+ {
+  "key": "eu-mc",
+  "label": "Monaco",
+  "currency": "EUR",
+  "center": [
+   43.742,
+   7.43
+  ],
+  "zoom": 11,
+  "pubs": 1
+ },
+ {
+  "key": "eu-me",
+  "label": "Montenegro",
+  "currency": "EUR",
+  "center": [
+   42.441,
+   19.236
+  ],
+  "zoom": 11,
+  "pubs": 3
+ },
+ {
+  "key": "eu-nl",
+  "label": "Netherlands",
+  "currency": "EUR",
+  "center": [
+   52.252,
+   5.123
+  ],
+  "zoom": 7,
+  "pubs": 57
+ },
+ {
+  "key": "eu-mk",
+  "label": "North Macedonia",
+  "currency": "MKD",
+  "center": [
+   41.177,
+   21.012
+  ],
+  "zoom": 9,
+  "pubs": 6
+ },
+ {
+  "key": "eu-no",
+  "label": "Norway",
+  "currency": "NOK",
+  "center": [
+   59.92,
+   9.85
+  ],
+  "zoom": 6,
+  "pubs": 27
+ },
+ {
+  "key": "eu-pl",
+  "label": "Poland",
+  "currency": "PLN",
+  "center": [
+   51.396,
+   18.687
+  ],
+  "zoom": 7,
+  "pubs": 23
+ },
+ {
+  "key": "eu-pt",
+  "label": "Portugal",
+  "currency": "EUR",
+  "center": [
+   38.697,
+   -8.467
+  ],
+  "zoom": 6,
+  "pubs": 61
+ },
+ {
+  "key": "eu-ro",
+  "label": "Romania",
+  "currency": "RON",
+  "center": [
+   45.152,
+   23.805
+  ],
+  "zoom": 6,
+  "pubs": 19
+ },
+ {
+  "key": "eu-sm",
+  "label": "San Marino",
+  "currency": "EUR",
+  "center": [
+   43.951,
+   12.466
+  ],
+  "zoom": 11,
+  "pubs": 1
+ },
+ {
+  "key": "eu-rs",
+  "label": "Serbia",
+  "currency": "RSD",
+  "center": [
+   44.785,
+   20.454
+  ],
+  "zoom": 7,
+  "pubs": 19
+ },
+ {
+  "key": "eu-sk",
+  "label": "Slovakia",
+  "currency": "EUR",
+  "center": [
+   48.778,
+   18.604
+  ],
+  "zoom": 7,
+  "pubs": 8
+ },
+ {
+  "key": "eu-si",
+  "label": "Slovenia",
+  "currency": "EUR",
+  "center": [
+   46.053,
+   15.488
+  ],
+  "zoom": 9,
+  "pubs": 3
+ },
+ {
+  "key": "eu-es",
+  "label": "Spain",
+  "currency": "EUR",
+  "center": [
+   39.478,
+   -2.928
+  ],
+  "zoom": 6,
+  "pubs": 612
+ },
+ {
+  "key": "eu-se",
+  "label": "Sweden",
+  "currency": "SEK",
+  "center": [
+   59.342,
+   17.931
+  ],
+  "zoom": 7,
+  "pubs": 14
+ },
+ {
+  "key": "eu-ch",
+  "label": "Switzerland",
+  "currency": "CHF",
+  "center": [
+   47.256,
+   8.406
+  ],
+  "zoom": 9,
+  "pubs": 41
+ },
+ {
+  "key": "eu-ua",
+  "label": "Ukraine",
+  "currency": "UAH",
+  "center": [
+   49.588,
+   30.735
+  ],
+  "zoom": 6,
+  "pubs": 23
+ }
+]
