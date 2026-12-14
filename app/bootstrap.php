@@ -152,6 +152,35 @@ function migrate(PDO $pdo): void
             );
             CREATE INDEX IF NOT EXISTS app_tokens_user ON app_tokens(user_id);
         "),
+        7 => fn() => $pdo->exec("
+            -- consent recorded at sign-up (privacy policy required; marketing emails optional, unticked)
+            ALTER TABLE users ADD COLUMN privacy_agreed_at INTEGER;
+            ALTER TABLE users ADD COLUMN marketing_opt_in INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE users ADD COLUMN marketing_changed_at INTEGER;
+            -- who did what: sign-ups, sign-ins, account changes, admin actions (kept for a year)
+            CREATE TABLE IF NOT EXISTS audit_log (
+              id       INTEGER PRIMARY KEY,
+              at       INTEGER NOT NULL,
+              user_id  INTEGER,
+              who      TEXT,
+              action   TEXT NOT NULL,
+              target   TEXT,
+              detail   TEXT,
+              ip       TEXT
+            );
+            CREATE INDEX IF NOT EXISTS audit_at ON audit_log(at);
+            CREATE INDEX IF NOT EXISTS audit_action ON audit_log(action);
+            -- text on the site's pages changed by the admin with 'Edit this page'
+            CREATE TABLE IF NOT EXISTS page_content (
+              page       TEXT NOT NULL,
+              key        TEXT NOT NULL,
+              text       TEXT NOT NULL,
+              href       TEXT,
+              updated_at INTEGER NOT NULL,
+              user_id    INTEGER,
+              PRIMARY KEY (page, key)
+            );
+        "),
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;
@@ -328,4 +357,22 @@ function rate_limited(string $key, int $max, int $windowSec): bool
 function client_ip(): string
 {
     return $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+}
+
+/**
+ * Adds a line to the audit log. $u is who did it (null for someone not signed in, e.g. a failed sign-in).
+ * Never pass passwords, keys or tokens in $detail.
+ */
+function audit(string $action, ?array $u = null, ?string $target = null, array $detail = []): void
+{
+    try {
+        q('INSERT INTO audit_log (at, user_id, who, action, target, detail, ip) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+            time(), $u['id'] ?? null, $u['email'] ?? ($detail['email'] ?? null), $action, $target,
+            $detail ? json_encode($detail, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null, client_ip(),
+        ]);
+        // Keep a year.
+        if (random_int(1, 200) === 1) q('DELETE FROM audit_log WHERE at < ?', [time() - 365 * 86400]);
+    } catch (Throwable) {
+        // The log must never stop the action itself.
+    }
 }

@@ -82,6 +82,8 @@ function public_user(array $u): array
         'avatar' => avatar_url($u['avatar'] ?? null),
         'joined' => (int)$u['created_at'],
         'passwordChanged' => isset($u['password_changed_at']) ? (int)$u['password_changed_at'] : null,
+        'marketing' => !empty($u['marketing_opt_in']),
+        'privacyAgreed' => isset($u['privacy_agreed_at']) ? (int)$u['privacy_agreed_at'] : null,
         'claims' => array_map(fn($c) => $c + ['id' => (int)$c['id']], $claims),
         'stats' => [
             'pubs' => (int)q('SELECT COUNT(DISTINCT pub_id) FROM visits WHERE user_id = ?', [$id])->fetchColumn(),
@@ -152,6 +154,55 @@ function check_pub(string $id): void
 {
     if (!array_key_exists($id, pub_ids())) fail('Unknown pub.', 404);
 }
+
+/** Admin only: the signed-in admin, or a 403. */
+function need_admin(): array
+{
+    $u = need_user();
+    if (!is_admin($u)) fail('Only the admin account can do that.', 403);
+    return $u;
+}
+/**
+ * Page text from 'Edit this page': keeps bold, italics, line breaks and links (http, https, mailto or a
+ * path on this site) and drops everything else, so nothing saved can run scripts or change the layout.
+ */
+function clean_html(string $html): string
+{
+    $html = mb_substr($html, 0, 8000);
+    $doc = new DOMDocument();
+    libxml_use_internal_errors(true);
+    $doc->loadHTML('<?xml encoding="utf-8"?><div id="x">' . $html . '</div>', LIBXML_NONET);
+    libxml_clear_errors();
+    $root = $doc->getElementById('x');
+    $walk = function (DOMNode $n) use (&$walk): string {
+        $out = '';
+        foreach ($n->childNodes as $c) {
+            if ($c instanceof DOMText) { $out .= htmlspecialchars($c->nodeValue, ENT_QUOTES | ENT_HTML5); continue; }
+            if (!$c instanceof DOMElement) continue;
+            $tag = strtolower($c->tagName);
+            if (in_array($tag, ['script', 'style', 'template', 'iframe', 'object', 'noscript', 'svg', 'math', 'textarea', 'select'], true)) continue;
+            $inner = $walk($c);
+            if ($tag === 'br') $out .= '<br>';
+            elseif (in_array($tag, ['strong', 'b'], true)) $out .= "<strong>$inner</strong>";
+            elseif (in_array($tag, ['em', 'i'], true)) $out .= "<em>$inner</em>";
+            elseif ($tag === 'a') {
+                $href = trim($c->getAttribute('href'));
+                $out .= preg_match('#^(https?://|mailto:|/(?!/))#i', $href) ? '<a href="' . htmlspecialchars($href, ENT_QUOTES) . '">' . $inner . '</a>' : $inner;
+            } elseif (in_array($tag, ['div', 'p'], true)) $out .= ($out !== '' ? '<br>' : '') . $inner; // Enter in the editor
+            else $out .= $inner;
+        }
+        return $out;
+    };
+    return trim(preg_replace('#(<br>\s*)+$#', '', $walk($root)));
+}
+function clean_page(string $p): string
+{
+    $p = '/' . trim(parse_url($p, PHP_URL_PATH) ?? '', '/');
+    $p = $p === '/' ? '/' : $p . '/';
+    if (!preg_match('#^/[a-z0-9/_-]*$#', $p) || strlen($p) > 80) fail('Unknown page.');
+    return $p;
+}
+
 const EVENT_KINDS = [
     'music' => 'Live music', 'trad' => 'Trad session', 'dj' => 'DJ', 'quiz' => 'Quiz',
     'sport' => 'Sport on TV', 'comedy' => 'Comedy', 'other' => 'Other',
@@ -321,6 +372,7 @@ try {
             @chmod($file, 0600);
             // People who signed up while email was off couldn't confirm their address, so count them as confirmed.
             q('UPDATE users SET verified_at = ? WHERE verified_at IS NULL', [time()]);
+            audit('email-connected', null, null, ['mailbox' => $box]);
             out(['ok' => true, 'sentTo' => $to, 'from' => $box]);
 
         case 'mail-test':
@@ -346,6 +398,10 @@ try {
             if (mb_strlen($name) < 2) fail('Enter your name (at least 2 characters).');
             if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) fail('Enter a valid email address.');
             if (empty($b['over18'])) fail('Craic Online is for over 18s only. Tick the box to confirm your age.');
+            // The privacy policy must be agreed; marketing emails are a separate, optional choice (UK GDPR and PECR
+            // don't allow making them a condition of signing up). Older app versions don't send these yet.
+            if (empty($b['privacy'])) fail(!empty($b['app']) && !isset($b['privacy']) ? 'Update Craic Track to the latest version to create an account.' : 'Tick the box to agree to the privacy policy.');
+            $marketing = !empty($b['marketing']);
             $area = check_area($b['area'] ?? null);
             $town = clean_text($b['town'] ?? '', 60, 'town');
             if ($p = password_problem($pw, $email, $name)) fail($p);
@@ -360,9 +416,10 @@ try {
                 $claim = [$pubId ?: null, $pubId ? null : $pubName, $role, clean_text($b['phone'] ?? '', 30, 'phone number')];
             }
             if (q('SELECT 1 FROM users WHERE email = ?', [$email])->fetch()) fail('There\'s already an account with that email. Sign in, or reset your password.', 409);
-            q('INSERT INTO users (name, email, password_hash, created_at, account_type, area, town, password_changed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                [$name, $email, hash_password($pw), now(), $type, $area, $town, now()]);
+            q('INSERT INTO users (name, email, password_hash, created_at, account_type, area, town, password_changed_at, privacy_agreed_at, marketing_opt_in, marketing_changed_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [$name, $email, hash_password($pw), now(), $type, $area, $town, now(), now(), $marketing ? 1 : 0, now(), now()]);
             $u = q('SELECT * FROM users WHERE id = ?', [db()->lastInsertId()])->fetch();
+            audit('signup', $u, null, ['type' => $type, 'area' => $area, 'marketing' => $marketing, 'from' => !empty($b['app']) ? 'app' : 'website']);
             if ($claim) {
                 q('INSERT INTO claims (user_id, pub_id, pub_name, role, phone, created_at) VALUES (?, ?, ?, ?, ?, ?)', [$u['id'], ...$claim, now()]);
                 notify_claim((int)db()->lastInsertId());
@@ -381,16 +438,23 @@ try {
             $u = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
             if (!$u) {
                 password_verify('x', hash_password('timing-equaliser')); // takes as long as a real check, so nobody can tell which emails have accounts
+                audit('login-failed', null, null, ['email' => mb_substr($email, 0, 190), 'why' => 'no account']);
                 fail('Wrong email or password.', 401);
             }
-            if (!password_verify((string)($b['password'] ?? ''), $u['password_hash'])) fail('Wrong email or password.', 401);
+            if (!password_verify((string)($b['password'] ?? ''), $u['password_hash'])) {
+                audit('login-failed', $u, null, ['why' => 'wrong password']);
+                fail('Wrong email or password.', 401);
+            }
             if (password_needs_rehash($u['password_hash'], defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT)) {
                 q('UPDATE users SET password_hash = ? WHERE id = ?', [hash_password((string)$b['password']), $u['id']]);
             }
             sign_in($u);
+            q('UPDATE users SET last_login_at = ? WHERE id = ?', [now(), $u['id']]);
+            audit('login', $u, null, ['from' => !empty($b['app']) ? 'app' : 'website']);
             out(['user' => public_user($u)] + (!empty($b['app']) ? ['token' => issue_app_token($u)] : []));
 
         case 'logout':
+            if ($who = current_user()) audit('logout', $who);
             if (app_token_header() !== '') {
                 q('DELETE FROM app_tokens WHERE token_hash = ?', [hash('sha256', app_token_header())]);
                 out(['ok' => true]);
@@ -406,6 +470,7 @@ try {
             if (!$u) fail('That link has expired or was already used. Sign in and send a new one.');
             q('UPDATE users SET verified_at = ? WHERE id = ? AND verified_at IS NULL', [now(), $u['id']]);
             q('UPDATE users SET email_proven_at = ? WHERE id = ?', [now(), $u['id']]);
+            audit('email-confirmed', $u);
             sign_in(q('SELECT * FROM users WHERE id = ?', [$u['id']])->fetch());
             out(['user' => public_user(current_user())]);
 
@@ -424,6 +489,7 @@ try {
             if (!mail_ready()) fail('Email isn\'t connected yet.', 503);
             if (rate_limited('adminconfirm:' . $u['id'], 3, 3600)) fail('We\'ve sent a few already. Check the inbox and spam folder.', 429);
             send_link($u, 'verify');
+            audit('admin-link-sent', $u);
             out(['ok' => true]);
 
         case 'forgot':
@@ -432,7 +498,7 @@ try {
             if (rate_limited('forgot:' . client_ip(), 5, 3600)) fail('Too many requests. Try again later.', 429);
             if (!mail_ready()) fail('Password reset by email isn\'t switched on yet. Sorry! It\'s coming soon.', 503);
             $u = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
-            if ($u && !rate_limited('forgot:' . $u['id'], 3, 3600)) send_link($u, 'reset');
+            if ($u && !rate_limited('forgot:' . $u['id'], 3, 3600)) { send_link($u, 'reset'); audit('password-reset-asked', $u); }
             // Same answer either way, so nobody can use this to find out who has an account.
             out(['ok' => true]);
 
@@ -447,6 +513,7 @@ try {
             // a new password signs out every other device
             q('UPDATE users SET password_hash = ?, verified_at = COALESCE(verified_at, ?), email_proven_at = ?, session_ver = session_ver + 1, password_changed_at = ? WHERE id = ?',
                 [hash_password((string)$b['password']), now(), now(), now(), $u['id']]);
+            audit('password-reset', $u);
             sign_in(q('SELECT * FROM users WHERE id = ?', [$u['id']])->fetch());
             out(['user' => public_user(current_user())]);
 
@@ -458,6 +525,16 @@ try {
             if (mb_strlen($name) < 2) fail('Enter your name (at least 2 characters).');
             q('UPDATE users SET name = ?, area = ?, town = ?, bio = ? WHERE id = ?',
                 [$name, check_area($b['area'] ?? null), clean_text($b['town'] ?? '', 60, 'town'), clean_text($b['bio'] ?? '', 160, 'bio'), $u['id']]);
+            audit('profile-updated', $u);
+            out(['user' => public_user(current_user())]);
+
+        case 'marketing':
+            // Your choice about marketing emails: change it any time from your account.
+            $u = need_user();
+            if ($method !== 'POST') fail('Use POST.', 405);
+            $on = !empty(body()['on']);
+            q('UPDATE users SET marketing_opt_in = ?, marketing_changed_at = ? WHERE id = ?', [$on ? 1 : 0, now(), $u['id']]);
+            audit($on ? 'marketing-opt-in' : 'marketing-opt-out', $u);
             out(['user' => public_user(current_user())]);
 
         case 'avatar':
@@ -511,6 +588,7 @@ try {
             if ($p = password_problem((string)($b['password'] ?? ''), $u['email'], $u['name'])) fail($p);
             q('UPDATE users SET password_hash = ?, session_ver = session_ver + 1, password_changed_at = ? WHERE id = ?',
                 [hash_password((string)$b['password']), now(), $u['id']]);
+            audit('password-changed', $u);
             sign_in(q('SELECT * FROM users WHERE id = ?', [$u['id']])->fetch());
             out(['user' => public_user(current_user())]);
 
@@ -525,6 +603,7 @@ try {
             if ($email === $u['email']) out(['user' => public_user($u)]);
             if (q('SELECT 1 FROM users WHERE email = ?', [$email])->fetch()) fail('Another account already uses that email.', 409);
             q('UPDATE users SET email = ?, verified_at = NULL, email_proven_at = NULL WHERE id = ?', [$email, $u['id']]);
+            audit('email-changed', $u, null, ['from' => $u['email'], 'to' => $email]);
             $u = current_user();
             send_link($u, 'verify');
             out(['user' => public_user($u), 'emailReady' => mail_ready()]);
@@ -533,6 +612,7 @@ try {
             $u = need_user();
             if ($method !== 'POST') fail('Use POST.', 405);
             q('UPDATE users SET session_ver = session_ver + 1 WHERE id = ?', [$u['id']]);
+            audit('signed-out-everywhere', $u);
             sign_in(q('SELECT * FROM users WHERE id = ?', [$u['id']])->fetch());
             out(['ok' => true]);
 
@@ -548,6 +628,7 @@ try {
                 if (!$c) $page('That claim no longer exists (the account may have been deleted).');
                 q('UPDATE claims SET status = ?, decided_at = ? WHERE id = ?', [$action === 'approve' ? 'approved' : 'rejected', now(), $id]);
                 $pub = $c['pub_id'] ? (pubs_by_id()[$c['pub_id']]['name'] ?? $c['pub_id']) : $c['pub_name'];
+                audit($action === 'approve' ? 'claim-approved' : 'claim-rejected', null, $c['pub_id'], ['pub' => $pub, 'claimant' => (int)$c['user_id'], 'by' => 'link in support@ email']);
                 $page($action === 'approve' ? "Approved: they're now shown as the " . strtolower(ROLES[$c['role']]) . " of $pub." : "Rejected the claim for $pub.");
             }
             $u = need_user();
@@ -564,6 +645,7 @@ try {
             q('INSERT INTO claims (user_id, pub_id, pub_name, role, phone, message, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
                 [$u['id'], $pubId ?: null, $pubId ? null : $pubName, $role, clean_text($b['phone'] ?? '', 30, 'phone number'), clean_text($b['message'] ?? '', 500, 'message'), now()]);
             notify_claim((int)db()->lastInsertId());
+            audit('pub-claimed', $u, $pubId ?: null, ['pub' => $pubId ? (pubs_by_id()[$pubId]['name'] ?? $pubId) : $pubName]);
             q("UPDATE users SET account_type = 'owner' WHERE id = ?", [$u['id']]);
             out(['user' => public_user(current_user())]);
 
@@ -572,6 +654,7 @@ try {
             if ($method === 'DELETE') {
                 if ($u['avatar']) @unlink(dirname(cfg('db_path')) . '/avatars/' . basename($u['avatar']));
                 foreach (q('SELECT file FROM photos WHERE user_id = ?', [$u['id']]) as $ph) delete_photo_files($ph['file']);
+                audit('account-deleted', $u);
                 q('DELETE FROM users WHERE id = ?', [$u['id']]);
                 start_session();
                 $_SESSION = [];
@@ -739,9 +822,10 @@ try {
                 $u = need_user();
                 if (!can_manage((int)$u['id'], $pid)) fail('Only an admin or the pub can choose its main photo.', 403);
                 $photoId = (int)(body()['photoId'] ?? 0);
-                if (!$photoId) { q('DELETE FROM pub_covers WHERE pub_id = ?', [$pid]); out(['ok' => true]); }
+                if (!$photoId) { q('DELETE FROM pub_covers WHERE pub_id = ?', [$pid]); audit('main-photo-removed', $u, $pid); out(['ok' => true]); }
                 if (!q('SELECT 1 FROM photos WHERE id = ? AND pub_id = ?', [$photoId, $pid])->fetch()) fail('That photo isn\'t on this pub.');
                 q('INSERT OR REPLACE INTO pub_covers (pub_id, photo_id, user_id, at) VALUES (?, ?, ?, ?)', [$pid, $photoId, $u['id'], now()]);
+                audit('main-photo-set', $u, $pid, ['photo' => $photoId]);
                 out(['ok' => true]);
             }
 
@@ -770,6 +854,7 @@ try {
                 [$file, $w, $h] = save_photo((string)$raw, 'p' . $u['id']);
                 q('INSERT INTO photos (pub_id, user_id, kind, file, caption, w, h, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [$pid, $u['id'], $kind, $file, $caption, $w, $h, now()]);
                 $id = (int)db()->lastInsertId();
+                audit('photo-added', $u, $pid, ['photo' => $id, 'kind' => $kind]);
                 if (!empty($_GET['cover']) && can_manage((int)$u['id'], $pid)) {
                     q('INSERT OR REPLACE INTO pub_covers (pub_id, photo_id, user_id, at) VALUES (?, ?, ?, ?)', [$pid, $id, $u['id'], now()]);
                 }
@@ -798,6 +883,7 @@ try {
                 if ((int)$ph['user_id'] !== (int)$u['id'] && !can_manage((int)$u['id'], $ph['pub_id'])) fail('Only the person who added it, or the pub, can delete it.', 403);
                 q('DELETE FROM photos WHERE id = ?', [$ph['id']]);
                 delete_photo_files($ph['file']);
+                audit('photo-deleted', $u, $ph['pub_id'], ['photo' => (int)$ph['id'], 'addedBy' => (int)$ph['user_id']]);
                 out(['ok' => true]);
             }
             // GET /api/photos/{file}: photos are stored outside the web root
@@ -856,6 +942,7 @@ try {
                     q('INSERT INTO events (pub_id, user_id, kind, title, day, time, details, photo_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
                         [$pid, $u['id'], $kind, $title, $day, $time, $details, $photoId, $now]);
                 }
+                audit('gigs-added', $u, $pid, ['count' => count($rows), 'title' => $rows[0][2] ?? null, 'kind' => $kind]);
                 out(['ok' => true, 'added' => count($rows)]);
             }
             if ($method === 'DELETE' && isset($parts[1])) {
@@ -864,6 +951,7 @@ try {
                 if (!$e) fail('Not found.', 404);
                 if ((int)$e['user_id'] !== (int)$u['id'] && !can_manage((int)$u['id'], $e['pub_id'])) fail('Only the person who added it, or the pub, can delete it.', 403);
                 q('DELETE FROM events WHERE id = ?', [$e['id']]);
+                audit('gig-deleted', $u, $e['pub_id'], ['title' => $e['title'], 'day' => $e['day'], 'addedBy' => (int)$e['user_id']]);
                 out(['ok' => true]);
             }
             fail('Not found.', 404);
@@ -884,6 +972,7 @@ try {
                     if (!q('SELECT 1 FROM events WHERE id = ?', [$id])->fetch()) $page('Already gone.');
                     q('DELETE FROM events WHERE id = ?', [$id]);
                 }
+                audit('report-removed', null, null, ['type' => $type, 'id' => $id, 'by' => 'link in support@ email']);
                 $page('Removed. Thanks for keeping it tidy.');
             }
             if ($method !== 'POST') fail('Use POST.', 405);
@@ -905,6 +994,7 @@ try {
             if (mail_ready()) send_mail(cfg('support_email'), 'Reported on Craic Track', $text,
                 email_html('Something was reported', "$what. Added by {$it['name']}. Reason: " . ($reason ?: 'none given') . '. If it\'s fine, ignore this email.', 'Remove it', $url));
             q('INSERT INTO messages (name, email, message, emailed, at) VALUES (?, ?, ?, ?, ?)', ['Report', 'report@craic.online', $text, mail_ready() ? 1 : 0, now()]);
+            audit('reported', current_user(), null, ['type' => $type, 'id' => $id]);
             out(['ok' => true]);
 
         /* ----- Irish acts on tour (from Ticketmaster and Skiddle, refreshed daily by deploy/fetch-tours.php) ----- */
@@ -936,13 +1026,120 @@ try {
                 try { tours_check_key($source, $key); }
                 catch (RuntimeException $e) { fail($e->getMessage()); }
                 tours_save_key($source, $key);
+                audit('gigs-key-saved', $u, $source);
                 touch(tours_dir() . '/tours.refresh');
                 out(['ok' => true]);
             }
             if ($sub === 'refresh' && $method === 'POST') {
                 if (!tours_any_key()) fail('Add a ticket site key first.');
                 touch(tours_dir() . '/tours.refresh');
+                audit('gigs-refresh', $u);
                 out(['ok' => true]);
+            }
+            fail('Not found.', 404);
+
+        /* ----- 'Edit this page': text the admin changed on the site's pages ----- */
+
+        case 'content':
+            if ($method === 'GET') {
+                $page = clean_page((string)($_GET['page'] ?? '/'));
+                $rows = q('SELECT key, text, href FROM page_content WHERE page = ?', [$page])->fetchAll();
+                $o = [];
+                foreach ($rows as $r) $o[$r['key']] = ['html' => $r['text'], 'href' => $r['href']];
+                out(['page' => $page, 'content' => (object)$o]);
+            }
+            $u = need_admin();
+            if ($method !== 'POST') fail('Use POST.', 405);
+            $b = body();
+            $page = clean_page((string)($b['page'] ?? ''));
+            $changes = is_array($b['changes'] ?? null) ? array_slice($b['changes'], 0, 200) : [];
+            // Check every change first, so a mistake in one saves nothing rather than half the edits.
+            $todo = [];
+            foreach ($changes as $c) {
+                $key = (string)($c['key'] ?? '');
+                if (!preg_match('/^[a-z0-9-]{1,40}$/', $key)) continue;
+                if (!empty($c['reset'])) { $todo[] = [$key, null, null, null]; continue; }
+                $html = clean_html((string)($c['html'] ?? ''));
+                if ($html === '') fail('A piece of text can\'t be empty. Use "Undo my change" to put the original back.');
+                $href = isset($c['href']) && $c['href'] !== null ? trim((string)$c['href']) : null;
+                if ($href !== null && !preg_match('#^(https?://|mailto:|/(?!/))#i', $href)) fail('Links must start with https://, mailto: or / (a page on this site).');
+                $orig = isset($c['original']) ? clean_html((string)$c['original']) : null;
+                $todo[] = [$key, $html, $href, $orig];
+            }
+            foreach ($todo as [$key, $html, $href, $orig]) {
+                $old = q('SELECT text, href FROM page_content WHERE page = ? AND key = ?', [$page, $key])->fetch() ?: null;
+                if ($html === null) {
+                    q('DELETE FROM page_content WHERE page = ? AND key = ?', [$page, $key]);
+                    audit('page-text-reset', $u, $page . '#' . $key, ['was' => $old['text'] ?? null]);
+                    continue;
+                }
+                q('INSERT OR REPLACE INTO page_content (page, key, text, href, updated_at, user_id) VALUES (?, ?, ?, ?, ?, ?)', [$page, $key, $html, $href, now(), $u['id']]);
+                audit('page-text-edited', $u, $page . '#' . $key, ['was' => $old['text'] ?? $orig, 'now' => $html] + ($href !== null ? ['link' => $href] : []));
+            }
+            $saved = count($todo);
+            out(['ok' => true, 'saved' => $saved]);
+
+        /* ----- admin: who has signed up, and the audit log ----- */
+
+        case 'admin':
+            $u = need_admin();
+            $sub = $parts[1] ?? '';
+            if ($sub === 'users' && $method === 'GET') {
+                $where = '1';
+                $args = [];
+                if (($qq = trim((string)($_GET['q'] ?? ''))) !== '') { $where .= ' AND (u.name LIKE ? OR u.email LIKE ? OR u.town LIKE ?)'; array_push($args, "%$qq%", "%$qq%", "%$qq%"); }
+                if (($_GET['marketing'] ?? '') === '1') $where .= ' AND u.marketing_opt_in = 1';
+                $rows = q("SELECT u.id, u.name, u.email, u.account_type, u.area, u.town, u.created_at, u.last_login_at, u.verified_at,
+                        u.marketing_opt_in, u.marketing_changed_at, u.privacy_agreed_at,
+                        (SELECT COUNT(*) FROM ratings r WHERE r.user_id = u.id) ratings,
+                        (SELECT COUNT(*) FROM visits v WHERE v.user_id = u.id) visits
+                    FROM users u WHERE $where ORDER BY u.created_at DESC LIMIT 2000", $args)->fetchAll();
+                $users = array_map(fn($r) => [
+                    'id' => (int)$r['id'], 'name' => $r['name'], 'email' => $r['email'], 'type' => $r['account_type'],
+                    'area' => AREAS[$r['area']] ?? null, 'town' => $r['town'], 'joined' => (int)$r['created_at'],
+                    'lastLogin' => $r['last_login_at'] ? (int)$r['last_login_at'] : null, 'emailConfirmed' => (bool)$r['verified_at'],
+                    'marketing' => (bool)$r['marketing_opt_in'], 'marketingChanged' => $r['marketing_changed_at'] ? (int)$r['marketing_changed_at'] : null,
+                    'privacyAgreed' => $r['privacy_agreed_at'] ? (int)$r['privacy_agreed_at'] : null,
+                    'ratings' => (int)$r['ratings'], 'visits' => (int)$r['visits'],
+                ], $rows);
+                $t = time();
+                $count = fn($sql, $a = []) => (int)q($sql, $a)->fetchColumn();
+                out(['users' => $users, 'totals' => [
+                    'all' => $count('SELECT COUNT(*) FROM users'),
+                    'marketing' => $count('SELECT COUNT(*) FROM users WHERE marketing_opt_in = 1'),
+                    'week' => $count('SELECT COUNT(*) FROM users WHERE created_at >= ?', [$t - 7 * 86400]),
+                    'month' => $count('SELECT COUNT(*) FROM users WHERE created_at >= ?', [$t - 30 * 86400]),
+                    'owners' => $count("SELECT COUNT(*) FROM users WHERE account_type = 'owner'"),
+                ]]);
+            }
+            if ($sub === 'users.csv' && $method === 'GET') {
+                // Download for a mailing tool: only people who said yes to marketing emails, unless all=1.
+                $all = ($_GET['all'] ?? '') === '1';
+                $rows = q('SELECT name, email, account_type, area, town, created_at, marketing_opt_in, marketing_changed_at FROM users'
+                    . ($all ? '' : ' WHERE marketing_opt_in = 1') . ' ORDER BY created_at')->fetchAll();
+                audit('users-exported', $u, null, ['rows' => count($rows), 'which' => $all ? 'everyone' : 'marketing yes']);
+                header('Content-Type: text/csv; charset=utf-8');
+                header('Content-Disposition: attachment; filename="craic-online-' . ($all ? 'all-users' : 'marketing-list') . '-' . date('Y-m-d') . '.csv"');
+                $f = fopen('php://output', 'w');
+                fputcsv($f, ['Name', 'Email', 'Account', 'Area', 'Town', 'Joined', 'Marketing emails', 'Marketing choice made']);
+                // A leading = + - @ would run as a formula in a spreadsheet: put a ' in front.
+                $safe = fn($v) => preg_match('/^[=+\-@\t\r]/', (string)$v) ? "'" . $v : (string)$v;
+                foreach ($rows as $r) fputcsv($f, array_map($safe, [$r['name'], $r['email'], $r['account_type'], AREAS[$r['area']] ?? '', $r['town'] ?? '',
+                    date('Y-m-d', (int)$r['created_at']), $r['marketing_opt_in'] ? 'yes' : 'no', $r['marketing_changed_at'] ? date('Y-m-d H:i', (int)$r['marketing_changed_at']) : '']));
+                exit;
+            }
+            if ($sub === 'audit' && $method === 'GET') {
+                $where = '1';
+                $args = [];
+                if (($a = (string)($_GET['action'] ?? '')) !== '' && preg_match('/^[a-z-]+$/', $a)) { $where .= ' AND action = ?'; $args[] = $a; }
+                if (($qq = trim((string)($_GET['q'] ?? ''))) !== '') { $where .= ' AND (who LIKE ? OR target LIKE ? OR detail LIKE ?)'; array_push($args, "%$qq%", "%$qq%", "%$qq%"); }
+                if (($before = (int)($_GET['before'] ?? 0)) > 0) { $where .= ' AND id < ?'; $args[] = $before; }
+                $rows = q("SELECT a.*, u.name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id WHERE $where ORDER BY a.id DESC LIMIT 100", $args)->fetchAll();
+                out(['entries' => array_map(fn($r) => [
+                    'id' => (int)$r['id'], 'at' => (int)$r['at'], 'action' => $r['action'], 'who' => $r['who'], 'name' => $r['name'],
+                    'userId' => $r['user_id'] ? (int)$r['user_id'] : null, 'target' => $r['target'],
+                    'detail' => $r['detail'] ? json_decode($r['detail'], true) : null, 'ip' => $r['ip'],
+                ], $rows), 'actions' => q('SELECT DISTINCT action FROM audit_log ORDER BY action')->fetchAll(PDO::FETCH_COLUMN)]);
             }
             fail('Not found.', 404);
 

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin · Craic Online</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0b3d2e">
+  <link rel="icon" href="/img/brand/craic-track-icon.png">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <header class="site-head">
+    <div class="wrap">
+      <a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>
+      <nav class="nav"><a href="/account/" id="nav-auth">Account</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap admin-page">
+    <h1>Admin</h1>
+    <div id="gate"><p class="muted">Loading…</p></div>
+
+    <div id="admin" class="hidden">
+      <div class="tabs admin-tabs" role="tablist">
+        <button role="tab" data-tab="users" aria-selected="true">Sign-ups</button>
+        <button role="tab" data-tab="audit" aria-selected="false">Audit log</button>
+        <button role="tab" data-tab="pages" aria-selected="false">Edit pages</button>
+        <a class="tab-link" href="/setup-gigs/">Gigs setup</a>
+      </div>
+
+      <section id="tab-users" class="card">
+        <div class="stat-row" id="u-totals"></div>
+        <div class="admin-tools">
+          <input type="search" id="u-q" placeholder="Search name, email or town">
+          <label class="check" style="margin:0"><input type="checkbox" id="u-mk"> Only people who said yes to emails</label>
+          <span class="spacer"></span>
+          <a class="btn small green" id="u-csv" href="/api/admin/users.csv" download>Download email list (CSV)</a>
+          <a class="linkish small" id="u-csv-all" href="/api/admin/users.csv?all=1" download>Everyone (CSV)</a>
+        </div>
+        <p class="small muted">The email list only has people who ticked yes to marketing emails. Only email them about Craic Online, and every email needs an unsubscribe link. Downloads are written to the audit log.</p>
+        <div class="table-wrap"><table class="admin-table" id="u-table"></table></div>
+      </section>
+
+      <section id="tab-audit" class="card hidden">
+        <div class="admin-tools">
+          <select id="a-action"><option value="">Everything</option></select>
+          <input type="search" id="a-q" placeholder="Search email, page or detail">
+        </div>
+        <p class="small muted">Sign-ups, sign-ins, account changes and everything done by the admin account. Kept for 12 months.</p>
+        <div class="table-wrap"><table class="admin-table" id="a-table"></table></div>
+        <div class="form-actions"><button class="btn ghost small hidden" id="a-more" type="button">Show older</button></div>
+      </section>
+
+      <section id="tab-pages" class="card hidden">
+        <h2>Changing the wording on the site</h2>
+        <ol class="steps">
+          <li>While signed in as admin, open any of the pages below.</li>
+          <li>Press <b>Edit this page</b> on the green bar at the bottom of the screen.</li>
+          <li>Click any outlined text and type. Ctrl+B makes text bold, Ctrl+I italics. For buttons you can also change where they go.</li>
+          <li>Press <b>Save changes</b>. It's live straight away, and the change is written to the audit log with the old and new wording.</li>
+          <li>To go back, click the text and choose <b>Undo my change</b>, then save.</li>
+        </ol>
+        <div class="row-actions">
+          <a class="btn small green" href="/">Home page</a>
+          <a class="btn small green" href="/craic-gaa-27/">Craic GAA 27</a>
+          <a class="btn small green" href="/privacy/">Privacy policy</a>
+        </div>
+        <p class="small muted" style="margin-top:14px">Pub details, photos and gigs are changed from each pub's page in Craic Track.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap">
+      <div>craic.online</div>
+      <div><a href="/privacy/">Privacy</a></div>
+    </div>
+  </footer>
+
+  <script type="module" src="/js/common.js"></script>
+  <script type="module" src="/js/admin.js"></script>
+</body>
+</html>

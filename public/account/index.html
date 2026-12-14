@@ -84,7 +84,8 @@
         </fieldset>
 
         <label class="check"><input type="checkbox" name="over18" required> I'm 18 or over</label>
-        <p class="small muted" style="margin-top:12px">By creating an account you agree to our <a href="/privacy/">privacy notice</a>.</p>
+        <label class="check"><input type="checkbox" name="privacy" required> <span>I agree to the <a href="/privacy/" target="_blank" rel="noopener">privacy policy</a></span></label>
+        <label class="check"><input type="checkbox" name="marketing"> <span>Send me emails about new pubs, gigs and offers from Craic Online <span class="muted">(optional, unsubscribe any time)</span></span></label>
         <div class="form-actions"><button class="btn green" type="submit">Create account</button></div>
         <div class="msg hidden" role="status"></div>
       </form>
@@ -201,6 +202,13 @@
         </form>
         <div class="claim"><div><b>Other devices</b><div class="small muted">Lost a phone, or signed in somewhere public?</div></div><button class="btn ghost small" type="button" id="b-others">Sign out everywhere else</button></div>
         <div class="msg hidden" id="sec-msg" role="status"></div>
+      </section>
+
+      <section class="card">
+        <h2><svg class="i" aria-hidden="true"><use href="/img/icons.svg#mail"/></svg>Emails from us</h2>
+        <label class="check" style="margin-top:4px"><input type="checkbox" id="mk-on"> <span>Send me emails about new pubs, gigs and offers</span></label>
+        <div class="small muted" id="mk-when" style="margin-top:6px"></div>
+        <p class="small muted" style="margin:8px 0 0">We'll always email you about your account (sign-in links, password resets, pub claims), whatever you choose here.</p>
       </section>
 
       <section class="card">

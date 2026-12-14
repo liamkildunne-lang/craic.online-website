@@ -57,7 +57,7 @@ function wire(form, handler) {
       const bad = form.querySelector(':invalid');
       bad?.focus();
       const v = bad?.validity || {};
-      showMsg(out, bad?.type === 'checkbox' ? 'Please tick the box to confirm you\'re 18 or over.'
+      showMsg(out, bad?.type === 'checkbox' ? (bad.name === 'privacy' ? 'Tick the box to agree to the privacy policy.' : 'Please tick the box to confirm you\'re 18 or over.')
         : v.tooShort ? `Your password needs at least ${bad.minLength} characters. A few random words works well.`
         : v.typeMismatch ? 'Enter a valid email address.'
         : 'Please fill in the highlighted field.');
@@ -127,7 +127,7 @@ wire($('f-signin'), async (d) => {
   done(r.user);
 });
 wire(signup, async (d) => {
-  const body = { ...d, over18: !!d.over18 };
+  const body = { ...d, over18: !!d.over18, privacy: !!d.privacy, marketing: !!d.marketing };
   if (body.type === 'owner' && !body.pubId && !body.pubName) throw new Error('Pick your pub from the list, or tap "My pub isn\'t on the list".');
   const r = await api('signup', { method: 'POST', body });
   const note = !r.emailReady ? 'Welcome! Your account is ready.'
@@ -191,8 +191,12 @@ function showProfile(u, note) {
   $('sec-email').innerHTML = esc(u.email) + (u.verified ? '' : ' <span class="pill gold">not confirmed</span> <button class="linkish small" id="b-resend" type="button">Resend link</button>');
   $('b-resend')?.addEventListener('click', resend);
   const adminBox = $('p-admin');
-  adminBox.classList.toggle('hidden', !u.adminPending);
-  if (u.adminPending) {
+  adminBox.classList.toggle('hidden', !u.adminPending && !u.admin);
+  if (u.admin) {
+    adminBox.innerHTML = `<b>Admin</b>
+      <p class="small" style="margin:4px 0 10px">See who has signed up, the audit log, and how to change the wording on the site.</p>
+      <a class="btn green small" href="/admin/">Open admin</a> <a class="btn ghost small" href="/setup-gigs/">Gigs setup</a>`;
+  } else if (u.adminPending) {
     adminBox.innerHTML = `<b>Switch on admin</b>
       <p class="small" style="margin:4px 0 10px">This is the support@craic.online account. We'll email a link to that inbox: open it and this account becomes admin.</p>
       <button class="btn green small" id="b-admin" type="button">Send the admin link</button> <span class="small" id="admin-out"></span>`;
@@ -203,6 +207,8 @@ function showProfile(u, note) {
       } catch (err) { $('admin-out').textContent = err.message; }
     });
   }
+  $('mk-on').checked = !!u.marketing;
+  $('mk-when').textContent = u.marketing ? 'You said yes to these emails.' : 'You\'re not getting these emails.';
   $('sec-pw').textContent = u.passwordChanged ? `Last changed ${new Date(u.passwordChanged * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Set when you signed up';
 
   const n = $('p-notice');
@@ -318,3 +324,17 @@ $('b-delete').onclick = async () => {
   $('v-auth').classList.remove('hidden');
   showForm(params.get('mode') === 'signup' ? 'f-signup' : 'f-signin');
 })();
+
+// Marketing emails: on or off, any time.
+$('mk-on').addEventListener('change', async (e) => {
+  const on = e.target.checked;
+  e.target.disabled = true;
+  try {
+    const r = await api('marketing', { method: 'POST', body: { on } });
+    if (r.user) user = r.user;
+    $('mk-when').textContent = on ? 'Done: you\'ll get our emails. Untick this to stop them.' : 'Done: you won\'t get these emails.';
+  } catch (err) {
+    e.target.checked = !on;
+    $('mk-when').textContent = err.message;
+  } finally { e.target.disabled = false; }
+});
