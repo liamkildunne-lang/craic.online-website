@@ -141,6 +141,25 @@ function is_owner(int $uid, string $pid): bool
 {
     return (bool)q("SELECT 1 FROM claims WHERE user_id = ? AND pub_id = ? AND status = 'approved'", [$uid, $pid])->fetch();
 }
+/**
+ * What a pint can sensibly cost in a pub's currency (catches typos): pounds in the UK, euros in the Republic,
+ * and each other country's own (public/track/countries.json). Keep in step with public/js/currency.js.
+ */
+function price_range(string $pid): array
+{
+    static $byRegion = null;
+    if ($byRegion === null) {
+        $byRegion = [];
+        foreach (json_decode((string)@file_get_contents(__DIR__ . '/../track/countries.json'), true) ?: [] as $c) $byRegion[$c['key']] = $c['currency'];
+    }
+    $region = pubs_by_id()[$pid]['region'] ?? '';
+    $cur = in_array($region, ['dublin', 'leinster', 'munster', 'connacht', 'ulster'], true) ? 'EUR' : ($byRegion[$region] ?? 'GBP');
+    return [
+        'GBP' => [1, 20], 'EUR' => [1, 20], 'CHF' => [1, 25], 'DKK' => [10, 150], 'SEK' => [10, 200], 'NOK' => [10, 250],
+        'ISK' => [100, 4000], 'CZK' => [10, 300], 'PLN' => [1, 80], 'HUF' => [100, 6000], 'RON' => [1, 80], 'RSD' => [50, 1500],
+        'MKD' => [20, 800], 'ALL' => [50, 1500], 'BAM' => [1, 30], 'MDL' => [5, 300], 'UAH' => [10, 500],
+    ][$cur] ?? [1, 20];
+}
 function pub_ids(): array
 {
     static $ids = null;
@@ -776,7 +795,8 @@ try {
                 $u = need_user(true);
                 $b = body();
                 $price = isset($b['price']) && $b['price'] !== '' && $b['price'] !== null ? (float)$b['price'] : null;
-                if ($price !== null && ($price <= 0 || $price > 50)) fail('Enter what a pint cost, e.g. 5.80.');
+                [$lo, $hi] = price_range($pid);
+                if ($price !== null && ($price < $lo || $price > $hi)) fail('That price looks wrong for a pint here. Check it\'s in the local currency.');
                 $comment = trim((string)($b['comment'] ?? ''));
                 if (mb_strlen($comment) > 500) fail('Keep the comment under 500 characters.');
                 $args = [score($b['pint'] ?? 0), score($b['atmosphere'] ?? 0), score($b['foodStaff'] ?? 0), score($b['craic'] ?? 0), $price, $comment ?: null, now()];
@@ -817,7 +837,8 @@ try {
                     out(['ok' => true]);
                 }
                 $price = round((float)$raw, 2);
-                if ($price < 1 || $price > 20) fail('Enter what the pint cost, e.g. 5.80.');
+                [$lo, $hi] = price_range($pid);
+                if ($price < $lo || $price > $hi) fail('That price looks wrong for a pint here. Check it\'s in the local currency.');
                 if (rate_limited('price:' . $u['id'], 60, 86400)) fail('That\'s a lot of prices for one day. Try again tomorrow.', 429);
                 q('INSERT OR REPLACE INTO prices (user_id, pub_id, drink, price, at) VALUES (?, ?, ?, ?, ?)', [$u['id'], $pid, $drink, $price, now()]);
                 q('INSERT OR IGNORE INTO pub_drinks (pub_id, drink, user_id, at) VALUES (?, ?, ?, ?)', [$pid, $drink, $u['id'], now()]);

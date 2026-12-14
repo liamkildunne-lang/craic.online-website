@@ -1,5 +1,6 @@
 // "Your pub": how an approved owner's pub is doing on Craic Track.
 import { api, me, esc } from '/js/common.js';
+import { loadCountries, money as moneyFor } from '/js/currency.js';
 
 const AREA = {
   manchester: 'Greater Manchester', antrim: 'Co. Antrim', ni: 'Northern Ireland', dublin: 'Dublin', leinster: 'Leinster',
@@ -7,7 +8,6 @@ const AREA = {
   yorkshire: 'Yorkshire', northeast: 'North East England', westmids: 'West Midlands', eastmids: 'East Midlands', east: 'East of England',
   southeast: 'South East England', southwest: 'South West England', wales: 'Wales', scotland: 'Scotland',
 };
-const EURO = new Set(['dublin', 'leinster', 'munster', 'connacht', 'ulster']);
 const $ = (id) => document.getElementById(id);
 const gate = $('gate');
 const dash = $('dash');
@@ -38,7 +38,7 @@ function bars(items, { label, tip, max: fixedMax, every = 1 }) {
 function render(d) {
   const p = d.pub;
   const s = d.score;
-  const money = (n) => (EURO.has(p.region) ? '€' : '£') + n.toFixed(2);
+  const money = (n) => moneyFor(n, p);
   const where = [...new Set([p.town, AREA[p.region]].filter(Boolean))].join(', ');
   const switcher = d.pubs.length > 1
     ? `<select id="pick" aria-label="Which pub">${d.pubs.map((x) => `<option value="${esc(x.id)}"${x.id === p.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : '';
@@ -145,6 +145,8 @@ for (const ev of ['mouseover', 'focusin']) document.addEventListener(ev, (e) => 
 document.addEventListener('mouseout', (e) => { if (e.target.closest?.('.bar-col')) hideTip(); });
 document.addEventListener('focusout', hideTip);
 
+const countries = await loadCountries();
+for (const c of countries) AREA[c.key] = c.label;
 const u = await me();
 if (!u) {
   gate.innerHTML = '<div class="card auth"><h1>Your pub</h1><p>Sign in to see how your pub is doing on Craic Track.</p><a class="btn green" href="/account/?next=/my-pub/">Sign in</a></div>';

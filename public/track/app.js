@@ -1,5 +1,6 @@
 // Craic Track on the web: the map, the pub list, pub pages with ratings / Craic Bar / visits, and "My pubs".
 import { api, me, esc, avatarHtml } from '/js/common.js';
+import { loadCountries, currency, currencyCode, symbolFor, money } from '/js/currency.js';
 const icon = (n) => `<svg class="i" aria-hidden="true"><use href="/img/icons.svg#${n}"/></svg>`;
 
 const MAX_CRAIC = 90;
@@ -83,17 +84,13 @@ function matches(p) {
     been: been(p),
     todo: !been(p),
   }[state.show];
-  return ok && (state.region === 'all' || p.region === state.region) && (!state.drink || (s.drinks || []).includes(state.drink));
+  return ok && inRegion(p, state.region) && (!state.drink || (s.drinks || []).includes(state.drink));
 }
 const craicColour = (v) => (v >= MAX_CRAIC ? 'var(--gold)' : v >= 55 ? 'var(--green-2)' : v >= 30 ? '#8da05a' : '#9c8c74');
 const fmtDay = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => ymd(new Date());
 const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
-// Prices are in the pub's own currency: euros in the Republic of Ireland, pounds everywhere else.
-const EURO_AREAS = new Set(['dublin', 'leinster', 'munster', 'connacht', 'ulster']);
-const symbolFor = (p) => (p && EURO_AREAS.has(p.region) ? '€' : '£');
-const money = (n, p) => `${symbolFor(p)}${Number(n).toFixed(2)}`;
 const drinkOptions = (sel = '', blank = 'Pick a drink') => `<option value="">${blank}</option>` + state.drinks.map((g) =>
   `<optgroup label="${esc(g.group)}">${g.items.map((d) => `<option${d === sel ? ' selected' : ''}>${esc(d)}</option>`).join('')}</optgroup>`).join('');
 const dayLabel = (d) => (d === today() ? 'Tonight' : d === inDays(1) ? 'Tomorrow'
@@ -140,7 +137,7 @@ function drawMarkers() {
 }
 
 function fitRegion() {
-  const pts = state.pubs.filter((p) => state.region === 'all' || p.region === state.region).map((p) => [p.lat, p.lon]);
+  const pts = state.pubs.filter((p) => inRegion(p, state.region)).map((p) => [p.lat, p.lon]);
   if (pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
 }
 
@@ -173,9 +170,17 @@ function renderList() {
 $('list').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openPub(li.dataset.id); });
 $('list').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-id]'); if (li) openPub(li.dataset.id); } });
 
+const inRegion = (p, r) => r === 'all' || (r === 'europe' ? (p.region || '').startsWith('eu-') : p.region === r);
+// Area choices: Britain and Ireland, then the rest of Europe by country.
+function regionOptions(sel = null) {
+  const opt = (r) => `<option value="${r.key}"${r.key === sel ? ' selected' : ''}>${r.label}</option>`;
+  const home = REGIONS.filter((r) => !r.europe);
+  const europe = REGIONS.filter((r) => r.europe);
+  return home.map(opt).join('') + (europe.length ? `<optgroup label="Rest of Europe">${opt({ key: 'europe', label: 'All of Europe' })}${europe.map(opt).join('')}</optgroup>` : '');
+}
 // The filter dropdowns appear twice (above the list, and over the map on phones); both stay in step.
 function drawFilters() {
-  const html = `<select data-f="region" aria-label="Area">${REGIONS.map((r) => `<option value="${r.key}">${r.label}</option>`).join('')}</select>
+  const html = `<select data-f="region" aria-label="Area">${regionOptions()}</select>
     <select data-f="show" aria-label="Show">${SHOW.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
     <select data-f="drink" aria-label="Pint served">${drinkOptions('', 'Any pint')}</select>`;
   for (const el of document.querySelectorAll('[data-filters]')) el.innerHTML = html;
@@ -336,7 +341,7 @@ function renderPub(p, d) {
     ${u && u.verified ? `<form id="price-form" class="price-form">
       <label for="pr-drink">What did your pint cost?</label>
       <div class="price-row"><select id="pr-drink" name="drink" required>${drinkOptions()}</select>
-      <span class="money"><span>${symbolFor(p)}</span><input name="price" type="number" step="0.01" min="1" max="20" inputmode="decimal" placeholder="${symbolFor(p) === '€' ? '6.20' : '5.80'}" aria-label="Price in ${symbolFor(p) === '€' ? 'euros' : 'pounds'}"></span>
+      <span class="money"><span>${symbolFor(p)}</span><input name="price" type="number" step="${currency(p).dp ? '0.01' : '1'}" min="${currency(p).min}" max="${currency(p).max}" inputmode="decimal" placeholder="${currency(p).example}" aria-label="Price in ${currency(p).name}"></span>
       <button class="btn green small" type="submit">Save</button></div>
       <p class="small muted" style="margin:6px 0 0">Leave the price empty to just say they have it on.</p>
       <span class="small" id="price-out"></span>
@@ -751,7 +756,7 @@ async function renderGigs() {
   const list = state.gigs.filter((e) => {
     const p = state.byId.get(e.pubId);
     const kindOk = state.gigKind === 'everything' || (state.gigKind === 'allmusic' ? MUSIC.includes(e.kind) : e.kind === state.gigKind);
-    return p && kindOk && (state.gigArea === 'all' || p.region === state.gigArea);
+    return p && kindOk && inRegion(p, state.gigArea);
   });
   const days = [];
   for (const e of list) { if (!days.length || days[days.length - 1][0] !== e.day) days.push([e.day, []]); days[days.length - 1][1].push(e); }
@@ -763,7 +768,7 @@ async function renderGigs() {
     <p class="small muted" style="margin:0 0 10px">What's on in the pubs, added by the pubs and by people who've seen the posters.</p>
     <div class="filter-row">
       <select id="gk" aria-label="Type">${GIG_KINDS.map(([k, l]) => `<option value="${k}"${k === state.gigKind ? ' selected' : ''}>${l}</option>`).join('')}</select>
-      <select id="ga" aria-label="Area">${REGIONS.map((r) => `<option value="${r.key}"${r.key === state.gigArea ? ' selected' : ''}>${r.label}</option>`).join('')}</select>
+      <select id="ga" aria-label="Area">${regionOptions(state.gigArea)}</select>
     </div>
     ${!u ? `<div class="signin-note" style="margin-top:10px"><a href="/account/?next=/track/">Sign in</a> or <a href="/account/?mode=signup">create an account</a> to add gigs. Run a pub? Claim it and your listings get a "From the pub" badge.</div>`
       : !u.verified ? '<div class="signin-note" style="margin-top:10px">Confirm your email to add gigs.</div>' : ''}
@@ -798,10 +803,10 @@ async function renderMine() {
   const avgBy = {};
   for (const r of d.ratings) {
     if (!(r.price > 0)) continue;
-    const sym = symbolFor(state.byId.get(r.pubId));
-    (avgBy[sym] ||= []).push(r.price);
+    const pub = state.byId.get(r.pubId);
+    (avgBy[currencyCode(pub)] ||= { pub, xs: [] }).xs.push(r.price);
   }
-  const avgPint = Object.entries(avgBy).map(([sym, xs]) => sym + (xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(2)).join(' · ');
+  const avgPint = Object.values(avgBy).map(({ pub, xs }) => money(xs.reduce((a, b) => a + b, 0) / xs.length, pub)).join(' · ');
   el.innerHTML = `<div class="mine">
     <div class="stats">
       <div class="stat"><b>${beenIds.size}</b><span class="small">pubs visited</span></div>
@@ -830,8 +835,10 @@ window.addEventListener('popstate', () => {
 });
 
 (async () => {
-  const [pubs, user, drinks, retired] = await Promise.all([fetch('/track/pubs.json').then((r) => r.json()), me(), fetch('/track/drinks.json').then((r) => r.json()),
-    fetch('/track/retired.json').then((r) => r.json()).catch(() => [])]);
+  const [pubs, user, drinks, retired, countries] = await Promise.all([fetch('/track/pubs.json').then((r) => r.json()), me(), fetch('/track/drinks.json').then((r) => r.json()),
+    fetch('/track/retired.json').then((r) => r.json()).catch(() => []), loadCountries()]);
+  // The rest of Europe: one area per country with pubs on the list.
+  for (const c of countries) REGIONS.push({ key: c.key, label: c.label, center: c.center, zoom: c.zoom, europe: true });
   // Pubs taken off the list: not on the map or in the list, but your earlier visits and ratings still show.
   for (const p of retired) state.byId.set(p.id, { ...p, retired: true });
   state.pubs = pubs;
