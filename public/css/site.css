@@ -258,3 +258,13 @@ html.cms-wait [data-edit] { visibility: hidden; }
 .review p { margin: 6px 0 0; }
 .tips li { margin-bottom: 8px; }
 #e-frame { border: 1px solid var(--cream-2); border-radius: 10px; background: #f5ebd7; max-height: 640px; overflow: auto; }
+
+/* Gigs setup: band list */
+.auth.gigs-setup { max-width: 760px; margin-bottom: 0; }
+.bands { max-width: 760px; margin: 18px auto 56px; }
+.bands h3 { font-size: 1.05rem; margin: 18px 0 0; }
+.lookup { margin-top: 14px; }
+.lookup h4 { margin: 0 0 4px; font-size: .95rem; }
+.lookup-row { margin-top: 6px; }
+.danger { color: var(--red); }
+.bands [data-remove] { white-space: nowrap; }

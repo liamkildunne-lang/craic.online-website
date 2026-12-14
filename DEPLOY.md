@@ -153,3 +153,9 @@ has a one-click unsubscribe link and a `List-Unsubscribe` header.
 Emails are queued and sent by cron (`deploy/send-emails.php`, every minute), 4 a minute by default (about 240
 an hour) so the mail provider doesn't block the account. To change the rate, set `'campaign_per_minute' => N`
 in `app/config.php`. Check your mail provider's hourly sending limit before raising it.
+
+### Which bands are searched
+
+The gigs list only looks for the acts on **/setup-gigs/ → Bands we look for**. Add a band there (use "Look up"
+to pick the right artist on Ticketmaster and Skiddle) or take one off. The edited list is kept in
+`data/irish-acts.json`; `app/irish-acts.json` is only the starting list, used until the first edit.

@@ -134,6 +134,7 @@ function start() {
     signup: 'Signed up', login: 'Signed in', 'login-failed': 'Sign-in failed', logout: 'Signed out',
     'marketing-opt-in': 'Said yes to emails', 'marketing-opt-out': 'Stopped emails',
     'page-text-edited': 'Changed page wording', 'page-text-reset': 'Put page wording back', 'users-exported': 'Downloaded sign-ups',
+    'gigs-act-added': 'Added a band', 'gigs-act-removed': 'Took a band off', 'gigs-act-style': 'Changed a band\'s style',
     'email-campaign-started': 'Started sending an email', 'email-campaign-finished': 'Email finished sending', 'email-campaign-stopped': 'Stopped an email', 'email-test-sent': 'Sent a test email',
   };
   let auditLoaded = false;

@@ -1012,8 +1012,17 @@ try {
                 $f = tours_dir() . '/tours.json';
                 $d = is_file($f) ? (json_decode((string)file_get_contents($f), true) ?: []) : [];
                 $today = date('Y-m-d');
-                $events = array_values(array_filter($d['events'] ?? [], fn($e) => $e['date'] >= $today));
-                out(['updated' => $d['updated'] ?? null, 'styles' => $d['styles'] ?? tours_acts()['styles'], 'events' => $events]);
+                // Only acts still on the list (a band taken off on /setup-gigs/ goes at once), with their current style.
+                $list = tours_acts();
+                $style = [];
+                foreach ($list['acts'] as $a) $style[$a['name']] = $a['style'];
+                $events = [];
+                foreach ($d['events'] ?? [] as $e) {
+                    if ($e['date'] < $today || !isset($style[$e['act']])) continue;
+                    $e['style'] = $style[$e['act']];
+                    $events[] = $e;
+                }
+                out(['updated' => $d['updated'] ?? null, 'styles' => $list['styles'], 'events' => $events]);
             }
             $u = need_user();
             if (!is_admin($u)) fail('Only the admin account can set up gigs.', 403);
@@ -1036,6 +1045,83 @@ try {
                 audit('gigs-key-saved', $u, $source);
                 touch(tours_dir() . '/tours.refresh');
                 out(['ok' => true]);
+            }
+            if ($sub === 'acts') {
+                // The bands to look for: list, look up on the ticket sites, add, change style, remove.
+                $list = tours_acts();
+                $act = $parts[2] ?? '';
+                $find = function (string $name) use ($list): ?int {
+                    foreach ($list['acts'] as $i => $a) if (tours_norm($a['name']) === tours_norm($name)) return $i;
+                    return null;
+                };
+                if ($method === 'GET' && $act === '') {
+                    $f = tours_dir() . '/tours.json';
+                    $gigs = [];
+                    $today = date('Y-m-d');
+                    foreach ((is_file($f) ? (json_decode((string)file_get_contents($f), true)['events'] ?? []) : []) as $e) {
+                        if ($e['date'] >= $today) $gigs[$e['act']] = ($gigs[$e['act']] ?? 0) + 1;
+                    }
+                    $cf = tours_dir() . '/tours-artists.json';
+                    $cache = is_file($cf) ? (json_decode((string)file_get_contents($cf), true) ?: []) : [];
+                    $on = fn($src, $a) => !empty($a[$src === 'ticketmaster' ? 'tm' : 'skiddle']) ? true
+                        : (array_key_exists($a['name'], $cache[$src] ?? []) ? (bool)$cache[$src][$a['name']]['id'] : null);
+                    out([
+                        'styles' => $list['styles'],
+                        'edited' => is_file(tours_acts_file()),
+                        'keys' => ['ticketmaster' => (bool)tours_key('ticketmaster'), 'skiddle' => (bool)tours_key('skiddle')],
+                        'acts' => array_map(fn($a) => [
+                            'name' => $a['name'], 'style' => $a['style'], 'gigs' => $gigs[$a['name']] ?? 0,
+                            'ticketmaster' => $on('ticketmaster', $a), 'skiddle' => $on('skiddle', $a),
+                            'pinned' => !empty($a['tm']) || !empty($a['skiddle']),
+                        ], $list['acts']),
+                    ]);
+                }
+                if ($method !== 'POST') fail('Use POST.', 405);
+                $b = body();
+                $name = trim(preg_replace('/\s+/', ' ', (string)($b['name'] ?? '')));
+                if ($act === 'lookup') {
+                    if (mb_strlen($name) < 2) fail('Type the band\'s name.');
+                    if (!tours_any_key()) fail('Add a Ticketmaster or Skiddle key first, then you can look bands up.');
+                    if (rate_limited('tourlookup:' . $u['id'], 60, 3600)) fail('Lots of lookups: wait a few minutes.', 429);
+                    out(['results' => tours_lookup($name), 'already' => $find($name) !== null]);
+                }
+                $style = (string)($b['style'] ?? '');
+                if ($act === 'add') {
+                    if (mb_strlen($name) < 2 || mb_strlen($name) > 80) fail('Type the band\'s name.');
+                    if (!isset($list['styles'][$style])) fail('Pick a style.');
+                    if ($find($name) !== null) fail("$name is already on the list.");
+                    $new = ['name' => $name, 'style' => $style];
+                    foreach (['tm' => 'ticketmaster', 'skiddle' => 'skiddle'] as $k => $src) {
+                        $id = trim((string)($b[$src] ?? ''));
+                        if ($id !== '') {
+                            if (!preg_match('/^[A-Za-z0-9_-]{1,40}$/', $id)) fail('That artist id doesn\'t look right.');
+                            $new[$k] = $id;
+                        }
+                    }
+                    $list['acts'][] = $new;
+                    tours_save_acts($list['acts']);
+                    audit('gigs-act-added', $u, $name, ['style' => $style] + array_intersect_key($new, ['tm' => 1, 'skiddle' => 1]));
+                    if (tours_any_key()) touch(tours_dir() . '/tours.refresh');
+                    out(['ok' => true]);
+                }
+                $i = $find($name);
+                if ($i === null) fail('That band isn\'t on the list.');
+                if ($act === 'remove') {
+                    $gone = $list['acts'][$i]['name'];
+                    array_splice($list['acts'], $i, 1);
+                    tours_save_acts($list['acts']);
+                    audit('gigs-act-removed', $u, $gone);
+                    out(['ok' => true]);
+                }
+                if ($act === 'style') {
+                    if (!isset($list['styles'][$style])) fail('Pick a style.');
+                    $was = $list['acts'][$i]['style'];
+                    $list['acts'][$i]['style'] = $style;
+                    tours_save_acts($list['acts']);
+                    audit('gigs-act-style', $u, $list['acts'][$i]['name'], ['was' => $was, 'now' => $style]);
+                    out(['ok' => true]);
+                }
+                fail('Not found.', 404);
             }
             if ($sub === 'refresh' && $method === 'POST') {
                 if (!tours_any_key()) fail('Add a ticket site key first.');

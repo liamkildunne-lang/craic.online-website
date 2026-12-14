@@ -16,9 +16,50 @@ function tours_dir(): string
 {
     return dirname(cfg('db_path'));
 }
+/**
+ * The acts to look for. app/irish-acts.json is the starting list; once the admin adds or removes a band on
+ * /setup-gigs/, the edited list lives in data/irish-acts.json and is used instead.
+ */
+function tours_acts_file(): string
+{
+    return tours_dir() . '/irish-acts.json';
+}
 function tours_acts(): array
 {
-    return json_decode((string)file_get_contents(__DIR__ . '/irish-acts.json'), true);
+    $f = tours_acts_file();
+    $d = is_file($f) ? json_decode((string)file_get_contents($f), true) : null;
+    return is_array($d) && isset($d['acts']) ? $d : json_decode((string)file_get_contents(__DIR__ . '/irish-acts.json'), true);
+}
+function tours_save_acts(array $acts): void
+{
+    $base = tours_acts();
+    usort($acts, fn($a, $b) => strcasecmp(preg_replace('/^the /i', '', $a['name']), preg_replace('/^the /i', '', $b['name'])));
+    tours_write(tours_acts_file(), ['about' => 'Edited on craic.online/setup-gigs/', 'styles' => $base['styles'], 'acts' => array_values($acts)]);
+}
+/** Possible matches for a name on each ticket site with a key, to pick the right artist when adding a band. */
+function tours_lookup(string $name): array
+{
+    $out = [];
+    if ($key = tours_key('ticketmaster')) {
+        try {
+            $r = tm_get('attractions.json', ['keyword' => $name, 'size' => 8, 'locale' => '*'], $key);
+            $out['ticketmaster'] = array_map(fn($a) => [
+                'id' => (string)$a['id'], 'name' => (string)($a['name'] ?? ''), 'upcoming' => (int)($a['upcomingEvents']['_total'] ?? 0),
+                'genre' => $a['classifications'][0]['genre']['name'] ?? null, 'url' => $a['url'] ?? null,
+                'exact' => tours_norm((string)($a['name'] ?? '')) === tours_norm($name),
+            ], $r['_embedded']['attractions'] ?? []);
+        } catch (RuntimeException $e) { $out['errors']['ticketmaster'] = $e->getMessage(); }
+    }
+    if ($key = tours_key('skiddle')) {
+        try {
+            $r = sk_get('artists/', ['name' => $name], $key);
+            $out['skiddle'] = array_slice(array_map(fn($a) => [
+                'id' => (string)($a['id'] ?? $a['artistid'] ?? ''), 'name' => (string)($a['name'] ?? ''), 'upcoming' => null, 'genre' => null, 'url' => null,
+                'exact' => tours_norm((string)($a['name'] ?? '')) === tours_norm($name),
+            ], $r['results'] ?? []), 0, 8);
+        } catch (RuntimeException $e) { $out['errors']['skiddle'] = $e->getMessage(); }
+    }
+    return $out;
 }
 
 /* ---------- keys (kept only on the server, in data/<source>.json) ---------- */

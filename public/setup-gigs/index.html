@@ -17,13 +17,41 @@
   </header>
 
   <main class="wrap">
-    <div class="auth">
+    <div class="auth gigs-setup">
       <div class="card" id="gigs">
         <h2>Irish acts on tour</h2>
         <p class="muted">Craic Track lists UK and Ireland gigs for a hand-picked list of Irish music acts, with a link to buy tickets. The dates come from Ticketmaster and Skiddle and refresh every night.</p>
         <div id="g-body"><p class="muted">Loading…</p></div>
         <div class="msg hidden" role="status"></div>
       </div>
+    </div>
+
+    <div class="card bands" id="bands">
+      <h2>Bands we look for</h2>
+      <p class="muted">The gigs list only shows these acts. Add a band and its dates appear after the next refresh (within about 10 minutes); take one off and its gigs go straight away.</p>
+
+      <form id="add-band" novalidate>
+        <h3>Add a band</h3>
+        <div class="two">
+          <div><label for="b-name">Name</label><input id="b-name" name="name" maxlength="80" placeholder="e.g. The Mary Wallopers" autocomplete="off"></div>
+          <div><label for="b-style">Style</label><select id="b-style" name="style"></select></div>
+        </div>
+        <div class="form-actions">
+          <button class="btn ghost small" type="button" id="b-lookup">Look up on the ticket sites</button>
+          <button class="btn green small" type="submit">Add band</button>
+        </div>
+        <div id="b-results"></div>
+        <div class="msg hidden" role="status"></div>
+      </form>
+
+      <div class="admin-tools" style="margin-top:22px">
+        <input type="search" id="b-q" placeholder="Search the list">
+        <select id="b-filter"><option value="">All styles</option></select>
+        <span class="spacer"></span>
+        <span class="small muted" id="b-count"></span>
+      </div>
+      <div class="table-wrap"><table class="admin-table" id="b-table"></table></div>
+      <div class="msg hidden" id="b-msg" role="status"></div>
     </div>
   </main>
 
