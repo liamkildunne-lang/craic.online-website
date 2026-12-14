@@ -1,5 +1,5 @@
 // Admin page: who has signed up (with their marketing choice), and the audit log.
-import { api, me, esc } from '/js/common.js';
+import { api, me, esc, showMsg } from '/js/common.js';
 
 const $ = (id) => document.getElementById(id);
 const day = (t) => (t ? new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -28,6 +28,7 @@ function start() {
         $('tab-' + o.dataset.tab).classList.toggle('hidden', o !== t);
       }
       if (t.dataset.tab === 'audit' && !auditLoaded) loadAudit();
+      if (t.dataset.tab === 'emails') loadEmails();
     });
   }
 
@@ -58,11 +59,82 @@ function start() {
   $('u-mk').addEventListener('change', loadUsers);
   loadUsers();
 
+  /* ----- send an email ----- */
+  const ef = $('e-form');
+  const eMsg = ef.querySelector('.msg');
+  let audience = 0;
+  let emailTimer = null;
+  const draft = () => Object.fromEntries(new FormData(ef));
+  async function loadEmails() {
+    clearTimeout(emailTimer);
+    try {
+      const d = await api('admin/emails');
+      audience = d.audience;
+      $('e-who').innerHTML = !d.mailReady ? '<b>Email isn\'t set up on the server yet</b>, so nothing can be sent.'
+        : `This goes to <b>${d.audience} ${d.audience === 1 ? 'person' : 'people'}</b>: everyone who said yes to emails and has confirmed their address.`
+          + (d.unconfirmed ? ` ${d.unconfirmed} more said yes but haven't confirmed their email, so they're left out.` : '')
+          + ` Emails go out at about ${d.perHour} an hour so the mail provider doesn't block them.`;
+      $('e-send').textContent = `Send to ${d.audience} ${d.audience === 1 ? 'person' : 'people'}`;
+      $('e-send').disabled = !d.mailReady || !d.audience;
+      $('e-list').innerHTML = d.campaigns.length ? '<div class="table-wrap"><table class="admin-table"><thead><tr><th>Sent</th><th>Subject</th><th>Progress</th><th></th></tr></thead><tbody>'
+        + d.campaigns.map((c) => `<tr><td class="small">${when(c.at)}<div class="muted">${esc(c.by || '')}</div></td><td>${esc(c.subject)}</td>
+          <td class="small">${c.status === 'sending' ? `<b>Sending:</b> ${c.sent} of ${c.total}` : c.status === 'cancelled' ? `<b>Stopped</b> after ${c.sent}` : `<b>Done:</b> ${c.sent} sent`}
+          ${c.failed ? ` · <span class="err">${c.failed} failed</span>` : ''}${c.skipped ? ` · ${c.skipped} skipped` : ''}</td>
+          <td>${c.status === 'sending' ? `<button class="linkish small" data-stop="${c.id}">Stop</button>` : `<button class="linkish small" data-reuse="${c.id}">Copy into the form</button>`}</td></tr>`).join('')
+        + '</tbody></table></div><p class="small muted">"Skipped" means they unsubscribed or deleted their account before it reached them.</p>'
+        : '<p class="muted">Nothing sent yet.</p>';
+      $('e-list').onclick = async (e) => {
+        const stop = e.target.closest('[data-stop]');
+        const reuse = e.target.closest('[data-reuse]');
+        if (stop && confirm('Stop sending this email? People who already got it keep it.')) { await api('admin/emails/cancel', { method: 'POST', body: { id: +stop.dataset.stop } }); loadEmails(); }
+        if (reuse) {
+          const c = d.campaigns.find((x) => x.id === +reuse.dataset.reuse);
+          ef.elements.subject.value = c.subject; ef.elements.body.value = c.body;
+          ef.elements.buttonText.value = c.buttonText || ''; ef.elements.buttonUrl.value = c.buttonUrl || '';
+          ef.scrollIntoView({ behavior: 'smooth' });
+        }
+      };
+      if (d.campaigns.some((c) => c.status === 'sending')) emailTimer = setTimeout(loadEmails, 15000);
+    } catch (err) { $('e-who').textContent = err.message; }
+  }
+  $('e-preview').addEventListener('click', async () => {
+    try {
+      const r = await api('admin/emails/preview', { method: 'POST', body: draft() });
+      // Shown in a shadow root so the email's own styles don't mix with the page's (the HTML is built on the server).
+      const box = $('e-frame');
+      const root = box.shadowRoot || box.attachShadow({ mode: 'open' });
+      root.innerHTML = r.html.replace(/^[\s\S]*?<body[^>]*>|<\/body>[\s\S]*$/g, '');
+      $('e-preview-box').classList.remove('hidden');
+      eMsg.classList.add('hidden');
+    } catch (err) { showMsg(eMsg, err.message); }
+  });
+  $('e-test').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    try {
+      const r = await api('admin/emails/test', { method: 'POST', body: draft() });
+      showMsg(eMsg, `Test sent to ${r.to}. Check it looks right (and your spam folder) before sending to everyone.`, true);
+    } catch (err) { showMsg(eMsg, err.message); } finally { e.target.disabled = false; }
+  });
+  ef.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const d = draft();
+    if (!confirm(`Send "${d.subject}" to ${audience} ${audience === 1 ? 'person' : 'people'}? This can't be undone once they've gone.`)) return;
+    $('e-send').disabled = true;
+    try {
+      const r = await api('admin/emails/send', { method: 'POST', body: { ...d, expect: audience } });
+      showMsg(eMsg, `Sending to ${r.to} ${r.to === 1 ? 'person' : 'people'}. You can leave this page: it carries on in the background.`, true);
+      ef.reset();
+      $('e-preview-box').classList.add('hidden');
+    } catch (err) { showMsg(eMsg, err.message); }
+    loadEmails();
+  });
+
   /* ----- audit log ----- */
   const LABEL = {
     signup: 'Signed up', login: 'Signed in', 'login-failed': 'Sign-in failed', logout: 'Signed out',
     'marketing-opt-in': 'Said yes to emails', 'marketing-opt-out': 'Stopped emails',
     'page-text-edited': 'Changed page wording', 'page-text-reset': 'Put page wording back', 'users-exported': 'Downloaded sign-ups',
+    'email-campaign-started': 'Started sending an email', 'email-campaign-finished': 'Email finished sending', 'email-campaign-stopped': 'Stopped an email', 'email-test-sent': 'Sent a test email',
   };
   let auditLoaded = false;
   let oldest = 0;

@@ -293,6 +293,7 @@ function renderPub(p, d) {
   const mine = d.mine || { pint: 7, atmosphere: 7, foodStaff: 7, craic: 7, price: '', comment: '' };
 
   $('p-pub').innerHTML = `${top(p, d.cover, d.canManage)}
+  ${d.iOwn || (u && u.admin) ? `<a class="owner-stats" href="/my-pub/?id=${encodeURIComponent(p.id)}">${d.iOwn ? 'Your pub' : 'Admin'}: see how it's doing (views, rank, reviews) →</a>` : ''}
   <div class="block">
     <div class="pct ${p.benchmark ? 'bench' : ''}">${p.benchmark ? '100%' : d.pct == null ? '–' : d.pct + '%'}</div>
     <div class="muted small">${p.benchmark ? 'Lily\'s, Glenavy: the benchmark every pub is measured against' : d.pct == null ? 'Not rated yet. Be the first!' : `of Lily's · from ${d.ratings} rating${d.ratings === 1 ? '' : 's'}`}</div>

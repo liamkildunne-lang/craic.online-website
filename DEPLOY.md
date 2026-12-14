@@ -143,3 +143,13 @@ Craic Track's Live music tab (and the app's Gigs tab) lists UK and Ireland gigs 
 - **Refreshing:** cron runs `deploy/fetch-tours.php --if-due` every 10 minutes; it does the real work once a day, or within 10 minutes after the key is saved or "Refresh gigs now" is pressed. About 230 calls to each site a run (Ticketmaster's free limit is 5,000 a day).
 - **Which acts:** Irish music only (trad, folk, ballads, Irish rock, country & Irish, Celtic punk, dance shows), not every act from Ireland. Add or remove lines in `app/irish-acts.json`. If the wrong artist is picked, pin the right one with `"tm": "<Ticketmaster attraction id>"` or `"skiddle": "<Skiddle artist id>"`. The setup page lists acts neither site has.
 - Cancelled gigs, add-ons (parking, VIP packages) and gigs outside the UK and Ireland are left out.
+
+## Marketing emails
+
+Written and sent from **/admin/ → Send an email** (admin account only). They go only to people who ticked yes
+to emails at sign-up (or later on their account page) **and** have confirmed their email address. Every email
+has a one-click unsubscribe link and a `List-Unsubscribe` header.
+
+Emails are queued and sent by cron (`deploy/send-emails.php`, every minute), 4 a minute by default (about 240
+an hour) so the mail provider doesn't block the account. To change the rate, set `'campaign_per_minute' => N`
+in `app/config.php`. Check your mail provider's hourly sending limit before raising it.

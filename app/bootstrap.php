@@ -181,6 +181,35 @@ function migrate(PDO $pdo): void
               PRIMARY KEY (page, key)
             );
         "),
+        8 => fn() => $pdo->exec("
+            -- how many people looked at each pub's page, per day (counted once per person per day; no names or addresses kept)
+            CREATE TABLE IF NOT EXISTS pub_views (
+              pub_id TEXT NOT NULL,
+              day    TEXT NOT NULL,
+              n      INTEGER NOT NULL DEFAULT 0,
+              PRIMARY KEY (pub_id, day)
+            );
+            -- marketing emails written on /admin/, and one row per person each is going to
+            CREATE TABLE IF NOT EXISTS campaigns (
+              id          INTEGER PRIMARY KEY AUTOINCREMENT,
+              subject     TEXT NOT NULL,
+              body        TEXT NOT NULL,
+              button_text TEXT,
+              button_url  TEXT,
+              user_id     INTEGER,
+              status      TEXT NOT NULL DEFAULT 'sending',
+              created_at  INTEGER NOT NULL,
+              finished_at INTEGER
+            );
+            CREATE TABLE IF NOT EXISTS campaign_sends (
+              campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+              user_id     INTEGER NOT NULL,
+              status      TEXT NOT NULL DEFAULT 'queued',
+              at          INTEGER,
+              PRIMARY KEY (campaign_id, user_id)
+            );
+            CREATE INDEX IF NOT EXISTS campaign_sends_status ON campaign_sends(status, campaign_id);
+        "),
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;

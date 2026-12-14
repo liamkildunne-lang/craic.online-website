@@ -224,7 +224,7 @@ const pubName = (c) => c.pubName || pubNames.get(c.pubId) || 'your pub';
 function renderClaims() {
   const list = user.claims;
   $('claims').innerHTML = list.length
-    ? list.map((c) => `<div class="claim"><div><b>${esc(pubName(c))}</b><div class="small muted">${esc(c.role[0].toUpperCase() + c.role.slice(1))}${c.pubId && c.status === 'approved' ? ` · <a href="/track/?pub=${encodeURIComponent(c.pubId)}">Post what's on</a>` : ''}</div></div>
+    ? list.map((c) => `<div class="claim"><div><b>${esc(pubName(c))}</b><div class="small muted">${esc(c.role[0].toUpperCase() + c.role.slice(1))}${c.pubId && c.status === 'approved' ? ` · <a href="/my-pub/?id=${encodeURIComponent(c.pubId)}">How it's doing</a> · <a href="/track/?pub=${encodeURIComponent(c.pubId)}">Post what's on</a>` : ''}</div></div>
         <span class="pill ${c.status === 'approved' ? 'green' : c.status === 'pending' ? 'gold' : 'grey'}">${c.status === 'approved' ? 'Approved' : c.status === 'pending' ? 'Being checked' : 'Not approved'}</span></div>`).join('')
     : '<p class="small muted">Run a pub? Claim it to be shown as its owner or staff, and post what\'s on, like trad nights and match screenings.</p>';
 }

@@ -215,3 +215,5 @@ ul.suggest { padding: 0; }
 .gig.tour .btn.small { padding: 6px 12px; }
 .pill { display: inline-block; font-size: .72rem; font-weight: 700; background: #fde8c8; color: #8a4b00; border-radius: 999px; padding: 1px 8px; vertical-align: middle; }
 .gig.tour .linkish { text-align: left; }
+.owner-stats { display: block; margin: 10px 0 4px; padding: 10px 12px; border-radius: 10px; background: #d6efe2; color: #0b3d2e; font-weight: 700; font-size: .9rem; text-decoration: none; }
+.owner-stats:hover { background: #c4e6d4; }

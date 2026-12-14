@@ -4,6 +4,7 @@ declare(strict_types=1);
 // The JSON API behind sign-in and Craic Track. Every request to /api/... comes through here.
 require __DIR__ . '/../../app/bootstrap.php';
 require __DIR__ . '/../../app/tours.php';
+require __DIR__ . '/../../app/campaigns.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -323,7 +324,8 @@ $path = trim(preg_replace('#^/api#', '', parse_url($_SERVER['REQUEST_URI'], PHP_
 $parts = $path === '' ? [] : explode('/', $path);
 
 // Writes must come from our own pages: they send JSON with this header, which other sites can't add without CORS.
-if ($method !== 'GET' && ($_SERVER['HTTP_X_CRAIC'] ?? '') !== '1') fail('Bad request.', 400);
+// The unsubscribe link is the exception: email apps POST to it directly (one-click unsubscribe), and it's signed per person.
+if ($method !== 'GET' && ($_SERVER['HTTP_X_CRAIC'] ?? '') !== '1' && ($parts[0] ?? '') !== 'unsubscribe') fail('Bad request.', 400);
 
 try {
     switch ($parts[0] ?? '') {
@@ -720,6 +722,11 @@ try {
             $sub = $parts[2] ?? '';
 
             if ($sub === '' && $method === 'GET') {
+                // Count one look per person per pub per day for the owner's stats (owners' own looks don't count).
+                // The hits row that stops repeat counting holds a scrambled IP and is deleted within a day.
+                if (!($uid && can_manage($uid, $pid)) && !rate_limited('view:' . substr(hash_hmac('sha256', client_ip(), server_secret()), 0, 16) . ':' . $pid, 1, 86400)) {
+                    q('INSERT INTO pub_views (pub_id, day, n) VALUES (?, ?, 1) ON CONFLICT(pub_id, day) DO UPDATE SET n = n + 1', [$pid, date('Y-m-d')]);
+                }
                 $agg = q('SELECT COUNT(*) n, AVG(pint) pint, AVG(atmosphere) atmosphere, AVG(food_staff) foodStaff, AVG(craic) craic, AVG(NULLIF(price,0)) price FROM ratings WHERE pub_id = ?', [$pid])->fetch();
                 $pp = q('SELECT AVG(price) FROM prices WHERE pub_id = ?', [$pid])->fetchColumn();
                 if ($pp !== null && $pp !== false) $agg['price'] = $pp;
@@ -1128,6 +1135,61 @@ try {
                     date('Y-m-d', (int)$r['created_at']), $r['marketing_opt_in'] ? 'yes' : 'no', $r['marketing_changed_at'] ? date('Y-m-d H:i', (int)$r['marketing_changed_at']) : '']));
                 exit;
             }
+            if ($sub === 'emails') {
+                $audience = (int)q('SELECT COUNT(*) ' . campaign_audience_sql())->fetchColumn();
+                $act = $parts[2] ?? '';
+                if ($method === 'GET' && $act === '') {
+                    $list = q('SELECT c.*, u.name FROM campaigns c LEFT JOIN users u ON u.id = c.user_id ORDER BY c.id DESC LIMIT 50')->fetchAll();
+                    out([
+                        'audience' => $audience,
+                        'unconfirmed' => (int)q('SELECT COUNT(*) FROM users WHERE marketing_opt_in = 1 AND verified_at IS NULL')->fetchColumn(),
+                        'mailReady' => mail_ready(),
+                        'perHour' => 60 * (int)cfg('campaign_per_minute', CAMPAIGN_PER_MINUTE_DEFAULT),
+                        'campaigns' => array_map(fn($c) => [
+                            'id' => (int)$c['id'], 'subject' => $c['subject'], 'body' => $c['body'], 'buttonText' => $c['button_text'], 'buttonUrl' => $c['button_url'],
+                            'status' => $c['status'], 'by' => $c['name'], 'at' => (int)$c['created_at'], 'finished' => $c['finished_at'] ? (int)$c['finished_at'] : null,
+                        ] + campaign_counts((int)$c['id']), $list),
+                    ]);
+                }
+                if ($method !== 'POST') fail('Use POST.', 405);
+                $b = body();
+                if ($act === 'cancel') {
+                    $id = (int)($b['id'] ?? 0);
+                    q("UPDATE campaigns SET status = 'cancelled', finished_at = ? WHERE id = ? AND status = 'sending'", [now(), $id]);
+                    q("UPDATE campaign_sends SET status = 'skipped' WHERE campaign_id = ? AND status = 'queued'", [$id]);
+                    audit('email-campaign-stopped', $u, 'email #' . $id, campaign_counts($id));
+                    out(['ok' => true]);
+                }
+                $c = campaign_clean($b);
+                if (is_string($c)) fail($c);
+                [$subject, $text, $bt, $bu] = $c;
+                $draft = ['subject' => $subject, 'body' => $text, 'button_text' => $bt, 'button_url' => $bu];
+                if ($act === 'preview') {
+                    out(['html' => campaign_render($draft, (string)$u['name'], unsub_url((int)$u['id']))[1]]);
+                }
+                if (!mail_ready()) fail('Email isn\'t set up on the server yet, so nothing can be sent.');
+                if ($act === 'test') {
+                    if (rate_limited('campaign-test:' . $u['id'], 10, 3600)) fail('That\'s a lot of tests. Try again in a while.', 429);
+                    $ok = campaign_send_one($draft, ['id' => $u['id'], 'name' => $u['name'], 'email' => $u['email']]);
+                    audit('email-test-sent', $u, null, ['subject' => $subject]);
+                    if (!$ok) fail('The test didn\'t send. The mail server said no: check data/mail.log on the server.', 502);
+                    out(['ok' => true, 'to' => $u['email']]);
+                }
+                if ($act === 'send') {
+                    // The page sends the number of people it showed, so nobody sends to a list bigger than they saw.
+                    if ((int)($b['expect'] ?? -1) !== $audience) fail("The number of people has changed to $audience. Check it and press Send again.");
+                    if ($audience === 0) fail('Nobody has said yes to emails (with a confirmed address) yet.');
+                    if (q("SELECT 1 FROM campaigns WHERE subject = ? AND created_at > ? AND status <> 'cancelled'", [$subject, now() - 3600])->fetch()) fail('An email with that subject went out in the last hour. Change the subject if you meant to send another.');
+                    db()->beginTransaction();
+                    q('INSERT INTO campaigns (subject, body, button_text, button_url, user_id, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [$subject, $text, $bt, $bu, $u['id'], 'sending', now()]);
+                    $id = (int)db()->lastInsertId();
+                    q('INSERT INTO campaign_sends (campaign_id, user_id) SELECT ?, id ' . campaign_audience_sql(), [$id]);
+                    db()->commit();
+                    audit('email-campaign-started', $u, 'email #' . $id, ['subject' => $subject, 'to' => $audience]);
+                    out(['ok' => true, 'id' => $id, 'to' => $audience]);
+                }
+                fail('Not found.', 404);
+            }
             if ($sub === 'audit' && $method === 'GET') {
                 $where = '1';
                 $args = [];
@@ -1142,6 +1204,126 @@ try {
                 ], $rows), 'actions' => q('SELECT DISTINCT action FROM audit_log ORDER BY action')->fetchAll(PDO::FETCH_COLUMN)]);
             }
             fail('Not found.', 404);
+
+        /* ----- one-click unsubscribe from marketing emails (signed link in every email) ----- */
+
+        case 'unsubscribe':
+            $id = (int)($_GET['u'] ?? 0);
+            $sig = (string)($_GET['s'] ?? '');
+            header('Content-Type: text/html; charset=utf-8');
+            $page = function (string $title, string $msg, string $extra = '') {
+                exit('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . htmlspecialchars($title) . ' · Craic Online</title>'
+                    . '<link rel="stylesheet" href="/css/site.css"><body><main class="wrap" style="max-width:520px;padding:60px 20px"><div class="card"><h1 style="margin-top:0">' . htmlspecialchars($title) . '</h1><p>' . htmlspecialchars($msg) . '</p>' . $extra
+                    . '<p class="small muted" style="margin-bottom:0"><a href="/">craic.online</a></p></div></main></body></html>');
+            };
+            if (!$id || !hash_equals(unsub_sig($id), $sig)) $page('Link not valid', 'That unsubscribe link isn\'t complete. Copy the whole link from the email, or sign in and change it on your account page.');
+            $u = q('SELECT * FROM users WHERE id = ?', [$id])->fetch();
+            if (!$u) $page('Unsubscribed', 'There\'s no account for this any more, so you won\'t get our emails.');
+            if ($method === 'POST') {
+                if ($u['marketing_opt_in']) {
+                    q('UPDATE users SET marketing_opt_in = 0, marketing_changed_at = ? WHERE id = ?', [now(), $id]);
+                    audit('marketing-opt-out', $u, null, ['via' => 'unsubscribe link']);
+                }
+                $page('Unsubscribed', 'Done. You won\'t get any more emails about pubs, gigs and offers. We\'ll still email you about your account, like password resets.',
+                    '<p class="small">Changed your mind? Turn emails back on from your <a href="/account/">account page</a>.</p>');
+            }
+            // A page with a button rather than unsubscribing on GET, because some email scanners open every link.
+            if (!$u['marketing_opt_in']) $page('Already unsubscribed', 'You\'re not getting our emails about pubs, gigs and offers.');
+            $page('Unsubscribe', 'Stop getting emails about new pubs, gigs and offers from Craic Online?',
+                '<form method="post" action="/api/unsubscribe?u=' . $id . '&amp;s=' . htmlspecialchars($sig) . '"><button class="btn green" type="submit">Unsubscribe</button></form>');
+
+        /* ----- pub owners: how their pub is doing ----- */
+
+        case 'mypub':
+            $u = need_user();
+            $mine = q("SELECT DISTINCT pub_id FROM claims WHERE user_id = ? AND status = 'approved' AND pub_id IS NOT NULL", [$u['id']])->fetchAll(PDO::FETCH_COLUMN);
+            $all = pubs_by_id();
+            $list = array_map(fn($id) => ['id' => $id, 'name' => $all[$id]['name'] ?? $id], $mine);
+            $pid = (string)($parts[1] ?? ($mine[0] ?? ''));
+            if ($pid === '') out(['pubs' => [], 'pub' => null]);
+            if (!isset($all[$pid])) fail('Unknown pub.', 404);
+            if (!in_array($pid, $mine, true) && !is_admin($u)) fail('Only the pub\'s approved owner or staff can see this.', 403);
+            $p = $all[$pid];
+            $t = time();
+            $since30 = $t - 30 * 86400;
+            $since60 = $t - 60 * 86400;
+            $pctOf = fn($r) => (int)round(((float)$r['pint'] + $r['atm'] + $r['fs'] + $r['cr']) / 4 * 10);
+
+            $agg = q('SELECT COUNT(*) n, AVG(pint) pint, AVG(atmosphere) atm, AVG(food_staff) fs, AVG(craic) cr FROM ratings WHERE pub_id = ?', [$pid])->fetch();
+            $n = (int)$agg['n'];
+            // Rank among pubs in the same area that have ratings.
+            $region = $p['region'] ?? null;
+            $inRegion = [];
+            foreach (pub_ids() as $id => $_) if (($all[$id]['region'] ?? null) === $region) $inRegion[$id] = true;
+            $scores = [];
+            foreach (q('SELECT pub_id, AVG(pint) pint, AVG(atmosphere) atm, AVG(food_staff) fs, AVG(craic) cr FROM ratings GROUP BY pub_id') as $r) {
+                if (isset($inRegion[$r['pub_id']]) && empty(pub_ids()[$r['pub_id']])) $scores[$r['pub_id']] = $pctOf($r);
+            }
+            arsort($scores);
+            $rank = $n && isset($scores[$pid]) ? array_search($pid, array_keys($scores), true) + 1 : null;
+
+            $views = [];
+            foreach (q('SELECT day, n FROM pub_views WHERE pub_id = ? AND day >= ? ORDER BY day', [$pid, date('Y-m-d', $t - 59 * 86400)]) as $r) $views[$r['day']] = (int)$r['n'];
+            $days = [];
+            for ($i = 29; $i >= 0; $i--) { $d = date('Y-m-d', $t - $i * 86400); $days[] = ['day' => $d, 'n' => $views[$d] ?? 0]; }
+            $prevViews = 0;
+            foreach ($views as $d => $v) if ($d < date('Y-m-d', $t - 29 * 86400)) $prevViews += $v;
+
+            $count = fn($sql, $a) => (int)q($sql, $a)->fetchColumn();
+            $months = [];
+            foreach (q("SELECT strftime('%Y-%m', at, 'unixepoch') m, COUNT(*) n, AVG(pint) pint, AVG(atmosphere) atm, AVG(food_staff) fs, AVG(craic) cr
+                        FROM ratings WHERE pub_id = ? AND at >= ? GROUP BY m ORDER BY m", [$pid, strtotime(date('Y-m-01', strtotime('-11 months')))]) as $r) {
+                $months[$r['m']] = ['n' => (int)$r['n'], 'pct' => $pctOf($r)];
+            }
+            $monthList = [];
+            for ($i = 11; $i >= 0; $i--) { $m = date('Y-m', strtotime(date('Y-m-01') . " -$i months")); $monthList[] = ['month' => $m] + ($months[$m] ?? ['n' => 0, 'pct' => null]); }
+
+            // Craic Bar reports by night of the week (last 6 months).
+            $nights = array_fill(0, 7, ['n' => 0, 'sum' => 0]);
+            foreach (q('SELECT night, level FROM craic_votes WHERE pub_id = ? AND night >= ?', [$pid, date('Y-m-d', $t - 182 * 86400)]) as $r) {
+                $w = (int)date('N', strtotime($r['night'])) - 1; // 0 = Monday
+                $nights[$w]['n']++;
+                $nights[$w]['sum'] += (int)$r['level'];
+            }
+
+            $reviews = q('SELECT u.name, u.town, u.area, r.pint, r.atmosphere, r.food_staff, r.craic, r.price, r.comment, r.at
+                          FROM ratings r JOIN users u ON u.id = r.user_id WHERE r.pub_id = ? ORDER BY r.at DESC LIMIT 30', [$pid])->fetchAll();
+            out([
+                'pubs' => $list,
+                'pub' => ['id' => $pid, 'name' => $p['name'], 'region' => $region, 'town' => $p['town'] ?? ($p['city'] ?? null), 'benchmark' => !empty(pub_ids()[$pid])],
+                'score' => $n ? [
+                    'pct' => $pctOf($agg), 'ratings' => $n,
+                    'pint' => round((float)$agg['pint'], 1), 'atmosphere' => round((float)$agg['atm'], 1),
+                    'foodStaff' => round((float)$agg['fs'], 1), 'craic' => round((float)$agg['cr'], 1),
+                    'rank' => $rank, 'rankOf' => count($scores),
+                    'areaAvg' => $scores ? (int)round(array_sum($scores) / count($scores)) : null,
+                ] : null,
+                'last30' => [
+                    'views' => array_sum(array_column($days, 'n')), 'viewsBefore' => $prevViews,
+                    'ratings' => $count('SELECT COUNT(*) FROM ratings WHERE pub_id = ? AND at >= ?', [$pid, $since30]),
+                    'ratingsBefore' => $count('SELECT COUNT(*) FROM ratings WHERE pub_id = ? AND at >= ? AND at < ?', [$pid, $since60, $since30]),
+                    'visits' => $count('SELECT COUNT(*) FROM visits WHERE pub_id = ? AND at >= ?', [$pid, $since30]),
+                    'visitors' => $count('SELECT COUNT(DISTINCT user_id) FROM visits WHERE pub_id = ? AND at >= ?', [$pid, $since30]),
+                    'craicReports' => $count('SELECT COUNT(*) FROM craic_votes WHERE pub_id = ? AND at >= ?', [$pid, $since30]),
+                ],
+                'allTime' => [
+                    'visits' => $count('SELECT COUNT(*) FROM visits WHERE pub_id = ?', [$pid]),
+                    'visitors' => $count('SELECT COUNT(DISTINCT user_id) FROM visits WHERE pub_id = ?', [$pid]),
+                    'photos' => $count('SELECT COUNT(*) FROM photos WHERE pub_id = ?', [$pid]),
+                    'upcoming' => $count('SELECT COUNT(*) FROM events WHERE pub_id = ? AND day >= ?', [$pid, date('Y-m-d')]),
+                ],
+                'views' => $days,
+                'months' => $monthList,
+                'nights' => array_map(fn($x, $i) => ['day' => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][$i], 'reports' => $x['n'], 'avg' => $x['n'] ? round($x['sum'] / $x['n'], 1) : null], $nights, array_keys($nights)),
+                'prices' => array_map(fn($r) => ['drink' => $r['drink'], 'price' => round((float)$r['avg'], 2), 'n' => (int)$r['n'], 'at' => (int)$r['at']],
+                    q('SELECT drink, AVG(price) avg, COUNT(*) n, MAX(at) at FROM prices WHERE pub_id = ? GROUP BY drink ORDER BY n DESC, drink', [$pid])->fetchAll()),
+                'reviews' => array_map(fn($r) => [
+                    'name' => explode(' ', trim($r['name']))[0], 'where' => $r['town'] ?: (AREAS[$r['area']] ?? null), 'at' => (int)$r['at'],
+                    'pct' => (int)round(($r['pint'] + $r['atmosphere'] + $r['food_staff'] + $r['craic']) * 2.5),
+                    'pint' => (int)$r['pint'], 'atmosphere' => (int)$r['atmosphere'], 'foodStaff' => (int)$r['food_staff'], 'craic' => (int)$r['craic'],
+                    'price' => $r['price'] !== null ? (float)$r['price'] : null, 'comment' => $r['comment'],
+                ], $reviews),
+            ]);
 
         case 'visits':
             // DELETE /api/visits/{id}

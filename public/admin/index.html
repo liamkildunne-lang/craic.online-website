@@ -24,6 +24,7 @@
     <div id="admin" class="hidden">
       <div class="tabs admin-tabs" role="tablist">
         <button role="tab" data-tab="users" aria-selected="true">Sign-ups</button>
+        <button role="tab" data-tab="emails" aria-selected="false">Send an email</button>
         <button role="tab" data-tab="audit" aria-selected="false">Audit log</button>
         <button role="tab" data-tab="pages" aria-selected="false">Edit pages</button>
         <a class="tab-link" href="/setup-gigs/">Gigs setup</a>
@@ -40,6 +41,31 @@
         </div>
         <p class="small muted">The email list only has people who ticked yes to marketing emails. Only email them about Craic Online, and every email needs an unsubscribe link. Downloads are written to the audit log.</p>
         <div class="table-wrap"><table class="admin-table" id="u-table"></table></div>
+      </section>
+
+      <section id="tab-emails" class="card hidden">
+        <h2>Send an email</h2>
+        <p id="e-who" class="muted">Loading…</p>
+        <form id="e-form" novalidate>
+          <label for="e-subject">Subject</label>
+          <input id="e-subject" name="subject" maxlength="120" placeholder="e.g. 40 new Irish pubs in London on Craic Track">
+          <label for="e-body">Email</label>
+          <textarea id="e-body" name="body" maxlength="10000" style="min-height:220px" placeholder="Hi {name},&#10;&#10;Write your email here. Leave a blank line between paragraphs.&#10;&#10;Sláinte,&#10;Craic Online"></textarea>
+          <div class="hint">{name} becomes each person's first name. **like this** makes words bold. Web addresses become links. An unsubscribe link is added at the bottom of every email.</div>
+          <div class="two">
+            <div><label for="e-bt">Button words <span class="muted small">(optional)</span></label><input id="e-bt" name="buttonText" maxlength="40" placeholder="Open Craic Track"></div>
+            <div><label for="e-bu">Button goes to</label><input id="e-bu" name="buttonUrl" placeholder="https://craic.online/track/"></div>
+          </div>
+          <div class="form-actions">
+            <button class="btn ghost small" type="button" id="e-preview">Preview</button>
+            <button class="btn ghost small" type="button" id="e-test">Send me a test</button>
+            <button class="btn green" type="submit" id="e-send">Send</button>
+          </div>
+          <div class="msg hidden" role="status"></div>
+        </form>
+        <div id="e-preview-box" class="hidden"><h3>Preview <span class="small muted">(as it will look for you)</span></h3><div id="e-frame" aria-label="Email preview"></div></div>
+        <h3 style="margin-top:26px">Sent emails</h3>
+        <div id="e-list"></div>
       </section>
 
       <section id="tab-audit" class="card hidden">

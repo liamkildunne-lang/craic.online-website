@@ -6,7 +6,7 @@ declare(strict_types=1);
  * A small built-in SMTP client (SSL on 465 or STARTTLS on 587, AUTH LOGIN), so no extra libraries are needed.
  * Returns true on success; failures are written to data/mail.log.
  */
-function send_mail(string $to, string $subject, string $text, string $html, ?string $replyTo = null): bool
+function send_mail(string $to, string $subject, string $text, string $html, ?string $replyTo = null, array $extraHeaders = []): bool
 {
     $m = cfg('mail');
     $logFile = dirname(cfg('db_path')) . '/mail.log';
@@ -27,6 +27,8 @@ function send_mail(string $to, string $subject, string $text, string $html, ?str
         'MIME-Version: 1.0',
         "Content-Type: multipart/alternative; boundary=\"$boundary\"",
     ];
+    // e.g. List-Unsubscribe on marketing emails (header injection is impossible: newlines are stripped)
+    foreach ($extraHeaders as $hdr) $headers[] = str_replace(["\r", "\n"], '', $hdr);
     $body = "--$boundary\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
         . chunk_split(base64_encode($text))
         . "--$boundary\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
