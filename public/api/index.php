@@ -5,6 +5,7 @@ declare(strict_types=1);
 require __DIR__ . '/../../app/bootstrap.php';
 require __DIR__ . '/../../app/tours.php';
 require __DIR__ . '/../../app/campaigns.php';
+require __DIR__ . '/../../app/social.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -1441,6 +1442,105 @@ try {
             if ($method !== 'DELETE' || !isset($parts[1])) fail('Not found.', 404);
             q('DELETE FROM visits WHERE id = ? AND user_id = ?', [(int)$parts[1], $u['id']]);
             out(['ok' => true]);
+
+        /* ----- pub passport, gigs people are going to, and friends (app/social.php) ----- */
+
+        case 'passport':
+            // GET /api/passport : mine.  GET /api/passport/{userId} : a friend's.
+            $u = need_user();
+            $id = isset($parts[1]) ? (int)$parts[1] : (int)$u['id'];
+            if ($id !== (int)$u['id'] && !are_friends((int)$u['id'], $id)) fail('You can only see your friends\' passports.', 403);
+            $who = q('SELECT id, name, avatar, town, created_at FROM users WHERE id = ?', [$id])->fetch();
+            if (!$who) fail('Not found.', 404);
+            out(['user' => friend_card($who) + ['since' => (int)$who['created_at']], 'mine' => $id === (int)$u['id']] + passport($id));
+
+        case 'going':
+            // GET /api/going : the gigs I'm going to, and which friends are going to what.
+            // POST /api/going {key, going} : say I'm going (or not). key is 'tour:{id}' or 'pub:{eventId}'.
+            $u = need_user();
+            $uid = (int)$u['id'];
+            if ($method === 'GET') {
+                $mine = q('SELECT gig_key FROM gig_going WHERE user_id = ? AND day >= ?', [$uid, date('Y-m-d')])->fetchAll(PDO::FETCH_COLUMN);
+                $friends = [];
+                $ids = friend_ids($uid);
+                if ($ids) {
+                    $in = implode(',', array_fill(0, count($ids), '?'));
+                    foreach (q("SELECT g.gig_key, u.id, u.name FROM gig_going g JOIN users u ON u.id = g.user_id WHERE g.user_id IN ($in) AND g.day >= ?", [...$ids, date('Y-m-d')]) as $r) {
+                        $friends[$r['gig_key']][] = ['id' => (int)$r['id'], 'name' => $r['name']];
+                    }
+                }
+                out(['mine' => $mine, 'friends' => (object)$friends]);
+            }
+            if ($method !== 'POST') fail('Not found.', 404);
+            $b = body();
+            $key = (string)($b['key'] ?? '');
+            if (!preg_match('/^(tour:[A-Za-z0-9_.:-]{1,80}|pub:\d{1,10})$/', $key)) fail('That gig couldn\'t be found.');
+            if (empty($b['going'])) {
+                q('DELETE FROM gig_going WHERE user_id = ? AND gig_key = ?', [$uid, $key]);
+                out(['ok' => true, 'going' => false]);
+            }
+            if (rate_limited('going:' . $uid, 100, 86400)) fail('That\'s a lot of gigs for one day. Try again tomorrow.', 429);
+            $g = gig_lookup($key);
+            if (!$g) fail('That gig couldn\'t be found. It may have been taken off.', 404);
+            if ($g['day'] < date('Y-m-d', strtotime('-14 days'))) fail('That gig was too long ago to add.');
+            q('INSERT OR REPLACE INTO gig_going (user_id, gig_key, title, act, style, kind, venue, city, country, pub_id, day, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [$uid, $key, mb_substr((string)$g['title'], 0, 120), $g['act'], $g['style'], $g['kind'], $g['venue'], $g['city'], $g['country'], $g['pub_id'], $g['day'], now()]);
+            out(['ok' => true, 'going' => true]);
+
+        case 'friends':
+            $u = need_user();
+            $uid = (int)$u['id'];
+            $sub = $parts[1] ?? '';
+            if ($sub === '' && $method === 'GET') {
+                // GET /api/friends : my friends, requests both ways, my add-me link, and what friends have been up to
+                $code = friend_code($uid);
+                $rows = q("SELECT f.*, u.id uid, u.name, u.avatar, u.town FROM friends f JOIN users u ON u.id = CASE WHEN f.from_id = ? THEN f.to_id ELSE f.from_id END
+                    WHERE f.from_id = ? OR f.to_id = ? ORDER BY u.name COLLATE NOCASE", [$uid, $uid, $uid])->fetchAll();
+                $friends = $incoming = $outgoing = [];
+                foreach ($rows as $r) {
+                    $card = friend_card(['id' => $r['uid']] + $r);
+                    if ($r['status'] === 'accepted') $friends[] = $card + ['since' => (int)($r['decided_at'] ?? $r['created_at'])];
+                    elseif ((int)$r['to_id'] === $uid) $incoming[] = $card + ['at' => (int)$r['created_at']];
+                    else $outgoing[] = $card + ['at' => (int)$r['created_at']];
+                }
+                out(['code' => $code, 'link' => rtrim(cfg('base_url'), '/') . '/friends/?add=' . $code,
+                    'friends' => $friends, 'incoming' => $incoming, 'outgoing' => $outgoing, 'feed' => friends_feed($uid)]);
+            }
+            if ($sub === 'code' && $method === 'GET' && isset($parts[2])) {
+                // GET /api/friends/code/{code} : whose add-me link this is
+                $who = q('SELECT id, name, avatar, town FROM users WHERE friend_code = ?', [(string)$parts[2]])->fetch();
+                if (!$who) fail('That friend link isn\'t right. Ask them to send it again.', 404);
+                out(['user' => friend_card($who), 'self' => (int)$who['id'] === $uid, 'friends' => are_friends($uid, (int)$who['id'])]);
+            }
+            if ($sub === '' && $method === 'POST') {
+                // POST /api/friends {code} or {email} : ask to be friends
+                $b = body();
+                if (rate_limited('friend-ask:' . $uid, 30, 86400)) fail('That\'s a lot of friend requests for one day. Try again tomorrow.', 429);
+                if (!empty($b['code'])) {
+                    $them = q('SELECT * FROM users WHERE friend_code = ?', [(string)$b['code']])->fetch();
+                    if (!$them) fail('That friend link isn\'t right. Ask them to send it again.', 404);
+                    $result = friend_request($u, $them);
+                    out(['ok' => true, 'result' => $result, 'name' => $them['name']]);
+                }
+                $email = strtolower(trim((string)($b['email'] ?? '')));
+                if (!filter_var($email, FILTER_VALIDATE_EMAIL)) fail('Enter their email address, or send them your link.');
+                $them = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
+                // Same answer either way, so this can't be used to find out who has an account.
+                if ($them && (int)$them['id'] !== $uid) friend_request($u, $them);
+                out(['ok' => true, 'result' => 'asked']);
+            }
+            $other = (int)$sub;
+            if ($other && $method === 'POST' && ($parts[2] ?? '') === 'accept') {
+                $n = q("UPDATE friends SET status = 'accepted', decided_at = ? WHERE from_id = ? AND to_id = ? AND status = 'pending'", [now(), $other, $uid])->rowCount();
+                if (!$n) fail('That friend request has gone.', 404);
+                out(['ok' => true]);
+            }
+            if ($other && $method === 'DELETE') {
+                // DELETE /api/friends/{id} : say no to a request, cancel mine, or stop being friends
+                q('DELETE FROM friends WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)', [$uid, $other, $other, $uid]);
+                out(['ok' => true]);
+            }
+            fail('Not found.', 404);
 
         case 'my':
             // GET /api/my : my stats for the "My pubs" tab

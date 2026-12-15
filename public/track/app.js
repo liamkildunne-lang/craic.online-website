@@ -136,6 +136,8 @@ function drawMarkers() {
 }
 
 function fitRegion() {
+  // Everywhere: start on Britain and Ireland (the whole world is too far out to be useful).
+  if (state.region === 'all') return map.setView(REGIONS[0].center, 6);
   const pts = state.pubs.filter((p) => inRegion(p, state.region)).map((p) => [p.lat, p.lon]);
   if (pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
 }
@@ -282,6 +284,7 @@ async function openPub(id, { push = true } = {}) {
   if (p.retired) { el.innerHTML = `${top(p)}<div class="block muted">No longer on the Irish pub list. Your own visits and ratings for it are kept.</div>`; return; }
   el.innerHTML = `${top(p)}<div class="block muted">Loading…</div>`;
   let d;
+  await loadGoing();
   try { d = await api(`pubs/${encodeURIComponent(id)}`); }
   catch (err) { el.innerHTML = `${top(p)}<div class="block msg err">${esc(err.message)}</div>`; return; }
   if (state.selected !== id) return;
@@ -507,6 +510,18 @@ async function refresh(id) {
 }
 
 /* ---------- live music: gig cards, the add form, photos ---------- */
+// "I'm going": saved to your passport (it counts as been once the date has passed); friends see it too.
+function goingHtml(key) {
+  if (!state.user) return '';
+  const on = state.going?.mine.has(key);
+  const friends = state.going?.friends[key] || [];
+  const who = friends.length ? `<span class="going-who">${esc(friends[0].name)}${friends.length > 1 ? ` and ${friends.length - 1} more` : ''} going</span>` : '';
+  return `<button class="btn small going-btn${on ? ' on' : ''}" data-going="${esc(key)}" aria-pressed="${on}">${on ? icon('check') + ' Going' : 'I\'m going'}</button>${who}`;
+}
+async function loadGoing() {
+  if (!state.user || state.going) return;
+  try { const d = await api('going'); state.going = { mine: new Set(d.mine), friends: d.friends || {} }; } catch { state.going = { mine: new Set(), friends: {} }; }
+}
 function gigHtml(e, showPub = true) {
   const p = state.byId.get(e.pubId);
   const bits = [showPub ? null : dayLabel(e.day), timeLabel(e.time), KINDS[e.kind]].filter(Boolean).map(esc).join(' · ');
@@ -517,6 +532,7 @@ function gigHtml(e, showPub = true) {
       <div class="small muted">${bits}</div>
       ${showPub && p ? `<button class="linkish gig-pub" data-open="${esc(p.id)}">${icon('pin')} ${esc(p.name)}${p.town ? ', ' + esc(p.town) : ''}</button>` : ''}
       ${e.details ? `<div class="small">${esc(e.details)}</div>` : ''}
+      ${state.user ? `<div class="gig-acts">${goingHtml('pub:' + e.id)}</div>` : ''}
       <div class="gig-acts small">${e.canDelete ? `<button class="linkish" data-gig-del="${e.id}">Delete</button>` : ''}<button class="linkish muted" data-gig-report="${e.id}">Report</button></div>
     </div>
   </div>`;
@@ -529,6 +545,22 @@ async function report(type, id) {
 }
 // clicks inside a gig card; returns true if it handled the click
 async function gigAction(e, after) {
+  const going = e.target.closest('[data-going]');
+  if (going) {
+    await loadGoing();
+    const key = going.dataset.going;
+    const on = !state.going.mine.has(key);
+    going.disabled = true;
+    try {
+      await api('going', { method: 'POST', body: { key, going: on } });
+      if (on) state.going.mine.add(key); else state.going.mine.delete(key);
+      for (const b of document.querySelectorAll(`[data-going="${CSS.escape(key)}"]`)) {
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.innerHTML = on ? icon('check') + ' Going' : 'I\'m going';
+      }
+    } catch (err) { alert(err.message); }
+    going.disabled = false;
+    return true;
+  }
   const open = e.target.closest('[data-open]');
   if (open) { openPub(open.dataset.open); return true; }
   const poster = e.target.closest('[data-poster]');
@@ -706,6 +738,7 @@ function pubNear(e) {
   return best;
 }
 async function renderTours(el) {
+  await loadGoing();
   if (!state.tours) {
     el.innerHTML = `<div class="gigs-page">${MODE_TABS()}<p class="muted">Loading…</p></div>`;
     try { state.tours = await api('tours'); } catch (err) { el.innerHTML = `<div class="gigs-page">${MODE_TABS()}<div class="msg err">${esc(err.message)}</div></div>`; return; }
@@ -731,6 +764,7 @@ async function renderTours(el) {
         ${e.title && tourNorm(e.title) !== tourNorm(e.act) ? `<div class="small muted">${esc(e.title)}</div>` : ''}
         <div class="gig-acts">
           ${ticketLinks(e).map((t, i) => `<a class="btn ${i ? '' : 'green '}small" href="${esc(t.url)}" target="_blank" rel="noopener sponsored">${ticketLinks(e).length > 1 ? esc(t.source) : 'Tickets'} ↗</a>`).join('')}
+          ${goingHtml('tour:' + e.id)}
           ${near ? `<button class="linkish small" data-pub="${esc(near[0].id)}">Pint nearby: ${esc(near[0].name)} (${near[1] < 1 ? Math.round(near[1] * 1000 / 50) * 50 + ' m' : near[1].toFixed(1) + ' km'})</button>` : ''}
         </div>
       </div></div>`;
@@ -765,6 +799,7 @@ async function renderGigs() {
   const el = $('p-gigs');
   if (state.gigMode === 'tour') return renderTours(el);
   const u = state.user;
+  await loadGoing();
   if (!state.gigs) {
     el.innerHTML = '<div class="mine muted">Loading…</div>';
     try { state.gigs = (await api('events')).events; } catch (err) { el.innerHTML = `<div class="mine msg err">${esc(err.message)}</div>`; return; }
@@ -824,6 +859,7 @@ async function renderMine() {
   }
   const avgPint = Object.values(avgBy).map(({ pub, xs }) => money(xs.reduce((a, b) => a + b, 0) / xs.length, pub)).join(' · ');
   el.innerHTML = `<div class="mine">
+    <div class="mine-links"><a class="btn green small" href="/passport/">${icon('trophy')} Your pub passport</a> <a class="btn small" href="/friends/">${icon('user')} Friends</a></div>
     <div class="stats">
       <div class="stat"><b>${beenIds.size}</b><span class="small">pubs visited</span></div>
       <div class="stat"><b>${d.visits.length}</b><span class="small">visits</span></div>

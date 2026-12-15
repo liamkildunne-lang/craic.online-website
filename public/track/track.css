@@ -213,3 +213,4 @@ ul.suggest { padding: 0; }
 .gig.tour .linkish { text-align: left; }
 .owner-stats { display: block; margin: 10px 0 4px; padding: 10px 12px; border-radius: 10px; background: #d6efe2; color: #0b3d2e; font-weight: 700; font-size: .9rem; text-decoration: none; }
 .owner-stats:hover { background: #c4e6d4; }
+.mine-links { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }

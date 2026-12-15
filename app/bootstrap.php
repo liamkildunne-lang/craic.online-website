@@ -210,6 +210,39 @@ function migrate(PDO $pdo): void
             );
             CREATE INDEX IF NOT EXISTS campaign_sends_status ON campaign_sends(status, campaign_id);
         "),
+        9 => fn() => $pdo->exec("
+            -- gigs people said they're going to (a touring date 'tour:tm-…' or a pub's own listing 'pub:123'); the
+            -- details are copied so the passport keeps them after the gig drops off the lists
+            CREATE TABLE IF NOT EXISTS gig_going (
+              user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              gig_key TEXT NOT NULL,
+              title   TEXT NOT NULL,
+              act     TEXT,
+              style   TEXT,
+              kind    TEXT,
+              venue   TEXT,
+              city    TEXT,
+              country TEXT,
+              pub_id  TEXT,
+              day     TEXT NOT NULL,
+              at      INTEGER NOT NULL,
+              PRIMARY KEY (user_id, gig_key)
+            );
+            CREATE INDEX IF NOT EXISTS gig_going_key ON gig_going(gig_key);
+            -- friends: one row per request; both people see each other once it's accepted
+            CREATE TABLE IF NOT EXISTS friends (
+              from_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              to_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              status     TEXT NOT NULL DEFAULT 'pending',
+              created_at INTEGER NOT NULL,
+              decided_at INTEGER,
+              PRIMARY KEY (from_id, to_id)
+            );
+            CREATE INDEX IF NOT EXISTS friends_to ON friends(to_id, status);
+            -- the code in someone's 'add me as a friend' link (made when first needed)
+            ALTER TABLE users ADD COLUMN friend_code TEXT;
+            CREATE UNIQUE INDEX IF NOT EXISTS users_friend_code ON users(friend_code);
+        "),
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;
