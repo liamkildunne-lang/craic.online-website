@@ -243,6 +243,68 @@ function migrate(PDO $pdo): void
             ALTER TABLE users ADD COLUMN friend_code TEXT;
             CREATE UNIQUE INDEX IF NOT EXISTS users_friend_code ON users(friend_code);
         "),
+        10 => fn() => $pdo->exec("
+            -- 'Is this right?': people saying a pub has closed or isn't Irish (3 reports hide it until an admin checks)
+            CREATE TABLE IF NOT EXISTS pub_flags (
+              pub_id  TEXT NOT NULL,
+              user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              reason  TEXT NOT NULL,
+              note    TEXT,
+              at      INTEGER NOT NULL,
+              PRIMARY KEY (pub_id, user_id)
+            );
+            -- hidden (waiting for an admin), removed (an admin agreed) or kept (an admin checked it's fine)
+            CREATE TABLE IF NOT EXISTS pub_status (
+              pub_id  TEXT PRIMARY KEY,
+              status  TEXT NOT NULL,
+              reason  TEXT,
+              by_id   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+              at      INTEGER NOT NULL
+            );
+            -- the same thing every week: a Tuesday trad session, a Thursday quiz
+            CREATE TABLE IF NOT EXISTS regulars (
+              id         INTEGER PRIMARY KEY AUTOINCREMENT,
+              pub_id     TEXT NOT NULL,
+              user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              kind       TEXT NOT NULL,
+              title      TEXT NOT NULL,
+              dow        INTEGER NOT NULL,
+              time       TEXT,
+              details    TEXT,
+              created_at INTEGER NOT NULL,
+              checked_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS regulars_pub ON regulars(pub_id);
+            CREATE INDEX IF NOT EXISTS regulars_kind ON regulars(kind, dow);
+            -- people saying a regular night isn't on any more (3 takes it off)
+            CREATE TABLE IF NOT EXISTS regular_gone (
+              regular_id INTEGER NOT NULL REFERENCES regulars(id) ON DELETE CASCADE,
+              user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              at         INTEGER NOT NULL,
+              PRIMARY KEY (regular_id, user_id)
+            );
+            -- the sport a pub shows on TV
+            CREATE TABLE IF NOT EXISTS pub_sports (
+              pub_id  TEXT NOT NULL,
+              sport   TEXT NOT NULL,
+              user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+              at      INTEGER NOT NULL,
+              PRIMARY KEY (pub_id, sport)
+            );
+            CREATE INDEX IF NOT EXISTS pub_sports_sport ON pub_sports(sport);
+            -- planned pub crawls, shared by link
+            CREATE TABLE IF NOT EXISTS crawls (
+              id         INTEGER PRIMARY KEY AUTOINCREMENT,
+              code       TEXT NOT NULL UNIQUE,
+              user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              name       TEXT NOT NULL,
+              day        TEXT,
+              pubs       TEXT NOT NULL,
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS crawls_user ON crawls(user_id);
+        "),
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;

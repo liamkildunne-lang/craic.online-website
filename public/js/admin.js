@@ -29,8 +29,11 @@ function start() {
       }
       if (t.dataset.tab === 'audit' && !auditLoaded) loadAudit();
       if (t.dataset.tab === 'emails') loadEmails();
+      if (t.dataset.tab === 'reports') loadReports();
     });
   }
+  if (location.hash === '#reports') document.querySelector('.admin-tabs [data-tab="reports"]').click();
+  loadReports();
 
   /* ----- sign-ups ----- */
   const loadUsers = async () => {
@@ -168,4 +171,34 @@ function start() {
   actionSel.addEventListener('change', () => loadAudit());
   $('a-q').addEventListener('input', debounce(() => loadAudit()));
   $('a-more').addEventListener('click', () => loadAudit(true));
+}
+
+/* ----- pub reports: keep, remove or put back ----- */
+async function loadReports() {
+  const el = $('r-list');
+  let d;
+  try { d = await api('admin/flags'); } catch (err) { el.innerHTML = `<p class="msg err">${esc(err.message)}</p>`; return; }
+  const waiting = d.pubs.filter((p) => p.status === 'hidden').length;
+  $('r-count').textContent = waiting || d.pubs.filter((p) => !p.status).length || '';
+  $('r-count').classList.toggle('hidden', !$('r-count').textContent);
+  const label = { hidden: 'Off the map, waiting for you', removed: 'Removed' };
+  el.innerHTML = d.pubs.length ? d.pubs.map((p) => `<div class="card report-card" data-pub="${esc(p.pubId)}">
+      <div style="display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap">
+        <div><a href="/track/?pub=${encodeURIComponent(p.pubId)}" target="_blank" rel="noopener"><b>${esc(p.name)}</b></a> <span class="muted small">${esc(p.town || '')} · ${esc(p.region || '')}</span>
+          ${p.status ? ` <span class="pill${p.status === 'hidden' ? '' : ' green'}">${label[p.status]}</span>` : ''}</div>
+        <div class="form-actions" style="margin:0">
+          ${p.status === 'removed' ? '<button class="btn small" data-act="restore">Put it back</button>'
+            : `<button class="btn small green" data-act="keep">It's fine, keep it</button><button class="btn small ghost" data-act="remove">Remove it</button>`}
+        </div>
+      </div>
+      ${p.reports.length ? `<ul class="small" style="margin:8px 0 0;padding-left:18px">${p.reports.map((r) => `<li><b>${esc(r.reason)}</b>${r.note ? ': ' + esc(r.note) : ''} <span class="muted">· ${esc(r.name)} (${esc(r.email)}) · ${day(r.at)}</span></li>`).join('')}</ul>` : ''}
+    </div>`).join('') : '<p class="muted">No reports. All quiet.</p>';
+  el.onclick = async (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const pubId = b.closest('[data-pub]').dataset.pub;
+    if (b.dataset.act === 'remove' && !confirm('Take this pub off the map for good? (You can put it back later.)')) return;
+    try { await api('admin/flags', { method: 'POST', body: { pubId, action: b.dataset.act } }); loadReports(); }
+    catch (err) { alert(err.message); }
+  };
 }

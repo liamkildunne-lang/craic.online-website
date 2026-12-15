@@ -6,6 +6,7 @@ require __DIR__ . '/../../app/bootstrap.php';
 require __DIR__ . '/../../app/tours.php';
 require __DIR__ . '/../../app/campaigns.php';
 require __DIR__ . '/../../app/social.php';
+require __DIR__ . '/../../app/extras.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -737,7 +738,8 @@ try {
                     }
                     foreach (q('SELECT pub_id FROM ratings WHERE user_id = ?', [$uid]) as $r) $res[$r['pub_id']]['rated'] = true;
                 }
-                out(['pubs' => (object)$res, 'night' => $night]);
+                summary_extras($res);
+                out(['pubs' => (object)$res, 'night' => $night, 'hidden' => array_keys(hidden_pubs())]);
             }
 
             $pid = (string)$parts[1];
@@ -761,7 +763,7 @@ try {
                 $myVote = $uid ? q('SELECT level FROM craic_votes WHERE user_id = ? AND pub_id = ? AND night = ?', [$uid, $pid, $night])->fetchColumn() : false;
                 $visits = $uid ? q('SELECT id, day, note FROM visits WHERE user_id = ? AND pub_id = ? ORDER BY day DESC, id DESC', [$uid, $pid])->fetchAll() : [];
                 $n = (int)$agg['n'];
-                out([
+                out(pub_extras($pid, $uid) + [
                     'ratings' => $n,
                     'avgPrice' => $agg['price'] !== null ? round((float)$agg['price'], 2) : null,
                     'avg' => $n ? [
@@ -893,6 +895,10 @@ try {
                 $ph = q('SELECT p.*, u.name FROM photos p JOIN users u ON u.id = p.user_id WHERE p.id = ?', [$id])->fetch();
                 out(['photo' => photo_out($ph, (int)$u['id'])]);
             }
+
+            if ($sub === 'flag' && $method === 'POST') out(flag_pub(need_user(true), $pid, body()));
+            if ($sub === 'sports' && $method === 'POST') out(set_sport(need_user(true), $pid, body()));
+            if ($sub === 'regulars' && $method === 'POST') out(add_regular(need_user(true), $pid, body()));
 
             if ($sub === 'visits' && $method === 'POST') {
                 $u = need_user();
@@ -1028,6 +1034,19 @@ try {
             q('INSERT INTO messages (name, email, message, emailed, at) VALUES (?, ?, ?, ?, ?)', ['Report', 'report@craic.online', $text, mail_ready() ? 1 : 0, now()]);
             audit('reported', current_user(), null, ['type' => $type, 'id' => $id]);
             out(['ok' => true]);
+
+        /* ----- weekly nights, sport, the price league and pub crawls (app/extras.php) ----- */
+
+        case 'regulars':
+            regular_action($method, $parts);
+        case 'sessions':
+            out(['sessions' => all_regulars((string)($_GET['kind'] ?? 'trad')), 'kinds' => EVENT_KINDS]);
+        case 'match':
+            out(match_on());
+        case 'league':
+            out(league(trim((string)($_GET['drink'] ?? ''))));
+        case 'crawls':
+            crawls_route($method, $parts);
 
         /* ----- Irish acts on tour (from Ticketmaster and Skiddle, refreshed daily by deploy/fetch-tours.php) ----- */
 
@@ -1202,6 +1221,8 @@ try {
         case 'admin':
             $u = need_admin();
             $sub = $parts[1] ?? '';
+            if ($sub === 'flags' && $method === 'GET') out(['pubs' => admin_flags()]);
+            if ($sub === 'flags' && $method === 'POST') { admin_flag_decide($u, body()); out(['ok' => true]); }
             if ($sub === 'users' && $method === 'GET') {
                 $where = '1';
                 $args = [];

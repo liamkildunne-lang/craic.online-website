@@ -214,3 +214,16 @@ ul.suggest { padding: 0; }
 .owner-stats { display: block; margin: 10px 0 4px; padding: 10px 12px; border-radius: 10px; background: #d6efe2; color: #0b3d2e; font-weight: 700; font-size: .9rem; text-decoration: none; }
 .owner-stats:hover { background: #c4e6d4; }
 .mine-links { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+
+/* weekly nights, sport, "Is this right?" and the links under the pub filters */
+.regulars { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.regular { display: flex; gap: 12px; background: var(--white); border: 1px solid #f0e6d3; border-left: 4px solid var(--green-2); border-radius: 12px; padding: 10px; }
+.regular .when { min-width: 92px; font-size: .9rem; color: var(--stout); }
+.regular .what { flex: 1; min-width: 0; }
+.regular .pill { font-size: .72rem; }
+.weekly-form { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 12px; background: var(--cream); border-radius: 12px; }
+.weekly-form .filter-row { flex-wrap: wrap; }
+.status-note { background: #fbeee0; border-left: 4px solid #b3361f; }
+.is-right .filter-row { flex-wrap: wrap; gap: 4px 14px; }
+.pubs-more { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 8px 14px 0; }
+.pubs-more a { font-weight: 700; }

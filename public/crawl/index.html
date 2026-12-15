@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plan a pub crawl · Craic Online</title>
+  <meta name="description" content="Plan an Irish pub crawl: pick the pubs, get the shortest walk between them, and share it with your crowd.">
+  <meta name="theme-color" content="#0b3d2e">
+  <link rel="icon" href="/img/brand/craic-track-icon.png">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <header class="site-head">
+    <div class="wrap">
+      <a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>
+      <nav class="nav"><a href="/track/">Craic Track</a><a href="/account/" id="nav-auth">Account</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap social crawl-page">
+    <div id="crawl"><p class="muted">Loading…</p></div>
+    <div id="crawl-map" class="crawl-map" aria-label="Map of the crawl"></div>
+    <div id="crawl-more"></div>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap">
+      <div>craic.online</div>
+      <div><a href="mailto:support@craic.online">support@craic.online</a> · <a href="/privacy/">Privacy</a></div>
+    </div>
+  </footer>
+
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="/js/common.js"></script>
+  <script type="module" src="/js/crawl.js"></script>
+</body>
+</html>

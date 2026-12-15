@@ -306,3 +306,17 @@ html.cms-wait [data-edit] { visibility: hidden; }
 .going-btn.on { background: var(--green); color: var(--white); }
 .going-who { font-size: .85rem; color: var(--green-2); font-weight: 600; }
 @media (max-width: 560px) { .pp-date { width: 70px; } .fr-offer, .pp-head { flex-direction: column; align-items: flex-start; } }
+/* pub crawls */
+.crawl-meta { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 16px; }
+.crawl-meta input:first-child { flex: 1; min-width: 200px; }
+.crawl-map { height: 340px; border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 16px; z-index: 0; }
+.crawl-pin { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--green); color: var(--gold-2); font-weight: 800; font-size: .9rem; border: 2px solid var(--white); box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.crawl-stops { list-style: none; margin: 0; padding: 0; }
+.crawl-stops .stop { display: flex; gap: 12px; align-items: center; padding: 6px 0; }
+.crawl-stops .leg { margin-left: 13px; padding: 4px 0 4px 24px; border-left: 2px dashed var(--green-2); color: var(--muted); font-size: .85rem; }
+.crawl-tools { display: flex; gap: 2px; }
+.crawl-tools .linkish { font-size: 1.2rem; padding: 2px 8px; text-decoration: none; }
+.crawl-tools .linkish:disabled { opacity: .3; cursor: default; }
+.crawl-results { margin-top: 6px; }
+.report-card { margin-top: 10px; padding: 14px 16px; box-shadow: none; border: 1px solid var(--cream-2); }
+.pp-list .rank { flex: none; width: 28px; color: var(--muted); }

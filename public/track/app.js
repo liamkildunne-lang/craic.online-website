@@ -35,11 +35,16 @@ const REGIONS = [
 ];
 const KINDS = { music: 'Live music', trad: 'Trad session', dj: 'DJ', quiz: 'Quiz', sport: 'Sport on TV', comedy: 'Comedy', other: 'Other' };
 const MUSIC = ['music', 'trad', 'dj'];
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const SPORTS = { gaa: 'GAA', rugby: 'Rugby', football: 'Football', racing: 'Horse racing', golf: 'Golf', boxing: 'Boxing and UFC', darts: 'Darts', snooker: 'Snooker', cricket: 'Cricket', f1: 'Formula 1', nfl: 'American football' };
+const FLAGS = [['closed', 'Closed down'], ['not-irish', 'Not an Irish pub'], ['wrong', 'Something else is wrong']];
 const SHOW = [
   ['all', 'All pubs'],
   ['music-tonight', 'Live music tonight'],
   ['music-week', 'Live music this week'],
   ['music-any', 'Any live music coming up'],
+  ['session', 'Weekly trad session'],
+  ['sport', 'Shows the sport'],
   ['photos', 'Has photos'],
   ['rated', 'Rated by people'],
   ['been', "Pubs I've been to"],
@@ -57,6 +62,7 @@ const state = {
   pubs: [], byId: new Map(), stats: {}, user: null,
   region: 'all', q: '', sort: 'top', show: 'all', drink: '', here: null, selected: null, tab: 'pubs',
   drinks: [], gigs: null, gigKind: 'allmusic', gigArea: 'all', gigMode: 'tour', tours: null, tourStyle: 'all', tourWhere: 'all', tourQ: '', tourLimit: 120,
+  hidden: new Set(), weeklyKind: 'trad', weeklyArea: 'all', weekly: {}, match: null, matchSport: 'all', matchArea: 'all',
 };
 const mobile = () => matchMedia('(max-width: 820px)').matches;
 
@@ -79,12 +85,14 @@ function matches(p) {
     'music-tonight': m === today(),
     'music-week': m != null && m <= inDays(6),
     'music-any': m != null,
+    session: (s.weekly || []).some(([k]) => k === 'trad'),
+    sport: (s.sports || []).length > 0 || (s.weekly || []).some(([k]) => k === 'sport'),
     photos: (s.photos ?? 0) > 0,
     rated: (s.ratings ?? 0) > 0,
     been: been(p),
     todo: !been(p),
   }[state.show];
-  return ok && inRegion(p, state.region) && (!state.drink || (s.drinks || []).includes(state.drink));
+  return ok && !state.hidden.has(p.id) && inRegion(p, state.region) && (!state.drink || (s.drinks || []).includes(state.drink));
 }
 const craicColour = (v) => (v >= MAX_CRAIC ? 'var(--gold)' : v >= 55 ? 'var(--green-2)' : v >= 30 ? '#8da05a' : '#9c8c74');
 const fmtDay = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
@@ -296,6 +304,7 @@ function top(p, cover = null, canManage = false) {
     p.phone && `<a href="tel:${esc(p.phone)}">${esc(p.phone)}</a>`,
     `<a href="https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=18/${p.lat}/${p.lon}" target="_blank" rel="noopener">Map ↗</a>`,
     `<a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">Directions ↗</a>`,
+    !p.retired && `<a href="/crawl/?start=${encodeURIComponent(p.id)}">Plan a crawl from here</a>`,
   ].filter(Boolean).join('');
   const thumb = cover || (state.stats[p.id]?.cover ? { thumb: state.stats[p.id].cover } : null);
   return `<div class="top${thumb || canManage ? ' has-cover' : ''}">
@@ -317,6 +326,7 @@ function renderPub(p, d) {
   const mine = d.mine || { pint: 7, atmosphere: 7, foodStaff: 7, craic: 7, price: '', comment: '' };
 
   $('p-pub').innerHTML = `${top(p, d.cover, d.canManage)}
+  ${d.status ? `<div class="block status-note"><b>${d.status === 'removed' ? 'Taken off the map.' : 'Being checked.'}</b> ${d.status === 'removed' ? 'This pub was reported as closed or not an Irish pub, and that was checked. Your own visits and ratings are kept.' : 'A few people have said this pub has closed or isn\'t an Irish pub, so it\'s off the map until it\'s checked.'}</div>` : ''}
   ${d.iOwn || (u && u.admin) ? `<a class="owner-stats" href="/my-pub/?id=${encodeURIComponent(p.id)}">${d.iOwn ? 'Your pub' : 'Admin'}: see how it's doing (views, rank, reviews) →</a>` : ''}
   <div class="block">
     <div class="pct">${d.pct == null ? '–' : d.pct + '%'}</div>
@@ -345,8 +355,16 @@ function renderPub(p, d) {
   <div class="block whats-on">
     <h3>What's on</h3>
     ${d.note ? `<p style="white-space:pre-line;margin:0 0 4px">${esc(d.note.text)}</p><p class="small muted" style="margin:0 0 10px">From the pub · ${new Date(d.note.updatedAt * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</p>` : ''}
-    ${d.events.length ? `<div class="gigs">${d.events.map((e) => gigHtml(e, false)).join('')}</div>` : '<p class="muted small">Nothing listed yet. Seen a poster? Add the gigs so everyone knows.</p>'}
-    ${u && u.verified ? `<button class="btn green small" id="add-gig" style="margin-top:10px">Add live music or an event</button>` : signin('add what\'s on')}
+    ${d.regulars.length ? `<h4 class="small" style="margin:0 0 6px">Every week</h4><div class="regulars">${d.regulars.map((r) => regularHtml(r, u)).join('')}</div>` : ''}
+    ${d.events.length ? `<div class="gigs">${d.events.map((e) => gigHtml(e, false)).join('')}</div>` : d.regulars.length ? '' : '<p class="muted small">Nothing listed yet. Seen a poster? Add the gigs so everyone knows.</p>'}
+    ${u && u.verified ? `<div class="form-actions" style="margin-top:10px"><button class="btn green small" id="add-gig">Add live music or an event</button><button class="btn small ghost-dark" id="add-weekly">Add a weekly night</button></div>
+      <form id="weekly-form" class="weekly-form hidden">
+        <div class="filter-row"><select name="kind" aria-label="What's on">${Object.entries(KINDS).map(([k, l]) => `<option value="${k}"${k === 'trad' ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        <select name="dow" aria-label="Day">${DAYS.map((x, i) => `<option value="${i}">Every ${x}</option>`).join('')}</select>
+        <input name="time" type="time" aria-label="Start time"></div>
+        <input name="title" maxlength="80" placeholder="Name (optional), e.g. Tuesday trad session">
+        <div class="form-actions"><button class="btn green small" type="submit">Add it</button><span class="small" id="weekly-out"></span></div>
+      </form>` : signin('add what\'s on')}
     ${d.iOwn ? `<form id="note" style="margin-top:14px"><label for="note-text" class="small">Regular notice from the pub (shown at the top)</label><textarea id="note-text" name="text" maxlength="600" placeholder="Trad session every Thursday 9pm, all matches shown, quiz Sunday…" style="min-height:70px">${esc(d.note?.text || '')}</textarea>
       <div class="form-actions"><button class="btn green small" type="submit">Update notice</button><span class="small muted" id="note-out"></span></div></form>` : ''}
   </div>
@@ -365,6 +383,15 @@ function renderPub(p, d) {
       <p class="small muted" style="margin:6px 0 0">Leave the price empty to just say they have it on.</p>
       <span class="small" id="price-out"></span>
     </form>` : signin('add pints and prices')}
+  </div>
+
+  <div class="block">
+    <h3>Sport on TV</h3>
+    ${d.sports.length ? `<div class="taps">${d.sports.map((x) => `<span class="tap">${esc(x.label)}${x.canRemove ? `<button data-unsport="${esc(x.sport)}" aria-label="Take ${esc(x.label)} off">×</button>` : ''}</span>`).join('')}</div>`
+      : '<p class="muted small">Nobody has said what sport they show yet.</p>'}
+    ${u && u.verified ? `<form id="sport-form" class="price-row" style="margin-top:8px"><select name="sport" aria-label="Sport" required><option value="">They show…</option>${Object.entries(SPORTS).filter(([k]) => !d.sports.some((x) => x.sport === k)).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
+      <button class="btn green small" type="submit">Add</button><span class="small" id="sport-out"></span></form>` : ''}
+    <p class="small muted" style="margin:8px 0 0">A big match on here? Add it with "Add live music or an event" and pick "Sport on TV", and it shows in <a href="/track/?tab=match">Where's the match on?</a></p>
   </div>
 
   <div class="block">
@@ -405,6 +432,16 @@ function renderPub(p, d) {
       <span class="who">${esc(x.name)}</span>${x.owner ? ' <span class="pill green">Works here</span>' : ''}
       <div class="muted small">${[x.where, `${x.pct}%`, new Date(x.at * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })].filter(Boolean).map(esc).join(' · ')}</div>
       <div>${esc(x.comment)}</div></div></div>`).join('') : '<p class="muted small">No comments yet.</p>'}
+  </div>
+
+  <div class="block is-right">
+    <h3>Is this right?</h3>
+    ${d.myFlag ? `<p class="small" style="margin:0">You said: <b>${esc((FLAGS.find(([k]) => k === d.myFlag) || [, d.myFlag])[1])}</b>. Thanks, it'll be checked. <button class="linkish small" id="unflag">Take it back</button></p>`
+      : u && u.verified ? `<p class="small muted" style="margin:0 0 8px">Closed down, or not really an Irish pub? Tell us. When 3 people say so, it comes off the map until it's checked.</p>
+      <form id="flag-form"><div class="filter-row">${FLAGS.map(([k, l]) => `<label class="check-inline"><input type="radio" name="reason" value="${k}" required> ${l}</label>`).join('')}</div>
+      <input name="note" maxlength="300" placeholder="What's wrong? (needed for 'something else')" style="margin-top:6px">
+      <div class="form-actions"><button class="btn small ghost-dark" type="submit">Send</button><span class="small" id="flag-out"></span></div></form>`
+      : signin('report a closed or wrong pub')}
   </div>`;
 
   $('back').onclick = () => { history.pushState(null, '', '/track/'); state.selected = null; drawMarkers(); document.title = 'Craic Track · Irish pubs, rated and tracked'; setTab(lastListTab); if (mobile()) window.scrollTo(0, listScroll); };
@@ -423,6 +460,28 @@ function renderPub(p, d) {
   });
 
   $('add-gig')?.addEventListener('click', () => gigForm(p.id));
+  $('add-weekly')?.addEventListener('click', () => $('weekly-form').classList.toggle('hidden'));
+  $('weekly-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    try { await api(`pubs/${encodeURIComponent(p.id)}/regulars`, { method: 'POST', body: { ...f, dow: +f.dow } }); state.weekly = {}; await refresh(p.id); }
+    catch (err) { $('weekly-out').textContent = err.message; $('weekly-out').className = 'small msg err'; }
+  });
+  $('sport-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { await api(`pubs/${encodeURIComponent(p.id)}/sports`, { method: 'POST', body: { sport: e.target.elements.sport.value } }); state.match = null; await refresh(p.id); }
+    catch (err) { $('sport-out').textContent = err.message; }
+  });
+  $('flag-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    try { await api(`pubs/${encodeURIComponent(p.id)}/flag`, { method: 'POST', body: f }); await refresh(p.id); }
+    catch (err) { $('flag-out').textContent = err.message; $('flag-out').className = 'small msg err'; }
+  });
+  $('unflag')?.addEventListener('click', async () => {
+    try { await api(`pubs/${encodeURIComponent(p.id)}/flag`, { method: 'POST', body: { reason: null } }); await refresh(p.id); }
+    catch (err) { alert(err.message); }
+  });
 
   const pf = $('photo-form');
   pf?.elements.file.addEventListener('change', async (e) => {
@@ -493,6 +552,13 @@ $('p-pub').addEventListener('click', async (e) => {
     catch (err) { alert(err.message); }
     return;
   }
+  const us = e.target.closest('[data-unsport]');
+  if (us) {
+    try { await api(`pubs/${encodeURIComponent(state.selected)}/sports`, { method: 'POST', body: { sport: us.dataset.unsport, remove: true } }); state.match = null; await refresh(state.selected); }
+    catch (err) { alert(err.message); }
+    return;
+  }
+  if (await regularAction(e, () => refresh(state.selected))) return;
   if (await gigAction(e, () => refresh(state.selected))) return;
   const b = e.target.closest('[data-del]');
   if (!b || !confirm('Delete this visit?')) return;
@@ -522,6 +588,35 @@ async function loadGoing() {
   if (!state.user || state.going) return;
   try { const d = await api('going'); state.going = { mine: new Set(d.mine), friends: d.friends || {} }; } catch { state.going = { mine: new Set(), friends: {} }; }
 }
+/* ---------- weekly nights ---------- */
+function regularHtml(r, u, showPub = false) {
+  const p = state.byId.get(r.pubId);
+  const checked = Math.round((Date.now() / 1000 - r.checked) / 86400);
+  return `<div class="regular" data-reg="${r.id}">
+    <div class="when"><b>${showPub ? '' : 'Every '}${esc(r.day)}</b>${r.time ? ` · ${esc(timeLabel(r.time))}` : ''}</div>
+    <div class="what"><b>${esc(r.title)}</b>${r.title !== KINDS[r.kind] ? ` <span class="pill">${esc(KINDS[r.kind] || r.kind)}</span>` : ''}${r.fromPub ? ' <span class="pill green">From the pub</span>' : ''}
+      ${showPub && p ? `<div class="small"><button class="linkish" data-open="${esc(p.id)}">${esc(p.name)}</button>${p.town ? ` <span class="muted">· ${esc(p.town)}</span>` : ''}</div>` : ''}
+      ${r.details ? `<div class="small muted">${esc(r.details)}</div>` : ''}
+      <div class="small muted">${checked < 2 ? 'Checked this week' : checked < 45 ? `Last said to be on ${checked} days ago` : `Not checked for ${Math.round(checked / 30)} months`}${u && u.verified ? ` · <button class="linkish" data-reg-act="still">Still on</button> · <button class="linkish" data-reg-act="gone">Not on any more</button>${r.canDelete ? ' · <button class="linkish" data-reg-act="delete">Delete</button>' : ''}` : ''}</div>
+    </div></div>`;
+}
+async function regularAction(e, after) {
+  const o = e.target.closest('[data-open]');
+  if (o) { openPub(o.dataset.open); return true; }
+  const b = e.target.closest('[data-reg-act]');
+  if (!b) return false;
+  const id = b.closest('[data-reg]').dataset.reg;
+  const act = b.dataset.regAct;
+  if (act === 'delete' && !confirm('Delete this weekly night?')) return true;
+  try {
+    const r = act === 'delete' ? await api(`regulars/${id}`, { method: 'DELETE' }) : await api(`regulars/${id}/${act}`, { method: 'POST', body: {} });
+    toast(act === 'still' ? 'Thanks, marked as still on.' : r.removed ? 'Taken off.' : 'Thanks. Once a few people say so, it comes off.');
+    state.weekly = {};
+    await after();
+  } catch (err) { alert(err.message); }
+  return true;
+}
+
 function gigHtml(e, showPub = true) {
   const p = state.byId.get(e.pubId);
   const bits = [showPub ? null : dayLabel(e.day), timeLabel(e.time), KINDS[e.kind]].filter(Boolean).map(esc).join(' · ');
@@ -717,8 +812,10 @@ function toast(text) {
 /* ---------- live music tab ---------- */
 const GIG_KINDS = [['allmusic', 'All live music'], ['music', 'Bands and singers'], ['trad', 'Trad sessions'], ['dj', 'DJs'], ['everything', 'Everything on (quiz, sport…)']];
 const MODE_TABS = () => `<div class="seg" role="tablist" aria-label="Which gigs">
-  <button role="tab" data-mode="tour" aria-selected="${state.gigMode === 'tour'}">Irish acts on tour</button>
-  <button role="tab" data-mode="pubs" aria-selected="${state.gigMode === 'pubs'}">In the pubs</button></div>`;
+  <button role="tab" data-mode="tour" aria-selected="${state.gigMode === 'tour'}">On tour</button>
+  <button role="tab" data-mode="pubs" aria-selected="${state.gigMode === 'pubs'}">In the pubs</button>
+  <button role="tab" data-mode="weekly" aria-selected="${state.gigMode === 'weekly'}">Every week</button>
+  <button role="tab" data-mode="match" aria-selected="${state.gigMode === 'match'}">The match</button></div>`;
 $('p-gigs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-mode]');
   if (b) { state.gigMode = b.dataset.mode; renderGigs(); }
@@ -798,6 +895,8 @@ const tourNorm = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
 async function renderGigs() {
   const el = $('p-gigs');
   if (state.gigMode === 'tour') return renderTours(el);
+  if (state.gigMode === 'weekly') return renderWeekly(el);
+  if (state.gigMode === 'match') return renderMatch(el);
   const u = state.user;
   await loadGoing();
   if (!state.gigs) {
@@ -830,7 +929,69 @@ async function renderGigs() {
   $('ga').onchange = (e) => { state.gigArea = e.target.value; renderGigs(); };
   $('gig-add')?.addEventListener('click', () => gigForm());
 }
-$('p-gigs').addEventListener('click', (e) => gigAction(e, async () => { state.gigs = null; await loadStats(); renderGigs(); }));
+$('p-gigs').addEventListener('click', async (e) => {
+  if (await regularAction(e, async () => { state.match = null; renderGigs(); })) return;
+  gigAction(e, async () => { state.gigs = null; state.match = null; await loadStats(); renderGigs(); });
+});
+
+/* ---------- every week: trad sessions, quizzes ---------- */
+async function renderWeekly(el) {
+  const u = state.user;
+  const kind = state.weeklyKind;
+  if (!state.weekly[kind]) {
+    el.innerHTML = `<div class="gigs-page">${MODE_TABS()}<p class="muted">Loading…</p></div>`;
+    try { state.weekly[kind] = (await api(`sessions?kind=${kind}`)).sessions; } catch (err) { el.innerHTML = `<div class="gigs-page">${MODE_TABS()}<div class="msg err">${esc(err.message)}</div></div>`; return; }
+  }
+  const list = state.weekly[kind].filter((r) => { const p = state.byId.get(r.pubId); return p && inRegion(p, state.weeklyArea); });
+  const byDay = DAYS.map((d, i) => [d, list.filter((r) => r.dow === i)]).filter(([, rs]) => rs.length);
+  // today first
+  const todayDow = (new Date().getDay() + 6) % 7;
+  byDay.sort((a, b) => ((DAYS.indexOf(a[0]) - todayDow + 7) % 7) - ((DAYS.indexOf(b[0]) - todayDow + 7) % 7));
+  el.innerHTML = `<div class="gigs-page">${MODE_TABS()}
+    <p class="small muted" style="margin:10px 0">The same night every week: trad sessions, quizzes and more. Anyone can add one from a pub's page, and say if it's still on.</p>
+    <div class="filter-row">
+      <select id="wk" aria-label="What">${['trad', 'music', 'quiz', 'sport', 'comedy', 'dj', 'other'].map((k) => `<option value="${k}"${k === kind ? ' selected' : ''}>${k === 'trad' ? 'Trad sessions' : KINDS[k]}</option>`).join('')}</select>
+      <select id="wa" aria-label="Area">${regionOptions(state.weeklyArea)}</select>
+    </div>
+    ${byDay.length ? byDay.map(([d, rs]) => `<h4 class="day">${DAYS.indexOf(d) === todayDow ? 'Tonight' : d}</h4><div class="regulars">${rs.map((r) => regularHtml(r, u, true)).join('')}</div>`).join('')
+      : `<div class="empty"><p><b>None listed${state.weeklyArea !== 'all' ? ' here' : ''} yet.</b></p><p class="small muted">Know a pub with a regular ${kind === 'trad' ? 'session' : 'night'}? Open the pub and tap "Add a weekly night".</p></div>`}
+  </div>`;
+  $('wk').onchange = (e) => { state.weeklyKind = e.target.value; renderGigs(); };
+  $('wa').onchange = (e) => { state.weeklyArea = e.target.value; renderGigs(); };
+}
+
+/* ---------- where's the match on? ---------- */
+async function renderMatch(el) {
+  if (!state.match) {
+    el.innerHTML = `<div class="gigs-page">${MODE_TABS()}<p class="muted">Loading…</p></div>`;
+    try { state.match = await api('match'); } catch (err) { el.innerHTML = `<div class="gigs-page">${MODE_TABS()}<div class="msg err">${esc(err.message)}</div></div>`; return; }
+  }
+  const m = state.match;
+  const sport = state.matchSport;
+  const inArea = (id) => { const p = state.byId.get(id); return p && !state.hidden.has(id) && inRegion(p, state.matchArea); };
+  const events = m.events.filter((e) => inArea(e.pubId));
+  const weekly = m.weekly.filter((r) => inArea(r.pubId));
+  const pubs = Object.entries(m.pubs).filter(([id, sp]) => inArea(id) && (sport === 'all' || sp.includes(sport)))
+    .map(([id, sp]) => [state.byId.get(id), sp]).sort((a, b) => a[0].name.localeCompare(b[0].name));
+  const days = [];
+  for (const e of events) { if (!days.length || days[days.length - 1][0] !== e.day) days.push([e.day, []]); days[days.length - 1][1].push(e); }
+  el.innerHTML = `<div class="gigs-page">${MODE_TABS()}
+    <p class="small muted" style="margin:10px 0">Where's the match on? Big games the pubs are showing, and the pubs that show each sport. Pubs and regulars add them from the pub's page.</p>
+    <div class="filter-row">
+      <select id="ms" aria-label="Sport"><option value="all">Any sport</option>${Object.entries(m.sports).map(([k, l]) => `<option value="${k}"${k === sport ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
+      <select id="ma" aria-label="Area">${regionOptions(state.matchArea)}</select>
+    </div>
+    <h3 style="margin-top:14px">Coming up</h3>
+    ${days.length ? days.map(([day, es]) => `<h4 class="day">${esc(dayLabel(day))}</h4><div class="gigs">${es.map((e) => gigHtml(e)).join('')}</div>`).join('') : '<p class="muted small">No matches listed here yet.</p>'}
+    ${weekly.length ? `<h3 style="margin-top:14px">Every week</h3><div class="regulars">${weekly.map((r) => regularHtml(r, state.user, true)).join('')}</div>` : ''}
+    <h3 style="margin-top:14px">Pubs that show ${sport === 'all' ? 'the sport' : esc(m.sports[sport])}</h3>
+    ${pubs.length ? `<ul class="list">${pubs.map(([p, sp]) => `<li tabindex="0" data-id="${esc(p.id)}"><div class="pin">${icon('pint')}</div><div class="main"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.town || '')}</div><div class="tag">${sp.map((k) => esc(m.sports[k] || k)).join(' · ')}</div></div></li>`).join('')}</ul>`
+      : '<p class="muted small">None listed here yet. Open a pub and add the sport it shows.</p>'}
+  </div>`;
+  $('ms').onchange = (e) => { state.matchSport = e.target.value; renderGigs(); };
+  $('ma').onchange = (e) => { state.matchArea = e.target.value; renderGigs(); };
+  el.querySelector('.list')?.addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openPub(li.dataset.id); });
+}
 
 /* ---------- my pubs ---------- */
 async function renderMine() {
@@ -876,7 +1037,7 @@ async function renderMine() {
 
 /* ---------- start ---------- */
 async function loadStats() {
-  try { state.stats = (await api('pubs')).pubs || {}; } catch { state.stats = {}; }
+  try { const r = await api('pubs'); state.stats = r.pubs || {}; state.hidden = new Set(r.hidden || []); } catch { state.stats = {}; }
   drawMarkers();
   renderList();
 }
@@ -900,7 +1061,9 @@ window.addEventListener('popstate', () => {
   state.user = user;
   state.drinks = drinks;
   drawFilters();
-  if (new URLSearchParams(location.search).get('tab') === 'music') setTab('gigs');
+  const tabParam = new URLSearchParams(location.search).get('tab');
+  if (tabParam === 'match' || tabParam === 'weekly') state.gigMode = tabParam;
+  if (['music', 'match', 'weekly'].includes(tabParam)) setTab('gigs');
   for (const p of pubs) state.byId.set(p.id, p);
   await loadStats();
   fitRegion();
