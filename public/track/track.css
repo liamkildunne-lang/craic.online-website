@@ -227,3 +227,4 @@ ul.suggest { padding: 0; }
 .is-right .filter-row { flex-wrap: wrap; gap: 4px 14px; }
 .pubs-more { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 8px 14px 0; }
 .pubs-more a { font-weight: 700; }
+.share-block .share-row { margin: 0; }

@@ -25,6 +25,7 @@
       <div class="tabs admin-tabs" role="tablist">
         <button role="tab" data-tab="users" aria-selected="true">Sign-ups</button>
         <button role="tab" data-tab="emails" aria-selected="false">Send an email</button>
+        <button role="tab" data-tab="news" aria-selected="false">News</button>
         <button role="tab" data-tab="reports" aria-selected="false">Pub reports <span id="r-count" class="pill hidden"></span></button>
         <button role="tab" data-tab="audit" aria-selected="false">Audit log</button>
         <button role="tab" data-tab="pages" aria-selected="false">Edit pages</button>
@@ -77,6 +78,34 @@
         <p class="small muted">Sign-ups, sign-ins, account changes and everything done by the admin account. Kept for 12 months.</p>
         <div class="table-wrap"><table class="admin-table" id="a-table"></table></div>
         <div class="form-actions"><button class="btn ghost small hidden" id="a-more" type="button">Show older</button></div>
+      </section>
+
+      <section id="tab-news" class="card hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <h2 style="margin:0">News</h2>
+          <div><a class="linkish small" href="/news/" target="_blank" rel="noopener">See the news page</a> <button class="btn small green" type="button" id="n-new">New post</button></div>
+        </div>
+        <form id="n-form" class="hidden" novalidate style="margin-top:14px">
+          <input type="hidden" name="id">
+          <label for="n-title">Title</label>
+          <input id="n-title" name="title" maxlength="120" placeholder="e.g. 8,000 Irish pubs now on Craic Track">
+          <label for="n-summary">Short summary <span class="muted small">(shown in the list and when the link is shared)</span></label>
+          <input id="n-summary" name="summary" maxlength="300" placeholder="One or two sentences">
+          <label for="n-body">The post</label>
+          <textarea id="n-body" name="body" maxlength="50000" style="min-height:280px" placeholder="Write here. Leave a blank line between paragraphs."></textarea>
+          <p class="small muted" style="margin:4px 0 12px">Leave a blank line for a new paragraph. <b>## </b>at the start of a line makes a heading, <b>- </b>a list, <b>&gt; </b>a quote. <b>**words**</b> makes them bold. Links: paste them in, or write [the words](https://the-link).</p>
+          <label for="n-image">Picture <span class="muted small">(optional; shows at the top and when the link is shared)</span></label>
+          <div id="n-image-now" class="small muted"></div>
+          <input id="n-image" type="file" accept="image/*">
+          <label class="check" style="margin-top:12px"><input type="checkbox" name="published" id="n-pub"> Published (everyone can see it)</label>
+          <div class="form-actions">
+            <button class="btn green" type="submit">Save</button>
+            <button class="btn ghost small" type="button" id="n-cancel">Close</button>
+            <a class="linkish small hidden" id="n-view" target="_blank" rel="noopener">Open the post</a>
+          </div>
+          <p id="n-msg" class="msg hidden"></p>
+        </form>
+        <div id="n-list" style="margin-top:14px"><p class="muted">Loading…</p></div>
       </section>
 
       <section id="tab-reports" class="card hidden">

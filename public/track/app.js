@@ -1,6 +1,7 @@
 // Craic Track on the web: the map, the pub list, pub pages with ratings / Craic Bar / visits, and "My pubs".
 import { api, me, esc, avatarHtml } from '/js/common.js';
 import { loadCountries, currency, currencyCode, symbolFor, money } from '/js/currency.js';
+import { shareHtml, wireShare } from '/js/share.js';
 const icon = (n) => `<svg class="i" aria-hidden="true"><use href="/img/icons.svg#${n}"/></svg>`;
 
 const MAX_CRAIC = 90;
@@ -307,6 +308,7 @@ function top(p, cover = null, canManage = false) {
     !p.retired && `<a href="/crawl/?start=${encodeURIComponent(p.id)}">Plan a crawl from here</a>`,
   ].filter(Boolean).join('');
   const thumb = cover || (state.stats[p.id]?.cover ? { thumb: state.stats[p.id].cover } : null);
+  const share = p.retired ? '' : `<div class="block share-block">${shareHtml(`${location.origin}/track/?pub=${encodeURIComponent(p.id)}`, `${p.name}${p.town ? ', ' + p.town : ''} on Craic Track`)}</div>`;
   return `<div class="top${thumb || canManage ? ' has-cover' : ''}">
     <button class="back" id="back">← Back</button>
     ${thumb ? `<button class="cover" id="cover" aria-label="Open the main photo"><img src="${esc(thumb.full || thumb.thumb)}" alt=""></button>`
@@ -314,7 +316,7 @@ function top(p, cover = null, canManage = false) {
     <h2>${esc(p.name)}</h2>
     <div class="addr">${esc(p.address || p.town)}</div>
   </div>
-  <div class="block links">${links}</div>`;
+  <div class="block links">${links}</div>${share}`;
 }
 function renderPub(p, d) {
   const u = state.user;
@@ -444,6 +446,7 @@ function renderPub(p, d) {
       : signin('report a closed or wrong pub')}
   </div>`;
 
+  wireShare($('p-pub'));
   $('back').onclick = () => { history.pushState(null, '', '/track/'); state.selected = null; drawMarkers(); document.title = 'Craic Track · Irish pubs, rated and tracked'; setTab(lastListTab); if (mobile()) window.scrollTo(0, listScroll); };
 
   $('craic-btns')?.addEventListener('click', async (e) => {

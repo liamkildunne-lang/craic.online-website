@@ -1,6 +1,7 @@
 // Pub crawls: pick the Irish pubs, put them in the shortest walking order, save, and share the link.
 // /crawl/ plans a new one, /crawl/?start={pubId} starts from a pub, /crawl/?c={code} shows a saved one.
 import { api, me, esc } from '/js/common.js';
+import { shareHtml, wireShare } from '/js/share.js';
 
 const $ = (id) => document.getElementById(id);
 const el = $('crawl');
@@ -103,14 +104,14 @@ function render() {
             : `<a class="btn green" href="/account/?next=${encodeURIComponent('/crawl/' + location.search)}">Sign in to save and share it</a>`}
           <span class="small" id="out"></span>
         </div>`
-      : `<div class="form-actions" style="margin-top:14px">
-          <button class="btn green" id="share">Share the crawl</button>
+      : `${shareHtml(crawl.link || location.href, `${crawl.name}: a pub crawl on Craic Track`)}
+        <div class="form-actions">
           ${crawl.mine ? '<button class="btn small" id="edit">Change it</button><button class="btn small ghost-dark" id="del">Delete</button>' : '<a class="btn small" href="/crawl/">Plan your own</a>'}
-        </div>
-        <div class="fr-link"><input id="link" readonly value="${esc(crawl.link || location.href)}" aria-label="Link to this crawl"></div>`}
+        </div>`}
     </section>`;
   drawMap();
   wire();
+  wireShare(el);
 }
 
 function search(text) {
@@ -156,12 +157,6 @@ function wire() {
     if (t.id === 'del') {
       if (!confirm('Delete this crawl? The link will stop working.')) return;
       try { await api(`crawls/${crawl.code}`, { method: 'DELETE' }); location.href = '/crawl/'; } catch (err) { alert(err.message); }
-      return;
-    }
-    if (t.id === 'share') {
-      const link = crawl.link || location.href;
-      if (navigator.share) { navigator.share({ title: crawl.name, text: `${crawl.name}: a pub crawl on Craic Track`, url: link }).catch(() => {}); return; }
-      try { await navigator.clipboard.writeText(link); t.textContent = 'Link copied'; } catch { $('link').select(); }
       return;
     }
     if (t.id === 'save') {

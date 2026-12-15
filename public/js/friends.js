@@ -6,6 +6,7 @@ const gate = $('gate');
 const dash = $('dash');
 const params = new URLSearchParams(location.search);
 const addCode = params.get('add');
+let me_ = null;
 const day = (d) => new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 
 function feedItem(x) {
@@ -24,13 +25,15 @@ async function draw() {
 
     ${d.incoming.length ? `<section class="card pp-block"><h2>Want to be your friend</h2><ul class="fr-list">${d.incoming.map((f) => `
       <li>${avatarHtml(f)}<div class="fr-name"><b>${esc(f.name)}</b>${f.town ? `<div class="muted small">${esc(f.town)}</div>` : ''}</div>
-      <button class="btn green small" data-accept="${f.id}">Yes</button><button class="btn ghost small" data-remove="${f.id}">No</button></li>`).join('')}</ul></section>` : ''}
+      <button class="btn green small" data-accept="${f.id}">Yes</button><button class="btn ghost small" data-remove="${f.id}">No</button><button class="linkish small" data-block="${f.id}" data-name="${esc(f.name)}">Block</button></li>`).join('')}</ul>
+      <p class="muted small">Only say yes to people you know. If you say no, they aren't told.</p></section>` : ''}
 
     <section class="card pp-block">
       <h2>Add a friend</h2>
-      <p>Send them your link. When they open it and say yes, you're friends.</p>
+      <p>Send your link to people you know. Opening it sends you a request, and nobody is your friend until you say yes.</p>
       <div class="fr-link"><input id="fr-link" readonly value="${esc(d.link)}" aria-label="Your friend link"><button class="btn small" id="fr-copy">Copy</button></div>
-      <form id="fr-email" class="fr-link" novalidate><input type="email" name="email" placeholder="Or their email address" aria-label="Their email address" required><button class="btn green small">Send request</button></form>
+      <p class="small muted" style="margin:6px 0 0">Shared it somewhere you shouldn't have? <button class="linkish" id="fr-reset">Get a new link</button> and the old one stops working.</p>
+      ${me_ && !me_.verified ? '<p class="small muted">Confirm your email address to send friend requests.</p>' : `<form id="fr-email" class="fr-link" novalidate><input type="email" name="email" placeholder="Or their email address" aria-label="Their email address" required><button class="btn green small">Send request</button></form>`}
       <p id="fr-msg" class="msg hidden"></p>
       ${d.outgoing.length ? `<p class="muted small">Waiting for: ${d.outgoing.map((f) => `${esc(f.name)} <button class="linkish" data-remove="${f.id}">cancel</button>`).join(', ')}</p>` : ''}
     </section>
@@ -39,7 +42,7 @@ async function draw() {
       <h2>Your friends</h2>
       ${d.friends.length ? `<ul class="fr-list">${d.friends.map((f) => `
         <li>${avatarHtml(f)}<div class="fr-name"><b>${esc(f.name)}</b>${f.town ? `<div class="muted small">${esc(f.town)}</div>` : ''}</div>
-        <a class="btn small" href="/passport/?u=${f.id}">Passport</a><button class="linkish small" data-remove="${f.id}" data-name="${esc(f.name)}">Remove</button></li>`).join('')}</ul>`
+        <a class="btn small" href="/passport/?u=${f.id}">Passport</a><button class="linkish small" data-remove="${f.id}" data-name="${esc(f.name)}">Remove</button><button class="linkish small" data-block="${f.id}" data-name="${esc(f.name)}">Block</button></li>`).join('')}</ul>`
         : '<p class="muted">No friends on here yet. Send someone your link.</p>'}
     </section>
 
@@ -47,14 +50,21 @@ async function draw() {
       <h2>Lately</h2>
       ${d.feed.length ? `<ul class="pp-list">${d.feed.map((x) => `<li><div class="pp-date">${esc(day(x.day))}</div><div>${feedItem(x)}</div></li>`).join('')}</ul>`
         : '<p class="muted">When your friends visit Irish pubs or say they\'re going to a gig, it shows here.</p>'}
-    </section>`;
+    </section>
+
+    ${d.blocked.length ? `<section class="card pp-block"><h2>Blocked</h2><p class="muted small">They can't send you friend requests, and they aren't told.</p><ul class="fr-list">${d.blocked.map((f) => `
+      <li>${avatarHtml(f)}<div class="fr-name"><b>${esc(f.name)}</b></div><button class="btn small" data-unblock="${f.id}">Unblock</button></li>`).join('')}</ul></section>` : ''}`;
   gate.classList.add('hidden');
   dash.classList.remove('hidden');
 
   $('fr-copy').onclick = async () => {
     try { await navigator.clipboard.writeText(d.link); $('fr-copy').textContent = 'Copied'; } catch { $('fr-link').select(); }
   };
-  $('fr-email').onsubmit = async (e) => {
+  $('fr-reset').onclick = async () => {
+    if (!confirm('Get a new friend link? Your old link will stop working. Friends you already have stay your friends.')) return;
+    try { await api('friends/reset-link', { method: 'POST' }); await draw(); } catch (err) { alert(err.message); }
+  };
+  if ($('fr-email')) $('fr-email').onsubmit = async (e) => {
     e.preventDefault();
     const email = e.target.email.value.trim();
     try {
@@ -68,8 +78,14 @@ async function draw() {
 dash.addEventListener('click', async (e) => {
   const acc = e.target.closest('[data-accept]');
   const rem = e.target.closest('[data-remove]');
+  const blk = e.target.closest('[data-block]');
+  const unb = e.target.closest('[data-unblock]');
   try {
-    if (acc) await api(`friends/${acc.dataset.accept}/accept`, { method: 'POST' });
+    if (blk) {
+      if (!confirm(`Block ${blk.dataset.name}? You won't be friends, and they won't be able to send you requests. They aren't told.`)) return;
+      await api(`friends/${blk.dataset.block}/block`, { method: 'POST' });
+    } else if (unb) await api(`friends/${unb.dataset.unblock}/block`, { method: 'DELETE' });
+    else if (acc) await api(`friends/${acc.dataset.accept}/accept`, { method: 'POST' });
     else if (rem) {
       if (rem.dataset.name && !confirm(`Stop being friends with ${rem.dataset.name}?`)) return;
       await api(`friends/${rem.dataset.remove}`, { method: 'DELETE' });
@@ -87,12 +103,13 @@ async function offer() {
   if (w.self) return '<section class="card pp-block"><p>This is your own friend link. Send it to your friends.</p></section>';
   if (w.friends) return `<section class="card pp-block"><p>You and ${esc(w.user.name)} are already friends. <a href="/passport/?u=${w.user.id}">See their passport</a>.</p></section>`;
   return `<section class="card pp-block fr-offer">${avatarHtml(w.user, 'lg')}<div><h2>Be friends with ${esc(w.user.name)}?</h2>
-    <p class="muted">You'll see each other's pub passports, the pubs you've been to lately and the gigs you're going to.</p>
+    <p class="muted">You'll see each other's pub passports, the pubs you've been to lately and the gigs you're going to. ${esc(w.user.name)} has to say yes too. Only do this if you know them.</p>
     <button class="btn green" id="fr-yes">Yes, add ${esc(w.user.name)}</button> <a class="btn ghost" href="/friends/">Not now</a><p id="fr-offer-msg" class="msg hidden"></p></div></section>`;
 }
 
 (async () => {
   const u = await me();
+  me_ = u;
   if (!u) {
     const next = '/friends/' + (addCode ? '?add=' + encodeURIComponent(addCode) : '');
     gate.innerHTML = `<div class="card"><h1>Friends</h1><p>${addCode ? 'Someone wants to be your friend on Craic Track. Sign in or make an account to say yes.' : 'See where your friends have been, the gigs they\'re going to and their pub passports.'}</p>

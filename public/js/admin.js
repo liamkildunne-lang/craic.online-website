@@ -30,9 +30,12 @@ function start() {
       if (t.dataset.tab === 'audit' && !auditLoaded) loadAudit();
       if (t.dataset.tab === 'emails') loadEmails();
       if (t.dataset.tab === 'reports') loadReports();
+      if (t.dataset.tab === 'news') loadNews();
     });
   }
   if (location.hash === '#reports') document.querySelector('.admin-tabs [data-tab="reports"]').click();
+  if (location.hash === '#news') document.querySelector('.admin-tabs [data-tab="news"]').click();
+  wireNews();
   loadReports();
 
   /* ----- sign-ups ----- */
@@ -200,5 +203,81 @@ async function loadReports() {
     if (b.dataset.act === 'remove' && !confirm('Take this pub off the map for good? (You can put it back later.)')) return;
     try { await api('admin/flags', { method: 'POST', body: { pubId, action: b.dataset.act } }); loadReports(); }
     catch (err) { alert(err.message); }
+  };
+}
+
+/* ----- news: write, publish and change posts ----- */
+let newsPosts = [];
+async function loadNews() {
+  const el = $('n-list');
+  try { newsPosts = (await api('admin/news')).posts; } catch (err) { el.innerHTML = `<p class="msg err">${esc(err.message)}</p>`; return; }
+  el.innerHTML = newsPosts.length ? `<div class="table-wrap"><table class="admin-table"><thead><tr><th>Post</th><th>Status</th><th></th></tr></thead><tbody>${newsPosts.map((p) => `<tr>
+      <td><b>${esc(p.title)}</b>${p.summary ? `<div class="small muted">${esc(p.summary)}</div>` : ''}</td>
+      <td>${p.published ? `<span class="pill green">Published ${day(p.published)}</span>` : '<span class="pill">Draft</span>'}</td>
+      <td style="white-space:nowrap"><button class="linkish small" data-edit="${p.id}">Change</button> · <a class="small" href="${esc(p.url)}" target="_blank" rel="noopener">Open</a> · <button class="linkish small" data-del="${p.id}">Delete</button></td></tr>`).join('')}</tbody></table></div>`
+    : '<p class="muted">No posts yet. Click "New post" to write the first one.</p>';
+}
+function editPost(p) {
+  const f = $('n-form');
+  f.classList.remove('hidden');
+  f.elements.id.value = p?.id || '';
+  f.elements.title.value = p?.title || '';
+  f.elements.summary.value = p?.summary || '';
+  f.elements.body.value = p?.body || '';
+  f.elements.published.checked = !!p?.published;
+  $('n-image').value = '';
+  $('n-image-now').innerHTML = p?.thumb ? `<img src="${esc(p.thumb)}" alt="" style="height:70px;border-radius:8px;vertical-align:middle"> <button class="linkish" type="button" id="n-img-del">Take the picture off</button>` : '';
+  $('n-view').classList.toggle('hidden', !p);
+  if (p) $('n-view').href = p.url;
+  $('n-msg').classList.add('hidden');
+  f.scrollIntoView({ behavior: 'smooth' });
+  $('n-img-del')?.addEventListener('click', async () => {
+    try { const r = await uploadNewsImage(p.id, null); editPost(r.post); loadNews(); } catch (err) { showMsg($('n-msg'), err.message); }
+  });
+}
+async function uploadNewsImage(id, file) {
+  let blob = new Blob([]);
+  if (file) {
+    let src;
+    try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+    catch { throw new Error('That picture couldn\'t be opened. Try a JPG or PNG.'); }
+    const k = Math.min(1, 2000 / Math.max(src.width, src.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
+  }
+  const res = await fetch(`/api/admin/news/${id}/image`, { method: 'POST', credentials: 'same-origin', headers: { 'X-Craic': '1', 'Content-Type': 'image/jpeg' }, body: blob });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'The picture didn\'t upload. Try again.');
+  return data;
+}
+function wireNews() {
+  $('n-new').onclick = () => editPost(null);
+  $('n-cancel').onclick = () => $('n-form').classList.add('hidden');
+  $('n-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target.elements;
+    const btn = e.target.querySelector('[type=submit]');
+    btn.disabled = true;
+    try {
+      let { post } = await api('admin/news', { method: 'POST', body: { id: +f.id.value || 0, title: f.title.value, summary: f.summary.value, body: f.body.value, published: f.published.checked } });
+      const file = $('n-image').files[0];
+      if (file) post = (await uploadNewsImage(post.id, file)).post;
+      editPost(post);
+      showMsg($('n-msg'), post.published ? 'Saved and published.' : 'Saved as a draft. Tick "Published" when it\'s ready.', true);
+      loadNews();
+    } catch (err) { showMsg($('n-msg'), err.message); }
+    btn.disabled = false;
+  };
+  $('n-list').onclick = async (e) => {
+    const ed = e.target.closest('[data-edit]');
+    const del = e.target.closest('[data-del]');
+    if (ed) editPost(newsPosts.find((p) => p.id === +ed.dataset.edit));
+    if (del) {
+      const p = newsPosts.find((x) => x.id === +del.dataset.del);
+      if (!confirm(`Delete "${p.title}"? This can't be undone.`)) return;
+      try { await api(`admin/news/${p.id}`, { method: 'DELETE' }); $('n-form').classList.add('hidden'); loadNews(); } catch (err) { alert(err.message); }
+    }
   };
 }

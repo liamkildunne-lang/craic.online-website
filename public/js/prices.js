@@ -2,6 +2,7 @@
 import { api, esc } from '/js/common.js';
 import { money } from '/js/currency.js';
 import { loadAreaNames } from '/js/areas.js';
+import { shareHtml, wireShare } from '/js/share.js';
 
 const $ = (id) => document.getElementById(id);
 const el = $('league');
@@ -52,8 +53,10 @@ function render(d) {
     <section class="card pp-block"><h2>Cheapest pints</h2><ul class="pp-list">${here.slice(0, 10).map(li).join('')}</ul></section>
     ${here.length > 10 ? `<section class="card pp-block"><h2>Dearest pints</h2><ul class="pp-list">${here.slice(-5).reverse().map((r, i) => li(r, here.length - 1 - i)).join('')}</ul></section>` : ''}
     ${townRows.length > 1 ? `<section class="card pp-block"><h2>By town</h2><ul class="pp-list">${townRows.map(([t, a, n]) => `<li><div style="flex:1"><b>${esc(t)}</b><div class="muted small">${n === 1 ? '1 pub' : n + ' pubs'}</div></div><b>${money(a, p0)}</b></li>`).join('')}</ul></section>` : ''}
-    ${areas.length > 1 ? `<section class="card pp-block"><h2>Every area</h2><ul class="pp-list">${areas.map(([k, rs]) => `<li><div style="flex:1"><button class="linkish" data-area="${esc(k)}"><b>${esc(names[k] || k)}</b></button><div class="muted small">${rs.length === 1 ? '1 pub' : rs.length + ' pubs'}</div></div><b>${money(avg(rs.map((r) => r.price)), rs[0].pub)}</b></li>`).join('')}</ul></section>` : ''}`;
+    ${areas.length > 1 ? `<section class="card pp-block"><h2>Every area</h2><ul class="pp-list">${areas.map(([k, rs]) => `<li><div style="flex:1"><button class="linkish" data-area="${esc(k)}"><b>${esc(names[k] || k)}</b></button><div class="muted small">${rs.length === 1 ? '1 pub' : rs.length + ' pubs'}</div></div><b>${money(avg(rs.map((r) => r.price)), rs[0].pub)}</b></li>`).join('')}</ul></section>` : ''}
+    ${shareHtml(`${location.origin}/prices/?drink=${encodeURIComponent(drink)}&area=${encodeURIComponent(area)}`, `What a pint of ${drink} costs in ${names[area] || area}`)}`;
   wire();
+  wireShare(el);
 }
 
 function pickers(d, areas) {

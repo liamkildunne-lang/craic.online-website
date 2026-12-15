@@ -7,6 +7,7 @@ require __DIR__ . '/../../app/tours.php';
 require __DIR__ . '/../../app/campaigns.php';
 require __DIR__ . '/../../app/social.php';
 require __DIR__ . '/../../app/extras.php';
+require __DIR__ . '/../../app/news.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -344,6 +345,13 @@ function use_token(string $t, string $kind): ?array
 }
 
 $method = $_SERVER['REQUEST_METHOD'];
+// /news/ and /news/{slug}/ are pages, made here so shared links show each post's title and picture (see deploy/nginx.conf)
+$uriPath = (string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if (preg_match('#^/news(/|$)#', $uriPath)) {
+    if ($method !== 'GET' && $method !== 'HEAD') { http_response_code(405); exit; }
+    news_page($uriPath);
+    exit;
+}
 $path = trim(preg_replace('#^/api#', '', parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)), '/');
 $parts = $path === '' ? [] : explode('/', $path);
 
@@ -1047,6 +1055,10 @@ try {
             out(league(trim((string)($_GET['drink'] ?? ''))));
         case 'crawls':
             crawls_route($method, $parts);
+        case 'news':
+            out(['posts' => news_list()]);
+        case 'news.rss':
+            news_rss();
 
         /* ----- Irish acts on tour (from Ticketmaster and Skiddle, refreshed daily by deploy/fetch-tours.php) ----- */
 
@@ -1221,6 +1233,7 @@ try {
         case 'admin':
             $u = need_admin();
             $sub = $parts[1] ?? '';
+            if ($sub === 'news') admin_news($u, $method, $parts);
             if ($sub === 'flags' && $method === 'GET') out(['pubs' => admin_flags()]);
             if ($sub === 'flags' && $method === 'POST') { admin_flag_decide($u, body()); out(['ok' => true]); }
             if ($sub === 'users' && $method === 'GET') {
@@ -1521,20 +1534,24 @@ try {
                 foreach ($rows as $r) {
                     $card = friend_card(['id' => $r['uid']] + $r);
                     if ($r['status'] === 'accepted') $friends[] = $card + ['since' => (int)($r['decided_at'] ?? $r['created_at'])];
-                    elseif ((int)$r['to_id'] === $uid) $incoming[] = $card + ['at' => (int)$r['created_at']];
+                    elseif ((int)$r['to_id'] === $uid) { if ($r['status'] === 'pending') $incoming[] = $card + ['at' => (int)$r['created_at']]; }
+                    // a request they said no to still looks like it's waiting, so they're never told
                     else $outgoing[] = $card + ['at' => (int)$r['created_at']];
                 }
+                $blocked = array_map('friend_card', q('SELECT u.id, u.name, u.avatar, u.town FROM blocks b JOIN users u ON u.id = b.blocked_id WHERE b.blocker_id = ? ORDER BY u.name COLLATE NOCASE', [$uid])->fetchAll());
                 out(['code' => $code, 'link' => rtrim(cfg('base_url'), '/') . '/friends/?add=' . $code,
-                    'friends' => $friends, 'incoming' => $incoming, 'outgoing' => $outgoing, 'feed' => friends_feed($uid)]);
+                    'friends' => $friends, 'incoming' => $incoming, 'outgoing' => $outgoing, 'blocked' => $blocked, 'feed' => friends_feed($uid)]);
             }
             if ($sub === 'code' && $method === 'GET' && isset($parts[2])) {
                 // GET /api/friends/code/{code} : whose add-me link this is
+                if (rate_limited('friend-code:' . $uid, 60, 3600)) fail('Too many tries. Try again later.', 429);
                 $who = q('SELECT id, name, avatar, town FROM users WHERE friend_code = ?', [(string)$parts[2]])->fetch();
                 if (!$who) fail('That friend link isn\'t right. Ask them to send it again.', 404);
                 out(['user' => friend_card($who), 'self' => (int)$who['id'] === $uid, 'friends' => are_friends($uid, (int)$who['id'])]);
             }
             if ($sub === '' && $method === 'POST') {
-                // POST /api/friends {code} or {email} : ask to be friends
+                // POST /api/friends {code} or {email} : ask to be friends (only once your email is confirmed)
+                $u = need_user(true);
                 $b = body();
                 if (rate_limited('friend-ask:' . $uid, 30, 86400)) fail('That\'s a lot of friend requests for one day. Try again tomorrow.', 429);
                 if (!empty($b['code'])) {
@@ -1550,15 +1567,36 @@ try {
                 if ($them && (int)$them['id'] !== $uid) friend_request($u, $them);
                 out(['ok' => true, 'result' => 'asked']);
             }
+            if ($sub === 'reset-link' && $method === 'POST') {
+                // POST /api/friends/reset-link : a new add-me link; the old one stops working
+                $code = reset_friend_code($uid);
+                audit('friend-link-reset', $u);
+                out(['code' => $code, 'link' => rtrim(cfg('base_url'), '/') . '/friends/?add=' . $code]);
+            }
             $other = (int)$sub;
+            if ($other && ($parts[2] ?? '') === 'block') {
+                // POST /api/friends/{id}/block : stop being friends (or say no) and stop them asking again; DELETE unblocks
+                if ($other === $uid || !q('SELECT 1 FROM users WHERE id = ?', [$other])->fetch()) fail('Not found.', 404);
+                if ($method === 'DELETE') { q('DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?', [$uid, $other]); out(['ok' => true]); }
+                if ($method !== 'POST') fail('Use POST.', 405);
+                // a request they'd sent stays looking like it's waiting, as with saying no; anything else between us goes
+                q("UPDATE friends SET status = 'declined', decided_at = ? WHERE from_id = ? AND to_id = ? AND status IN ('pending', 'declined')", [now(), $other, $uid]);
+                q("DELETE FROM friends WHERE ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)) AND status <> 'declined'", [$uid, $other, $other, $uid]);
+                q('DELETE FROM friends WHERE from_id = ? AND to_id = ?', [$uid, $other]);
+                q('INSERT OR REPLACE INTO blocks (blocker_id, blocked_id, at) VALUES (?, ?, ?)', [$uid, $other, now()]);
+                audit('user-blocked', $u, null, ['blocked' => $other]);
+                out(['ok' => true]);
+            }
             if ($other && $method === 'POST' && ($parts[2] ?? '') === 'accept') {
                 $n = q("UPDATE friends SET status = 'accepted', decided_at = ? WHERE from_id = ? AND to_id = ? AND status = 'pending'", [now(), $other, $uid])->rowCount();
                 if (!$n) fail('That friend request has gone.', 404);
                 out(['ok' => true]);
             }
             if ($other && $method === 'DELETE') {
-                // DELETE /api/friends/{id} : say no to a request, cancel mine, or stop being friends
-                q('DELETE FROM friends WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)', [$uid, $other, $other, $uid]);
+                // DELETE /api/friends/{id} : say no to a request, cancel mine, or stop being friends.
+                // Saying no is remembered (quietly), so they can't keep asking.
+                $n = q("UPDATE friends SET status = 'declined', decided_at = ? WHERE from_id = ? AND to_id = ? AND status = 'pending'", [now(), $other, $uid])->rowCount();
+                if (!$n) q('DELETE FROM friends WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)', [$uid, $other, $other, $uid]);
                 out(['ok' => true]);
             }
             fail('Not found.', 404);

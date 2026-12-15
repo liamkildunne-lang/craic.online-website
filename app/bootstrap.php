@@ -305,6 +305,29 @@ function migrate(PDO $pdo): void
             );
             CREATE INDEX IF NOT EXISTS crawls_user ON crawls(user_id);
         "),
+        11 => fn() => $pdo->exec("
+            -- people someone has blocked: they can't send them friend requests, and never find out
+            CREATE TABLE IF NOT EXISTS blocks (
+              blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              at         INTEGER NOT NULL,
+              PRIMARY KEY (blocker_id, blocked_id)
+            );
+            -- news and blog posts, written on the admin page
+            CREATE TABLE IF NOT EXISTS news_posts (
+              id           INTEGER PRIMARY KEY AUTOINCREMENT,
+              slug         TEXT NOT NULL UNIQUE,
+              title        TEXT NOT NULL,
+              summary      TEXT,
+              body         TEXT NOT NULL,
+              image        TEXT,
+              author_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+              published_at INTEGER,
+              created_at   INTEGER NOT NULL,
+              updated_at   INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS news_published ON news_posts(published_at);
+        "),
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;

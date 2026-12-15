@@ -163,18 +163,38 @@ function friend_card(array $u): array
     return ['id' => (int)$u['id'], 'name' => $u['name'], 'avatar' => avatar_url($u['avatar'] ?? null), 'town' => $u['town'] ?? null];
 }
 
-/** Ask to be friends (or accept, if they already asked). Returns 'sent', 'accepted' or 'already'. */
+function blocked_either(int $a, int $b): bool
+{
+    return (bool)q('SELECT 1 FROM blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)', [$a, $b, $b, $a])->fetch();
+}
+
+/** A new random code for someone's add-me link; the old link stops working. */
+function reset_friend_code(int $uid): string
+{
+    q('UPDATE users SET friend_code = NULL WHERE id = ?', [$uid]);
+    return friend_code($uid);
+}
+
+/**
+ * Ask to be friends. Nobody becomes friends until the other person says yes; the only shortcut is when
+ * they had already asked you (you've both said yes). Returns 'sent', 'accepted' or 'already'.
+ * If they've said no or blocked you, it still says 'sent' and nothing happens, so nobody can tell.
+ */
 function friend_request(array $me, array $them): string
 {
     $a = (int)$me['id'];
     $b = (int)$them['id'];
     if ($a === $b) fail('That\'s your own link. Send it to a friend instead.');
     if (are_friends($a, $b)) return 'already';
+    if (blocked_either($a, $b)) return 'sent';
     $theirs = q("SELECT 1 FROM friends WHERE from_id = ? AND to_id = ? AND status = 'pending'", [$b, $a])->fetch();
     if ($theirs) {
         q("UPDATE friends SET status = 'accepted', decided_at = ? WHERE from_id = ? AND to_id = ?", [now(), $b, $a]);
         return 'accepted';
     }
+    // I said no to them before, and now I'm asking: start again with my request to them.
+    q("DELETE FROM friends WHERE from_id = ? AND to_id = ? AND status = 'declined'", [$b, $a]);
+    // Already asked (waiting, or they said no): nothing new, no second email.
     if (q('SELECT 1 FROM friends WHERE from_id = ? AND to_id = ?', [$a, $b])->fetch()) return 'sent';
     q('INSERT INTO friends (from_id, to_id, status, created_at) VALUES (?, ?, \'pending\', ?)', [$a, $b, now()]);
     if (mail_ready() && !rate_limited('friend-mail:' . $b, 5, 86400)) {
