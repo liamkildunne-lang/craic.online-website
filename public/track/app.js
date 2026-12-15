@@ -169,13 +169,30 @@ function renderList() {
 $('list').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openPub(li.dataset.id); });
 $('list').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-id]'); if (li) openPub(li.dataset.id); } });
 
-const inRegion = (p, r) => r === 'all' || (r === 'europe' ? (p.region || '').startsWith('eu-') : p.region === r);
-// Area choices: Britain and Ireland, then the rest of Europe by country.
+// Area values: an area key, 'all', a continent ('c:Europe') or a country split into states ('n:United States').
+const ABROAD = new Map();
+function inRegion(p, r) {
+  if (r === 'all') return true;
+  if (r.startsWith('c:')) return ABROAD.get(p.region)?.continent === r.slice(2);
+  if (r.startsWith('n:')) return ABROAD.get(p.region)?.country === r.slice(2);
+  return p.region === r;
+}
+// Area choices: Britain and Ireland, then each continent by country, biggest first (the US then by state).
 function regionOptions(sel = null) {
-  const opt = (r) => `<option value="${r.key}"${r.key === sel ? ' selected' : ''}>${r.label}</option>`;
-  const home = REGIONS.filter((r) => !r.europe);
-  const europe = REGIONS.filter((r) => r.europe);
-  return home.map(opt).join('') + (europe.length ? `<optgroup label="Rest of Europe">${opt({ key: 'europe', label: 'All of Europe' })}${europe.map(opt).join('')}</optgroup>` : '');
+  const opt = (r) => `<option value="${esc(r.key)}"${r.key === sel ? ' selected' : ''}>${esc(r.label)}</option>`;
+  const abroad = [...ABROAD.values()];
+  let html = REGIONS.filter((r) => !ABROAD.has(r.key)).map(opt).join('');
+  for (const c of ['Europe', 'North America', 'South America', 'Asia', 'Africa', 'Oceania']) {
+    const inIt = abroad.filter((a) => a.continent === c);
+    if (!inIt.length) continue;
+    const split = [...new Set(inIt.filter((a) => a.country).map((a) => a.country))];
+    const items = [...inIt.filter((a) => !a.country).map((a) => ({ key: a.key, label: a.label, n: a.pubs })),
+      ...split.map((n) => ({ key: `n:${n}`, label: `${n} (all)`, n: inIt.filter((a) => a.country === n).reduce((t, a) => t + a.pubs, 0) }))]
+      .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
+    html += `<optgroup label="${esc(c)}">${opt({ key: `c:${c}`, label: `All of ${c}` })}${items.map(opt).join('')}</optgroup>`;
+    for (const n of split) html += `<optgroup label="${esc(n)}">${inIt.filter((a) => a.country === n).map(opt).join('')}</optgroup>`;
+  }
+  return html;
 }
 // The filter dropdowns appear twice (above the list, and over the map on phones); both stay in step.
 function drawFilters() {
@@ -836,8 +853,11 @@ window.addEventListener('popstate', () => {
 (async () => {
   const [pubs, user, drinks, retired, countries] = await Promise.all([fetch('/track/pubs.json').then((r) => r.json()), me(), fetch('/track/drinks.json').then((r) => r.json()),
     fetch('/track/retired.json').then((r) => r.json()).catch(() => []), loadCountries()]);
-  // The rest of Europe: one area per country with pubs on the list.
-  for (const c of countries) REGIONS.push({ key: c.key, label: c.label, center: c.center, zoom: c.zoom, europe: true });
+  // The rest of the world: one area per country (per state in the US) with pubs on the list.
+  for (const c of countries) {
+    ABROAD.set(c.key, c);
+    REGIONS.push({ key: c.key, label: c.country ? `${c.label}, ${c.country === 'United States' ? 'USA' : c.country}` : c.label, center: c.center, zoom: c.zoom });
+  }
   // Pubs taken off the list: not on the map or in the list, but your earlier visits and ratings still show.
   for (const p of retired) state.byId.set(p.id, { ...p, retired: true });
   state.pubs = pubs;

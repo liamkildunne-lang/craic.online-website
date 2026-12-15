@@ -1,5 +1,6 @@
 // Prices are in each pub's own currency: pounds in the UK, euros in the Republic of Ireland, and each other
-// European country's own (public/track/countries.json, made with the pub list). max catches typos.
+// country's own. The table below is the first Europe release's; every other currency's details come with the area
+// in public/track/countries.json (made with the pub list, from the app's scripts/countries.mjs). max catches typos.
 export const CURRENCIES = {
   GBP: { sym: '£', name: 'pounds', before: true, dp: 2, min: 1, max: 20, example: '5.80' },
   EUR: { sym: '€', name: 'euros', before: true, dp: 2, min: 1, max: 20, example: '6.20' },
@@ -21,16 +22,18 @@ export const CURRENCIES = {
 };
 const EURO_AREAS = new Set(['dublin', 'leinster', 'munster', 'connacht', 'ulster']);
 let byRegion = new Map();
+let areaOf = new Map();
 let countryList = [];
 /** Loads the country list once (area names, currencies, map positions). */
 export async function loadCountries() {
   if (countryList.length) return countryList;
   countryList = await fetch('/track/countries.json').then((r) => r.json()).catch(() => []);
   byRegion = new Map(countryList.map((c) => [c.key, c.currency]));
+  areaOf = new Map(countryList.map((c) => [c.key, c]));
   return countryList;
 }
 export const currencyCode = (p) => (!p ? 'GBP' : EURO_AREAS.has(p.region) ? 'EUR' : byRegion.get(p.region) || 'GBP');
-export const currency = (p) => CURRENCIES[currencyCode(p)] || CURRENCIES.GBP;
+export const currency = (p) => CURRENCIES[currencyCode(p)] || (p && areaOf.get(p.region)?.money) || CURRENCIES.GBP;
 /** The sign on its own, e.g. "£", "€", "kr". */
 export const symbolFor = (p) => currency(p).sym.trim();
 export function money(n, p) {

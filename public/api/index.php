@@ -143,17 +143,20 @@ function is_owner(int $uid, string $pid): bool
 }
 /**
  * What a pint can sensibly cost in a pub's currency (catches typos): pounds in the UK, euros in the Republic,
- * and each other country's own (public/track/countries.json). Keep in step with public/js/currency.js.
+ * and each other country's own (public/track/countries.json, which carries each currency's sensible range).
  */
 function price_range(string $pid): array
 {
     static $byRegion = null;
     if ($byRegion === null) {
         $byRegion = [];
-        foreach (json_decode((string)@file_get_contents(__DIR__ . '/../track/countries.json'), true) ?: [] as $c) $byRegion[$c['key']] = $c['currency'];
+        foreach (json_decode((string)@file_get_contents(__DIR__ . '/../track/countries.json'), true) ?: [] as $c) {
+            $byRegion[$c['key']] = isset($c['money']['min'], $c['money']['max']) ? [(float)$c['money']['min'], (float)$c['money']['max']] : $c['currency'];
+        }
     }
     $region = pubs_by_id()[$pid]['region'] ?? '';
     $cur = in_array($region, ['dublin', 'leinster', 'munster', 'connacht', 'ulster'], true) ? 'EUR' : ($byRegion[$region] ?? 'GBP');
+    if (is_array($cur)) return $cur;
     return [
         'GBP' => [1, 20], 'EUR' => [1, 20], 'CHF' => [1, 25], 'DKK' => [10, 150], 'SEK' => [10, 200], 'NOK' => [10, 250],
         'ISK' => [100, 4000], 'CZK' => [10, 300], 'PLN' => [1, 80], 'HUF' => [100, 6000], 'RON' => [1, 80], 'RSD' => [50, 1500],

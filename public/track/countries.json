@@ -2,7 +2,17 @@
  {
   "key": "eu-al",
   "label": "Albania",
+  "continent": "Europe",
   "currency": "ALL",
+  "money": {
+   "sym": " L",
+   "before": false,
+   "dp": 0,
+   "name": "lek",
+   "min": 50,
+   "max": 1500,
+   "example": "400"
+  },
   "center": [
    40.902,
    19.824
@@ -13,7 +23,17 @@
  {
   "key": "eu-ad",
   "label": "Andorra",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
    42.572,
    1.601
@@ -24,7 +44,17 @@
  {
   "key": "eu-at",
   "label": "Austria",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
    47.838,
    15.442
@@ -35,7 +65,17 @@
  {
   "key": "eu-be",
   "label": "Belgium",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
    50.847,
    4.444
@@ -46,7 +86,17 @@
  {
   "key": "eu-ba",
   "label": "Bosnia & Herzegovina",
+  "continent": "Europe",
   "currency": "BAM",
+  "money": {
+   "sym": " KM",
+   "before": false,
+   "dp": 2,
+   "name": "marks",
+   "min": 1,
+   "max": 30,
+   "example": "6.00"
+  },
   "center": [
    44.534,
    18.362
@@ -57,29 +107,59 @@
  {
   "key": "eu-bg",
   "label": "Bulgaria",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
-   42.694,
-   24.746
+   42.693,
+   24.718
   ],
   "zoom": 7,
-  "pubs": 8
+  "pubs": 9
  },
  {
   "key": "eu-hr",
   "label": "Croatia",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
-   43.617,
+   44.547,
    16.437
   ],
   "zoom": 7,
-  "pubs": 13
+  "pubs": 14
  },
  {
   "key": "eu-cy",
   "label": "Cyprus",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
    34.772,
    33.091
@@ -90,7 +170,17 @@
  {
   "key": "eu-cz",
   "label": "Czechia",
+  "continent": "Europe",
   "currency": "CZK",
+  "money": {
+   "sym": " Kč",
+   "before": false,
+   "dp": 0,
+   "name": "Czech koruna",
+   "min": 10,
+   "max": 300,
+   "example": "75"
+  },
   "center": [
    50.081,
    14.428
@@ -101,7 +191,17 @@
  {
   "key": "eu-dk",
   "label": "Denmark",
+  "continent": "Europe",
   "currency": "DKK",
+  "money": {
+   "sym": " kr",
+   "before": false,
+   "dp": 0,
+   "name": "Danish kroner",
+   "min": 10,
+   "max": 150,
+   "example": "65"
+  },
   "center": [
    55.679,
    12.089
@@ -112,7 +212,17 @@
  {
   "key": "eu-ee",
   "label": "Estonia",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
    59.438,
    24.745
@@ -121,9 +231,40 @@
   "pubs": 1
  },
  {
+  "key": "eu-fo",
+  "label": "Faroe Islands",
+  "continent": "Europe",
+  "currency": "DKK",
+  "money": {
+   "sym": " kr",
+   "before": false,
+   "dp": 0,
+   "name": "Danish kroner",
+   "min": 10,
+   "max": 150,
+   "example": "65"
+  },
+  "center": [
+   62.242,
+   -6.774
+  ],
+  "zoom": 11,
+  "pubs": 2
+ },
+ {
   "key": "eu-fi",
   "label": "Finland",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
    61.497,
    24.94
@@ -134,7 +275,17 @@
  {
   "key": "eu-fr",
   "label": "France",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
    45.829,
    2.351
@@ -145,18 +296,38 @@
  {
   "key": "eu-de",
   "label": "Germany",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
-   50.721,
-   9.588
+   50.722,
+   9.615
   ],
   "zoom": 6,
-  "pubs": 437
+  "pubs": 438
  },
  {
   "key": "eu-gi",
   "label": "Gibraltar",
+  "continent": "Europe",
   "currency": "GBP",
+  "money": {
+   "sym": "£",
+   "before": true,
+   "dp": 2,
+   "name": "pounds",
+   "min": 1,
+   "max": 20,
+   "example": "5.40"
+  },
   "center": [
    36.14,
    -5.356
@@ -167,7 +338,17 @@
  {
   "key": "eu-gr",
   "label": "Greece",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
    37.743,
    23.746
@@ -178,7 +359,17 @@
  {
   "key": "eu-hu",
   "label": "Hungary",
+  "continent": "Europe",
   "currency": "HUF",
+  "money": {
+   "sym": " Ft",
+   "before": false,
+   "dp": 0,
+   "name": "forint",
+   "min": 100,
+   "max": 6000,
+   "example": "1500"
+  },
   "center": [
    47.5,
    19.063
@@ -189,7 +380,17 @@
  {
   "key": "eu-is",
   "label": "Iceland",
+  "continent": "Europe",
   "currency": "ISK",
+  "money": {
+   "sym": " kr",
+   "before": false,
+   "dp": 0,
+   "name": "Icelandic krónur",
+   "min": 100,
+   "max": 4000,
+   "example": "1500"
+  },
   "center": [
    64.145,
    -21.929
@@ -200,18 +401,38 @@
  {
   "key": "eu-it",
   "label": "Italy",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
-   43.363,
+   43.368,
    12.325
   ],
   "zoom": 6,
-  "pubs": 413
+  "pubs": 414
  },
  {
   "key": "eu-xk",
   "label": "Kosovo",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
    42.607,
    21.151
@@ -222,7 +443,17 @@
  {
   "key": "eu-lv",
   "label": "Latvia",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
    57.401,
    21.613
@@ -233,7 +464,17 @@
  {
   "key": "eu-lt",
   "label": "Lithuania",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
    55.71,
    23.89
@@ -244,7 +485,17 @@
  {
   "key": "eu-lu",
   "label": "Luxembourg",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
    49.612,
    6.144
@@ -255,7 +506,17 @@
  {
   "key": "eu-mt",
   "label": "Malta",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
    35.924,
    14.491
@@ -266,7 +527,17 @@
  {
   "key": "eu-mc",
   "label": "Monaco",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
    43.742,
    7.43
@@ -277,7 +548,17 @@
  {
   "key": "eu-me",
   "label": "Montenegro",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
    42.441,
    19.236
@@ -288,7 +569,17 @@
  {
   "key": "eu-nl",
   "label": "Netherlands",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
    52.252,
    5.123
@@ -299,7 +590,17 @@
  {
   "key": "eu-mk",
   "label": "North Macedonia",
+  "continent": "Europe",
   "currency": "MKD",
+  "money": {
+   "sym": " den",
+   "before": false,
+   "dp": 0,
+   "name": "denars",
+   "min": 20,
+   "max": 800,
+   "example": "250"
+  },
   "center": [
    41.177,
    21.012
@@ -310,7 +611,17 @@
  {
   "key": "eu-no",
   "label": "Norway",
+  "continent": "Europe",
   "currency": "NOK",
+  "money": {
+   "sym": " kr",
+   "before": false,
+   "dp": 0,
+   "name": "Norwegian kroner",
+   "min": 10,
+   "max": 250,
+   "example": "110"
+  },
   "center": [
    59.92,
    9.85
@@ -321,7 +632,17 @@
  {
   "key": "eu-pl",
   "label": "Poland",
+  "continent": "Europe",
   "currency": "PLN",
+  "money": {
+   "sym": " zł",
+   "before": false,
+   "dp": 2,
+   "name": "złoty",
+   "min": 1,
+   "max": 80,
+   "example": "18.00"
+  },
   "center": [
    51.396,
    18.687
@@ -332,18 +653,38 @@
  {
   "key": "eu-pt",
   "label": "Portugal",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
    38.697,
-   -8.467
+   -8.471
   ],
   "zoom": 6,
-  "pubs": 61
+  "pubs": 63
  },
  {
   "key": "eu-ro",
   "label": "Romania",
+  "continent": "Europe",
   "currency": "RON",
+  "money": {
+   "sym": " lei",
+   "before": false,
+   "dp": 2,
+   "name": "lei",
+   "min": 1,
+   "max": 80,
+   "example": "20.00"
+  },
   "center": [
    45.152,
    23.805
@@ -354,7 +695,17 @@
  {
   "key": "eu-sm",
   "label": "San Marino",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
    43.951,
    12.466
@@ -365,7 +716,17 @@
  {
   "key": "eu-rs",
   "label": "Serbia",
+  "continent": "Europe",
   "currency": "RSD",
+  "money": {
+   "sym": " din",
+   "before": false,
+   "dp": 0,
+   "name": "dinars",
+   "min": 50,
+   "max": 1500,
+   "example": "450"
+  },
   "center": [
    44.785,
    20.454
@@ -376,7 +737,17 @@
  {
   "key": "eu-sk",
   "label": "Slovakia",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
    48.778,
    18.604
@@ -387,7 +758,17 @@
  {
   "key": "eu-si",
   "label": "Slovenia",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
    46.053,
    15.488
@@ -398,18 +779,38 @@
  {
   "key": "eu-es",
   "label": "Spain",
+  "continent": "Europe",
   "currency": "EUR",
+  "money": {
+   "sym": "€",
+   "before": true,
+   "dp": 2,
+   "name": "euros",
+   "min": 1,
+   "max": 20,
+   "example": "6.20"
+  },
   "center": [
-   39.478,
-   -2.928
+   38.841,
+   -3.614
   ],
-  "zoom": 6,
-  "pubs": 612
+  "zoom": 5,
+  "pubs": 684
  },
  {
   "key": "eu-se",
   "label": "Sweden",
+  "continent": "Europe",
   "currency": "SEK",
+  "money": {
+   "sym": " kr",
+   "before": false,
+   "dp": 0,
+   "name": "Swedish kronor",
+   "min": 10,
+   "max": 200,
+   "example": "85"
+  },
   "center": [
    59.342,
    17.931
@@ -420,23 +821,2277 @@
  {
   "key": "eu-ch",
   "label": "Switzerland",
+  "continent": "Europe",
   "currency": "CHF",
+  "money": {
+   "sym": "CHF ",
+   "before": true,
+   "dp": 2,
+   "name": "Swiss francs",
+   "min": 1,
+   "max": 25,
+   "example": "8.50"
+  },
   "center": [
-   47.256,
-   8.406
+   47.316,
+   8.462
   ],
   "zoom": 9,
-  "pubs": 41
+  "pubs": 42
  },
  {
   "key": "eu-ua",
   "label": "Ukraine",
+  "continent": "Europe",
   "currency": "UAH",
+  "money": {
+   "sym": " ₴",
+   "before": false,
+   "dp": 0,
+   "name": "hryvnia",
+   "min": 10,
+   "max": 500,
+   "example": "120"
+  },
   "center": [
    49.588,
    30.735
   ],
   "zoom": 6,
   "pubs": 23
+ },
+ {
+  "key": "w-ca",
+  "label": "Canada",
+  "continent": "North America",
+  "currency": "CAD",
+  "money": {
+   "sym": "C$",
+   "before": true,
+   "dp": 2,
+   "name": "Canadian dollars",
+   "min": 0.56,
+   "max": 46,
+   "example": "9.30"
+  },
+  "center": [
+   45.429,
+   -79.61
+  ],
+  "zoom": 4,
+  "pubs": 248
+ },
+ {
+  "key": "w-cr",
+  "label": "Costa Rica",
+  "continent": "North America",
+  "currency": "CRC",
+  "money": {
+   "sym": "₡",
+   "before": true,
+   "dp": 0,
+   "name": "colones",
+   "min": 200,
+   "max": 17000,
+   "example": "3400"
+  },
+  "center": [
+   9.988,
+   -84.068
+  ],
+  "zoom": 9,
+  "pubs": 2
+ },
+ {
+  "key": "w-do",
+  "label": "Dominican Republic",
+  "continent": "North America",
+  "currency": "DOP",
+  "money": {
+   "sym": "RD$",
+   "before": true,
+   "dp": 0,
+   "name": "Dominican pesos",
+   "min": 25,
+   "max": 2100,
+   "example": "410"
+  },
+  "center": [
+   18.465,
+   -69.935
+  ],
+  "zoom": 11,
+  "pubs": 1
+ },
+ {
+  "key": "w-gt",
+  "label": "Guatemala",
+  "continent": "North America",
+  "currency": "GTQ",
+  "money": {
+   "sym": "Q",
+   "before": true,
+   "dp": 2,
+   "name": "quetzales",
+   "min": 3.1,
+   "max": 250,
+   "example": "51.00"
+  },
+  "center": [
+   15.05,
+   -90.731
+  ],
+  "zoom": 9,
+  "pubs": 2
+ },
+ {
+  "key": "w-hn",
+  "label": "Honduras",
+  "continent": "North America",
+  "currency": "HNL",
+  "money": {
+   "sym": "L",
+   "before": true,
+   "dp": 0,
+   "name": "lempiras",
+   "min": 11,
+   "max": 880,
+   "example": "180"
+  },
+  "center": [
+   14.097,
+   -87.193
+  ],
+  "zoom": 11,
+  "pubs": 1
+ },
+ {
+  "key": "w-mx",
+  "label": "Mexico",
+  "continent": "North America",
+  "currency": "MXN",
+  "money": {
+   "sym": "MX$",
+   "before": true,
+   "dp": 0,
+   "name": "Mexican pesos",
+   "min": 8,
+   "max": 630,
+   "example": "130"
+  },
+  "center": [
+   19.508,
+   -99.124
+  ],
+  "zoom": 6,
+  "pubs": 113
+ },
+ {
+  "key": "w-ni",
+  "label": "Nicaragua",
+  "continent": "North America",
+  "currency": "NIO",
+  "money": {
+   "sym": "C$",
+   "before": true,
+   "dp": 0,
+   "name": "córdobas",
+   "min": 15,
+   "max": 1200,
+   "example": "250"
+  },
+  "center": [
+   11.983,
+   -85.95
+  ],
+  "zoom": 11,
+  "pubs": 1
+ },
+ {
+  "key": "w-pa",
+  "label": "Panama",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   8.955,
+   -79.537
+  ],
+  "zoom": 11,
+  "pubs": 1
+ },
+ {
+  "key": "w-pr",
+  "label": "Puerto Rico",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   18.368,
+   -66.07
+  ],
+  "zoom": 11,
+  "pubs": 3
+ },
+ {
+  "key": "us-al",
+  "label": "Alabama",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   33.211,
+   -86.787
+  ],
+  "zoom": 6,
+  "pubs": 16
+ },
+ {
+  "key": "us-ak",
+  "label": "Alaska",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   61.199,
+   -149.888
+  ],
+  "zoom": 5,
+  "pubs": 3
+ },
+ {
+  "key": "us-az",
+  "label": "Arizona",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   33.426,
+   -111.929
+  ],
+  "zoom": 7,
+  "pubs": 21
+ },
+ {
+  "key": "us-ar",
+  "label": "Arkansas",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   35.841,
+   -93.054
+  ],
+  "zoom": 7,
+  "pubs": 7
+ },
+ {
+  "key": "us-ca",
+  "label": "California",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   34.214,
+   -118.529
+  ],
+  "zoom": 6,
+  "pubs": 170
+ },
+ {
+  "key": "us-co",
+  "label": "Colorado",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   39.679,
+   -105
+  ],
+  "zoom": 7,
+  "pubs": 35
+ },
+ {
+  "key": "us-ct",
+  "label": "Connecticut",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   41.387,
+   -72.947
+  ],
+  "zoom": 9,
+  "pubs": 34
+ },
+ {
+  "key": "us-de",
+  "label": "Delaware",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   39.713,
+   -75.562
+  ],
+  "zoom": 9,
+  "pubs": 12
+ },
+ {
+  "key": "us-fl",
+  "label": "Florida",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   27.998,
+   -81.654
+  ],
+  "zoom": 6,
+  "pubs": 185
+ },
+ {
+  "key": "us-ga",
+  "label": "Georgia",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   33.839,
+   -84.342
+  ],
+  "zoom": 7,
+  "pubs": 39
+ },
+ {
+  "key": "us-hi",
+  "label": "Hawaii",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   21.294,
+   -157.829
+  ],
+  "zoom": 9,
+  "pubs": 10
+ },
+ {
+  "key": "us-id",
+  "label": "Idaho",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   43.618,
+   -116.355
+  ],
+  "zoom": 7,
+  "pubs": 5
+ },
+ {
+  "key": "us-il",
+  "label": "Illinois",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   41.821,
+   -87.861
+  ],
+  "zoom": 7,
+  "pubs": 143
+ },
+ {
+  "key": "us-in",
+  "label": "Indiana",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   40.104,
+   -86.159
+  ],
+  "zoom": 7,
+  "pubs": 41
+ },
+ {
+  "key": "us-ia",
+  "label": "Iowa",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   41.649,
+   -93.059
+  ],
+  "zoom": 7,
+  "pubs": 31
+ },
+ {
+  "key": "us-ks",
+  "label": "Kansas",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   38.956,
+   -94.911
+  ],
+  "zoom": 7,
+  "pubs": 9
+ },
+ {
+  "key": "us-ky",
+  "label": "Kentucky",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   38.21,
+   -84.621
+  ],
+  "zoom": 7,
+  "pubs": 24
+ },
+ {
+  "key": "us-la",
+  "label": "Louisiana",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   29.959,
+   -90.094
+  ],
+  "zoom": 9,
+  "pubs": 13
+ },
+ {
+  "key": "us-me",
+  "label": "Maine",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   43.913,
+   -69.815
+  ],
+  "zoom": 9,
+  "pubs": 22
+ },
+ {
+  "key": "us-md",
+  "label": "Maryland",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   39.273,
+   -76.614
+  ],
+  "zoom": 9,
+  "pubs": 40
+ },
+ {
+  "key": "us-ma",
+  "label": "Massachusetts",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   42.312,
+   -71.109
+  ],
+  "zoom": 9,
+  "pubs": 130
+ },
+ {
+  "key": "us-mi",
+  "label": "Michigan",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   42.637,
+   -83.49
+  ],
+  "zoom": 7,
+  "pubs": 75
+ },
+ {
+  "key": "us-mn",
+  "label": "Minnesota",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   44.969,
+   -93.274
+  ],
+  "zoom": 7,
+  "pubs": 43
+ },
+ {
+  "key": "us-ms",
+  "label": "Mississippi",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   32.275,
+   -89.137
+  ],
+  "zoom": 6,
+  "pubs": 6
+ },
+ {
+  "key": "us-mo",
+  "label": "Missouri",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   38.631,
+   -90.628
+  ],
+  "zoom": 7,
+  "pubs": 44
+ },
+ {
+  "key": "us-mt",
+  "label": "Montana",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   46.873,
+   -111.305
+  ],
+  "zoom": 7,
+  "pubs": 6
+ },
+ {
+  "key": "us-ne",
+  "label": "Nebraska",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   41.256,
+   -96.024
+  ],
+  "zoom": 9,
+  "pubs": 16
+ },
+ {
+  "key": "us-nv",
+  "label": "Nevada",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   36.114,
+   -115.178
+  ],
+  "zoom": 7,
+  "pubs": 14
+ },
+ {
+  "key": "us-nh",
+  "label": "New Hampshire",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   43.199,
+   -71.463
+  ],
+  "zoom": 9,
+  "pubs": 23
+ },
+ {
+  "key": "us-nj",
+  "label": "New Jersey",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   40.683,
+   -74.304
+  ],
+  "zoom": 7,
+  "pubs": 104
+ },
+ {
+  "key": "us-nm",
+  "label": "New Mexico",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   35.119,
+   -106.516
+  ],
+  "zoom": 11,
+  "pubs": 2
+ },
+ {
+  "key": "us-ny",
+  "label": "New York",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   40.784,
+   -73.98
+  ],
+  "zoom": 7,
+  "pubs": 374
+ },
+ {
+  "key": "us-nc",
+  "label": "North Carolina",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   35.316,
+   -78.848
+  ],
+  "zoom": 7,
+  "pubs": 62
+ },
+ {
+  "key": "us-nd",
+  "label": "North Dakota",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   46.879,
+   -96.884
+  ],
+  "zoom": 7,
+  "pubs": 6
+ },
+ {
+  "key": "us-oh",
+  "label": "Ohio",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   40.753,
+   -82.81
+  ],
+  "zoom": 7,
+  "pubs": 92
+ },
+ {
+  "key": "us-ok",
+  "label": "Oklahoma",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   35.549,
+   -95.987
+  ],
+  "zoom": 9,
+  "pubs": 11
+ },
+ {
+  "key": "us-or",
+  "label": "Oregon",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   44.917,
+   -122.747
+  ],
+  "zoom": 7,
+  "pubs": 20
+ },
+ {
+  "key": "us-pa",
+  "label": "Pennsylvania",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   40.161,
+   -75.516
+  ],
+  "zoom": 7,
+  "pubs": 125
+ },
+ {
+  "key": "us-ri",
+  "label": "Rhode Island",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   41.823,
+   -71.415
+  ],
+  "zoom": 9,
+  "pubs": 31
+ },
+ {
+  "key": "us-sc",
+  "label": "South Carolina",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   33.597,
+   -79.975
+  ],
+  "zoom": 7,
+  "pubs": 30
+ },
+ {
+  "key": "us-sd",
+  "label": "South Dakota",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   43.544,
+   -96.799
+  ],
+  "zoom": 6,
+  "pubs": 9
+ },
+ {
+  "key": "us-tn",
+  "label": "Tennessee",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   35.924,
+   -86.724
+  ],
+  "zoom": 6,
+  "pubs": 19
+ },
+ {
+  "key": "us-tx",
+  "label": "Texas",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   30.193,
+   -96.802
+  ],
+  "zoom": 7,
+  "pubs": 97
+ },
+ {
+  "key": "us-ut",
+  "label": "Utah",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   40.737,
+   -111.889
+  ],
+  "zoom": 9,
+  "pubs": 3
+ },
+ {
+  "key": "us-vt",
+  "label": "Vermont",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   44.203,
+   -73.069
+  ],
+  "zoom": 9,
+  "pubs": 17
+ },
+ {
+  "key": "us-va",
+  "label": "Virginia",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   38.302,
+   -77.387
+  ],
+  "zoom": 7,
+  "pubs": 42
+ },
+ {
+  "key": "us-wa",
+  "label": "Washington",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   47.636,
+   -122.336
+  ],
+  "zoom": 9,
+  "pubs": 46
+ },
+ {
+  "key": "us-dc",
+  "label": "Washington, D.C.",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   38.905,
+   -77.022
+  ],
+  "zoom": 11,
+  "pubs": 11
+ },
+ {
+  "key": "us-wv",
+  "label": "West Virginia",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   39.438,
+   -79.958
+  ],
+  "zoom": 7,
+  "pubs": 7
+ },
+ {
+  "key": "us-wi",
+  "label": "Wisconsin",
+  "country": "United States",
+  "continent": "North America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   43.228,
+   -88.301
+  ],
+  "zoom": 7,
+  "pubs": 71
+ },
+ {
+  "key": "w-ar",
+  "label": "Argentina",
+  "continent": "South America",
+  "currency": "ARS",
+  "money": {
+   "sym": "AR$",
+   "before": true,
+   "dp": 0,
+   "name": "Argentine pesos",
+   "min": 510,
+   "max": 43000,
+   "example": "8500"
+  },
+  "center": [
+   -34.557,
+   -58.576
+  ],
+  "zoom": 5,
+  "pubs": 17
+ },
+ {
+  "key": "w-bo",
+  "label": "Bolivia",
+  "continent": "South America",
+  "currency": "BOB",
+  "money": {
+   "sym": "Bs ",
+   "before": true,
+   "dp": 2,
+   "name": "bolivianos",
+   "min": 2.8,
+   "max": 230,
+   "example": "46.00"
+  },
+  "center": [
+   -16.533,
+   -66.15
+  ],
+  "zoom": 7,
+  "pubs": 4
+ },
+ {
+  "key": "w-br",
+  "label": "Brazil",
+  "continent": "South America",
+  "currency": "BRL",
+  "money": {
+   "sym": "R$",
+   "before": true,
+   "dp": 2,
+   "name": "reais",
+   "min": 2.2,
+   "max": 180,
+   "example": "37.00"
+  },
+  "center": [
+   -23.561,
+   -49.067
+  ],
+  "zoom": 5,
+  "pubs": 53
+ },
+ {
+  "key": "w-cl",
+  "label": "Chile",
+  "continent": "South America",
+  "currency": "CLP",
+  "money": {
+   "sym": "CLP$",
+   "before": true,
+   "dp": 0,
+   "name": "Chilean pesos",
+   "min": 380,
+   "max": 31000,
+   "example": "6300"
+  },
+  "center": [
+   -33.43,
+   -70.619
+  ],
+  "zoom": 6,
+  "pubs": 2
+ },
+ {
+  "key": "w-co",
+  "label": "Colombia",
+  "continent": "South America",
+  "currency": "COP",
+  "money": {
+   "sym": "COL$",
+   "before": true,
+   "dp": 0,
+   "name": "Colombian pesos",
+   "min": 1600,
+   "max": 130000,
+   "example": "27000"
+  },
+  "center": [
+   4.707,
+   -74.054
+  ],
+  "zoom": 9,
+  "pubs": 11
+ },
+ {
+  "key": "w-ec",
+  "label": "Ecuador",
+  "continent": "South America",
+  "currency": "USD",
+  "money": {
+   "sym": "$",
+   "before": true,
+   "dp": 2,
+   "name": "US dollars",
+   "min": 0.4,
+   "max": 33,
+   "example": "6.70"
+  },
+  "center": [
+   -0.204,
+   -78.491
+  ],
+  "zoom": 11,
+  "pubs": 1
+ },
+ {
+  "key": "w-py",
+  "label": "Paraguay",
+  "continent": "South America",
+  "currency": "PYG",
+  "money": {
+   "sym": "₲",
+   "before": true,
+   "dp": 0,
+   "name": "guaraníes",
+   "min": 2900,
+   "max": 250000,
+   "example": "49000"
+  },
+  "center": [
+   -25.297,
+   -55.868
+  ],
+  "zoom": 7,
+  "pubs": 4
+ },
+ {
+  "key": "w-pe",
+  "label": "Peru",
+  "continent": "South America",
+  "currency": "PEN",
+  "money": {
+   "sym": "S/ ",
+   "before": true,
+   "dp": 2,
+   "name": "soles",
+   "min": 1.4,
+   "max": 110,
+   "example": "23.00"
+  },
+  "center": [
+   -12.124,
+   -71.977
+  ],
+  "zoom": 6,
+  "pubs": 4
+ },
+ {
+  "key": "w-sr",
+  "label": "Suriname",
+  "continent": "South America",
+  "currency": "SRD",
+  "money": {
+   "sym": "SRD ",
+   "before": true,
+   "dp": 0,
+   "name": "Surinamese dollars",
+   "min": 14,
+   "max": 1200,
+   "example": "240"
+  },
+  "center": [
+   5.857,
+   -55.174
+  ],
+  "zoom": 11,
+  "pubs": 1
+ },
+ {
+  "key": "w-uy",
+  "label": "Uruguay",
+  "continent": "South America",
+  "currency": "UYU",
+  "money": {
+   "sym": "UY$",
+   "before": true,
+   "dp": 0,
+   "name": "Uruguayan pesos",
+   "min": 16,
+   "max": 1300,
+   "example": "270"
+  },
+  "center": [
+   -34.908,
+   -56.146
+  ],
+  "zoom": 11,
+  "pubs": 1
+ },
+ {
+  "key": "w-am",
+  "label": "Armenia",
+  "continent": "Asia",
+  "currency": "AMD",
+  "money": {
+   "sym": "֏",
+   "before": true,
+   "dp": 0,
+   "name": "dram",
+   "min": 160,
+   "max": 13000,
+   "example": "2600"
+  },
+  "center": [
+   40.192,
+   44.507
+  ],
+  "zoom": 11,
+  "pubs": 1
+ },
+ {
+  "key": "w-az",
+  "label": "Azerbaijan",
+  "continent": "Asia",
+  "currency": "AZN",
+  "money": {
+   "sym": "₼",
+   "before": true,
+   "dp": 2,
+   "name": "manat",
+   "min": 0.68,
+   "max": 56,
+   "example": "11.00"
+  },
+  "center": [
+   40.371,
+   49.838
+  ],
+  "zoom": 11,
+  "pubs": 1
+ },
+ {
+  "key": "w-bh",
+  "label": "Bahrain",
+  "continent": "Asia",
+  "currency": "BHD",
+  "money": {
+   "sym": "BD ",
+   "before": true,
+   "dp": 2,
+   "name": "Bahraini dinars",
+   "min": 0.15,
+   "max": 13,
+   "example": "2.50"
+  },
+  "center": [
+   26.219,
+   50.594
+  ],
+  "zoom": 11,
+  "pubs": 3
+ },
+ {
+  "key": "w-cn",
+  "label": "China",
+  "continent": "Asia",
+  "currency": "CNY",
+  "money": {
+   "sym": "¥",
+   "before": true,
+   "dp": 0,
+   "name": "yuan",
+   "min": 3,
+   "max": 240,
+   "example": "48"
+  },
+  "center": [
+   30.611,
+   114.305
+  ],
+  "zoom": 4,
+  "pubs": 15
+ },
+ {
+  "key": "w-ge",
+  "label": "Georgia",
+  "continent": "Asia",
+  "currency": "GEL",
+  "money": {
+   "sym": "₾",
+   "before": true,
+   "dp": 2,
+   "name": "lari",
+   "min": 1.1,
+   "max": 90,
+   "example": "18.00"
+  },
+  "center": [
+   42.269,
+   42.698
+  ],
+  "zoom": 11,
+  "pubs": 1
+ },
+ {
+  "key": "w-in",
+  "label": "India",
+  "continent": "Asia",
+  "currency": "INR",
+  "money": {
+   "sym": "₹",
+   "before": true,
+   "dp": 0,
+   "name": "rupees",
+   "min": 35,
+   "max": 2900,
+   "example": "580"
+  },
+  "center": [
+   19.065,
+   77.084
+  ],
+  "zoom": 4,
+  "pubs": 15
+ },
+ {
+  "key": "w-id",
+  "label": "Indonesia",
+  "continent": "Asia",
+  "currency": "IDR",
+  "money": {
+   "sym": "Rp",
+   "before": true,
+   "dp": 0,
+   "name": "rupiah",
+   "min": 6600,
+   "max": 550000,
+   "example": "110000"
+  },
+  "center": [
+   -6.257,
+   112.719
+  ],
+  "zoom": 5,
+  "pubs": 6
+ },
+ {
+  "key": "w-il",
+  "label": "Israel",
+  "continent": "Asia",
+  "currency": "ILS",
+  "money": {
+   "sym": "₪",
+   "before": true,
+   "dp": 2,
+   "name": "shekels",
+   "min": 1.3,
+   "max": 110,
+   "example": "23.00"
+  },
+  "center": [
+   32.063,
+   34.805
+  ],
+  "zoom": 7,
+  "pubs": 6
+ },
+ {
+  "key": "w-jp",
+  "label": "Japan",
+  "continent": "Asia",
+  "currency": "JPY",
+  "money": {
+   "sym": "¥",
+   "before": true,
+   "dp": 0,
+   "name": "yen",
+   "min": 60,
+   "max": 5000,
+   "example": "1000"
+  },
+  "center": [
+   35.379,
+   137.969
+  ],
+  "zoom": 6,
+  "pubs": 117
+ },
+ {
+  "key": "w-jo",
+  "label": "Jordan",
+  "continent": "Asia",
+  "currency": "JOD",
+  "money": {
+   "sym": "JD ",
+   "before": true,
+   "dp": 2,
+   "name": "Jordanian dinars",
+   "min": 0.28,
+   "max": 24,
+   "example": "4.70"
+  },
+  "center": [
+   31.958,
+   35.866
+  ],
+  "zoom": 11,
+  "pubs": 3
+ },
+ {
+  "key": "w-kz",
+  "label": "Kazakhstan",
+  "continent": "Asia",
+  "currency": "KZT",
+  "money": {
+   "sym": "₸",
+   "before": true,
+   "dp": 0,
+   "name": "tenge",
+   "min": 210,
+   "max": 17000,
+   "example": "3500"
+  },
+  "center": [
+   51.095,
+   71.423
+  ],
+  "zoom": 4,
+  "pubs": 14
+ },
+ {
+  "key": "w-kw",
+  "label": "Kuwait",
+  "continent": "Asia",
+  "currency": "KWD",
+  "money": {
+   "sym": "KD ",
+   "before": true,
+   "dp": 2,
+   "name": "Kuwaiti dinars",
+   "min": 0.12,
+   "max": 10,
+   "example": "2.00"
+  },
+  "center": [
+   29.337,
+   47.783
+  ],
+  "zoom": 11,
+  "pubs": 1
+ },
+ {
+  "key": "w-la",
+  "label": "Laos",
+  "continent": "Asia",
+  "currency": "LAK",
+  "money": {
+   "sym": "₭",
+   "before": true,
+   "dp": 0,
+   "name": "kip",
+   "min": 8700,
+   "max": 730000,
+   "example": "150000"
+  },
+  "center": [
+   18.925,
+   102.65
+  ],
+  "zoom": 9,
+  "pubs": 2
+ },
+ {
+  "key": "w-my",
+  "label": "Malaysia",
+  "continent": "Asia",
+  "currency": "MYR",
+  "money": {
+   "sym": "RM",
+   "before": true,
+   "dp": 2,
+   "name": "ringgit",
+   "min": 1.7,
+   "max": 140,
+   "example": "29.00"
+  },
+  "center": [
+   3.148,
+   101.708
+  ],
+  "zoom": 7,
+  "pubs": 13
+ },
+ {
+  "key": "w-mn",
+  "label": "Mongolia",
+  "continent": "Asia",
+  "currency": "MNT",
+  "money": {
+   "sym": "₮",
+   "before": true,
+   "dp": 0,
+   "name": "tögrög",
+   "min": 1400,
+   "max": 120000,
+   "example": "23000"
+  },
+  "center": [
+   47.917,
+   106.904
+  ],
+  "zoom": 11,
+  "pubs": 7
+ },
+ {
+  "key": "w-np",
+  "label": "Nepal",
+  "continent": "Asia",
+  "currency": "NPR",
+  "money": {
+   "sym": "Rs ",
+   "before": true,
+   "dp": 0,
+   "name": "Nepalese rupees",
+   "min": 56,
+   "max": 4600,
+   "example": "930"
+  },
+  "center": [
+   27.717,
+   85.31
+  ],
+  "zoom": 9,
+  "pubs": 3
+ },
+ {
+  "key": "w-ps",
+  "label": "Palestinian Territories",
+  "continent": "Asia",
+  "currency": "ILS",
+  "money": {
+   "sym": "₪",
+   "before": true,
+   "dp": 2,
+   "name": "shekels",
+   "min": 1.3,
+   "max": 110,
+   "example": "23.00"
+  },
+  "center": [
+   31.908,
+   35.2
+  ],
+  "zoom": 11,
+  "pubs": 2
+ },
+ {
+  "key": "w-ph",
+  "label": "Philippines",
+  "continent": "Asia",
+  "currency": "PHP",
+  "money": {
+   "sym": "₱",
+   "before": true,
+   "dp": 0,
+   "name": "pesos",
+   "min": 23,
+   "max": 1900,
+   "example": "380"
+  },
+  "center": [
+   10.305,
+   123.965
+  ],
+  "zoom": 7,
+  "pubs": 4
+ },
+ {
+  "key": "w-qa",
+  "label": "Qatar",
+  "continent": "Asia",
+  "currency": "QAR",
+  "money": {
+   "sym": "QR ",
+   "before": true,
+   "dp": 0,
+   "name": "riyals",
+   "min": 2,
+   "max": 120,
+   "example": "24"
+  },
+  "center": [
+   25.289,
+   51.536
+  ],
+  "zoom": 11,
+  "pubs": 3
+ },
+ {
+  "key": "w-sg",
+  "label": "Singapore",
+  "continent": "Asia",
+  "currency": "SGD",
+  "money": {
+   "sym": "S$",
+   "before": true,
+   "dp": 2,
+   "name": "Singapore dollars",
+   "min": 0.52,
+   "max": 43,
+   "example": "8.60"
+  },
+  "center": [
+   1.291,
+   103.846
+  ],
+  "zoom": 11,
+  "pubs": 8
+ },
+ {
+  "key": "w-kr",
+  "label": "South Korea",
+  "continent": "Asia",
+  "currency": "KRW",
+  "money": {
+   "sym": "₩",
+   "before": true,
+   "dp": 0,
+   "name": "won",
+   "min": 560,
+   "max": 46000,
+   "example": "9300"
+  },
+  "center": [
+   37.208,
+   127.051
+  ],
+  "zoom": 7,
+  "pubs": 20
+ },
+ {
+  "key": "w-tw",
+  "label": "Taiwan",
+  "continent": "Asia",
+  "currency": "TWD",
+  "money": {
+   "sym": "NT$",
+   "before": true,
+   "dp": 0,
+   "name": "Taiwan dollars",
+   "min": 13,
+   "max": 1100,
+   "example": "210"
+  },
+  "center": [
+   24.153,
+   120.654
+  ],
+  "zoom": 11,
+  "pubs": 1
+ },
+ {
+  "key": "w-th",
+  "label": "Thailand",
+  "continent": "Asia",
+  "currency": "THB",
+  "money": {
+   "sym": "฿",
+   "before": true,
+   "dp": 0,
+   "name": "baht",
+   "min": 13,
+   "max": 1100,
+   "example": "220"
+  },
+  "center": [
+   12.555,
+   100.064
+  ],
+  "zoom": 6,
+  "pubs": 25
+ },
+ {
+  "key": "w-tr",
+  "label": "Türkiye",
+  "continent": "Asia",
+  "currency": "TRY",
+  "money": {
+   "sym": "₺",
+   "before": true,
+   "dp": 0,
+   "name": "lira",
+   "min": 17,
+   "max": 1400,
+   "example": "280"
+  },
+  "center": [
+   38.456,
+   28.983
+  ],
+  "zoom": 6,
+  "pubs": 76
+ },
+ {
+  "key": "w-ae",
+  "label": "United Arab Emirates",
+  "continent": "Asia",
+  "currency": "AED",
+  "money": {
+   "sym": "AED ",
+   "before": true,
+   "dp": 0,
+   "name": "dirhams",
+   "min": 2,
+   "max": 120,
+   "example": "25"
+  },
+  "center": [
+   25.106,
+   55.196
+  ],
+  "zoom": 9,
+  "pubs": 24
+ },
+ {
+  "key": "w-uz",
+  "label": "Uzbekistan",
+  "continent": "Asia",
+  "currency": "UZS",
+  "money": {
+   "sym": " soʻm",
+   "before": false,
+   "dp": 0,
+   "name": "soʻm",
+   "min": 5000,
+   "max": 410000,
+   "example": "83000"
+  },
+  "center": [
+   41.3,
+   69.277
+  ],
+  "zoom": 11,
+  "pubs": 1
+ },
+ {
+  "key": "w-vn",
+  "label": "Vietnam",
+  "continent": "Asia",
+  "currency": "VND",
+  "money": {
+   "sym": "₫",
+   "before": false,
+   "dp": 0,
+   "name": "dong",
+   "min": 10000,
+   "max": 850000,
+   "example": "170000"
+  },
+  "center": [
+   15.876,
+   106.775
+  ],
+  "zoom": 5,
+  "pubs": 7
+ },
+ {
+  "key": "w-bf",
+  "label": "Burkina Faso",
+  "continent": "Africa",
+  "currency": "XOF",
+  "money": {
+   "sym": " F CFA",
+   "before": false,
+   "dp": 0,
+   "name": "CFA francs",
+   "min": 230,
+   "max": 19000,
+   "example": "3800"
+  },
+  "center": [
+   12.313,
+   -1.511
+  ],
+  "zoom": 11,
+  "pubs": 1
+ },
+ {
+  "key": "w-gh",
+  "label": "Ghana",
+  "continent": "Africa",
+  "currency": "GHS",
+  "money": {
+   "sym": "GH₵",
+   "before": true,
+   "dp": 0,
+   "name": "cedis",
+   "min": 5,
+   "max": 380,
+   "example": "75"
+  },
+  "center": [
+   5.633,
+   -0.168
+  ],
+  "zoom": 11,
+  "pubs": 1
+ },
+ {
+  "key": "w-ly",
+  "label": "Libya",
+  "continent": "Africa",
+  "currency": "LYD",
+  "money": {
+   "sym": " LD",
+   "before": false,
+   "dp": 2,
+   "name": "Libyan dinars",
+   "min": 2.2,
+   "max": 180,
+   "example": "36.00"
+  },
+  "center": [
+   21.617,
+   19.951
+  ],
+  "zoom": 11,
+  "pubs": 1
+ },
+ {
+  "key": "w-ma",
+  "label": "Morocco",
+  "continent": "Africa",
+  "currency": "MAD",
+  "money": {
+   "sym": " DH",
+   "before": false,
+   "dp": 0,
+   "name": "dirhams",
+   "min": 4,
+   "max": 310,
+   "example": "62"
+  },
+  "center": [
+   34.02,
+   -6.83
+  ],
+  "zoom": 11,
+  "pubs": 2
+ },
+ {
+  "key": "w-za",
+  "label": "South Africa",
+  "continent": "Africa",
+  "currency": "ZAR",
+  "money": {
+   "sym": "R",
+   "before": true,
+   "dp": 0,
+   "name": "rand",
+   "min": 7,
+   "max": 600,
+   "example": "120"
+  },
+  "center": [
+   -29.749,
+   28.141
+  ],
+  "zoom": 5,
+  "pubs": 12
+ },
+ {
+  "key": "w-tn",
+  "label": "Tunisia",
+  "continent": "Africa",
+  "currency": "TND",
+  "money": {
+   "sym": " DT",
+   "before": false,
+   "dp": 2,
+   "name": "Tunisian dinars",
+   "min": 1.2,
+   "max": 98,
+   "example": "20.00"
+  },
+  "center": [
+   35.828,
+   10.634
+  ],
+  "zoom": 7,
+  "pubs": 3
+ },
+ {
+  "key": "w-au",
+  "label": "Australia",
+  "continent": "Oceania",
+  "currency": "AUD",
+  "money": {
+   "sym": "A$",
+   "before": true,
+   "dp": 2,
+   "name": "Australian dollars",
+   "min": 0.61,
+   "max": 51,
+   "example": "10.00"
+  },
+  "center": [
+   -32.608,
+   146.155
+  ],
+  "zoom": 4,
+  "pubs": 97
+ },
+ {
+  "key": "w-nz",
+  "label": "New Zealand",
+  "continent": "Oceania",
+  "currency": "NZD",
+  "money": {
+   "sym": "NZ$",
+   "before": true,
+   "dp": 2,
+   "name": "New Zealand dollars",
+   "min": 0.69,
+   "max": 57,
+   "example": "12.00"
+  },
+  "center": [
+   -36.925,
+   174.771
+  ],
+  "zoom": 6,
+  "pubs": 26
  }
 ]
