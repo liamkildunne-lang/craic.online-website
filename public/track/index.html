@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Craic Track · Irish pubs, rated against Lily's</title>
-  <meta name="description" content="Find Irish pubs, rate the pint and see how the craic is tonight. Every pub is measured against Lily's in Glenavy.">
+  <title>Craic Track · Irish pubs, rated and tracked</title>
+  <meta name="description" content="Find Irish pubs, rate the pint and see how the craic is tonight. Every pub gets an overall score out of 100.">
   <meta name="theme-color" content="#0b3d2e">
   <link rel="icon" href="/img/brand/craic-track-icon.png">
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="/vendor/leaflet.markercluster/MarkerCluster.css">
-  <link rel="stylesheet" href="/track/track.css?v=14">
+  <link rel="stylesheet" href="/track/track.css?v=15">
 </head>
 <body class="app">
   <header class="site-head">
@@ -42,7 +42,7 @@
           <div class="filter-row" data-filters></div>
           <div class="row">
             <select id="sort" aria-label="Sort by">
-              <option value="lilys">Sort: vs Lily's</option>
+              <option value="top">Sort: Top rated</option>
               <option value="craic">Sort: craic tonight</option>
               <option value="near">Sort: nearest</option>
               <option value="az">Sort: A–Z</option>
@@ -71,6 +71,6 @@
 
   <script src="/vendor/leaflet/leaflet.js"></script>
   <script src="/vendor/leaflet.markercluster/leaflet.markercluster.js"></script>
-  <script type="module" src="/track/app.js?v=14"></script>
+  <script type="module" src="/track/app.js?v=15"></script>
 </body>
 </html>

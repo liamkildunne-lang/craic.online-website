@@ -22,7 +22,6 @@ body.app { height: 100vh; height: 100dvh; display: flex; flex-direction: column;
 .list .pin { color: var(--muted); }
 .list .pin .i { width: 18px; height: 18px; }
 .list .pin.been { color: var(--green); }
-.list .pin.lilys { background: var(--gold); color: var(--stout); font: 800 1rem var(--display); }
 .list .main { flex: 1; min-width: 0; }
 .list .name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .list .sub { font-size: .85rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -37,7 +36,6 @@ body.app { height: 100vh; height: 100dvh; display: flex; flex-direction: column;
 .pub-pin.been { background: #2e9b62; }
 .pub-pin.hot { box-shadow: 0 0 0 4px rgba(201,162,39,.55), 0 1px 4px rgba(0,0,0,.4); }
 .pub-pin.sel { transform: scale(1.4); }
-.lilys-pin { width: 26px; height: 26px; border-radius: 50%; background: var(--gold); color: var(--stout); border: 2.5px solid #fff; box-shadow: 0 1px 5px rgba(0,0,0,.45); display: grid; place-items: center; font: 800 13px/1 var(--display); }
 
 /* pub detail */
 .detail { padding: 0 0 30px; }
@@ -48,7 +46,6 @@ body.app { height: 100vh; height: 100dvh; display: flex; flex-direction: column;
 .detail .block { padding: 16px 18px; border-bottom: 1px solid #f0e6d3; }
 .detail h3 { font-family: var(--body); font-size: 1rem; font-weight: 800; color: var(--green); margin-bottom: 8px; }
 .pct { font-family: var(--display); font-size: 2.4rem; font-weight: 700; color: var(--green); line-height: 1; }
-.pct.bench { color: var(--gold); }
 .bars { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 10px; align-items: center; font-size: .9rem; margin-top: 12px; }
 .bar { height: 8px; background: var(--cream-2); border-radius: 4px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--green-2); }
@@ -161,7 +158,6 @@ ul.suggest { padding: 0; }
 
 .list .pin.photo { position: relative; padding: 0; overflow: visible; background: var(--cream-2); }
 .list .pin.photo img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
-.list .pin.photo.lilys img { box-shadow: 0 0 0 2.5px var(--gold); }
 .list .pin .tick { position: absolute; right: -3px; bottom: -3px; width: 16px; height: 16px; border-radius: 50%; background: var(--green); color: #fff; display: grid; place-items: center; border: 2px solid #fff; }
 .list .pin .tick .i { width: 10px; height: 10px; }
 .detail .top.has-cover { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; }

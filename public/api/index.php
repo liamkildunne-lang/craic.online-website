@@ -166,7 +166,7 @@ function pub_ids(): array
     if ($ids === null) {
         $pubs = json_decode(file_get_contents(__DIR__ . '/../track/pubs.json'), true);
         $ids = [];
-        foreach ($pubs as $p) $ids[$p['id']] = !empty($p['benchmark']);
+        foreach ($pubs as $p) $ids[$p['id']] = true;
     }
     return $ids;
 }
@@ -765,7 +765,7 @@ try {
                         'foodStaff' => round((float)$agg['foodStaff'], 1), 'craic' => round((float)$agg['craic'], 1),
                         'price' => $agg['price'] !== null ? round((float)$agg['price'], 2) : null,
                     ] : null,
-                    'pct' => pub_ids()[$pid] ? 100 : ($n ? (int)round(((float)$agg['pint'] + $agg['atmosphere'] + $agg['foodStaff'] + $agg['craic']) / 4 * 10) : null),
+                    'pct' => $n ? (int)round(((float)$agg['pint'] + $agg['atmosphere'] + $agg['foodStaff'] + $agg['craic']) / 4 * 10) : null,
                     'craic' => (int)$cv['n'] ? (int)round((float)$cv['lvl']) : null,
                     'craicVotes' => (int)$cv['n'],
                     'comments' => array_map(fn($c) => ['name' => $c['name'], 'avatar' => avatar_url($c['avatar']), 'where' => $c['town'] ?: (AREAS[$c['area']] ?? null),
@@ -1364,7 +1364,7 @@ try {
             foreach (pub_ids() as $id => $_) if (($all[$id]['region'] ?? null) === $region) $inRegion[$id] = true;
             $scores = [];
             foreach (q('SELECT pub_id, AVG(pint) pint, AVG(atmosphere) atm, AVG(food_staff) fs, AVG(craic) cr FROM ratings GROUP BY pub_id') as $r) {
-                if (isset($inRegion[$r['pub_id']]) && empty(pub_ids()[$r['pub_id']])) $scores[$r['pub_id']] = $pctOf($r);
+                if (isset($inRegion[$r['pub_id']])) $scores[$r['pub_id']] = $pctOf($r);
             }
             arsort($scores);
             $rank = $n && isset($scores[$pid]) ? array_search($pid, array_keys($scores), true) + 1 : null;
@@ -1397,7 +1397,7 @@ try {
                           FROM ratings r JOIN users u ON u.id = r.user_id WHERE r.pub_id = ? ORDER BY r.at DESC LIMIT 30', [$pid])->fetchAll();
             out([
                 'pubs' => $list,
-                'pub' => ['id' => $pid, 'name' => $p['name'], 'region' => $region, 'town' => $p['town'] ?? ($p['city'] ?? null), 'benchmark' => !empty(pub_ids()[$pid])],
+                'pub' => ['id' => $pid, 'name' => $p['name'], 'region' => $region, 'town' => $p['town'] ?? ($p['city'] ?? null)],
                 'score' => $n ? [
                     'pct' => $pctOf($agg), 'ratings' => $n,
                     'pint' => round((float)$agg['pint'], 1), 'atmosphere' => round((float)$agg['atm'], 1),

@@ -1,0 +1,78 @@
+[Tue Dec 15 15:33:05 2026] PHP 8.3.6 Development Server (http://127.0.0.1:8099) started
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36624 Accepted
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36624 Closing
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36638 Accepted
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36640 Accepted
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36644 Accepted
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36654 Accepted
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36658 Accepted
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36638 [200]: GET /css/site.css
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36638 Closing
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36664 Accepted
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36640 [200]: GET /vendor/leaflet/leaflet.css
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36644 [200]: GET /vendor/leaflet.markercluster/MarkerCluster.css
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36654 [200]: GET /track/track.css?v=15
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36658 [200]: GET /vendor/leaflet/leaflet.js
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36640 Closing
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36644 Closing
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36654 Closing
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36672 Accepted
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36658 Closing
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36664 [200]: GET /vendor/leaflet.markercluster/leaflet.markercluster.js
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36664 Closing
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36672 [200]: GET /track/app.js?v=15
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36672 Closing
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36674 Accepted
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36674 [200]: GET /img/icons.svg
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36674 Closing
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36680 Accepted
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36696 Accepted
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36680 [200]: GET /js/common.js
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36696 [200]: GET /js/currency.js
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36680 Closing
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36696 Closing
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36700 Accepted
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36700 Closing
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36704 Accepted
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36718 Accepted
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36720 Accepted
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36734 Accepted
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36704 [200]: GET /track/pubs.json
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36704 Closing
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36718 [200]: GET /track/drinks.json
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36720 [200]: GET /track/retired.json
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36734 [200]: GET /track/countries.json
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36718 Closing
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36720 Closing
+[Tue Dec 15 15:33:07 2026] 127.0.0.1:36734 Closing
+[Tue Dec 15 15:33:08 2026] 127.0.0.1:36742 Accepted
+[Tue Dec 15 15:33:08 2026] 127.0.0.1:36742 Closing
+[Tue Dec 15 15:33:08 2026] 127.0.0.1:36748 Accepted
+[Tue Dec 15 15:33:08 2026] 127.0.0.1:36748 Closing
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36756 Accepted
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36756 Closing
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36770 Accepted
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36776 Accepted
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36778 Accepted
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36780 Accepted
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36770 [200]: GET /css/site.css
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36776 [200]: GET /js/cms-early.js
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36778 [200]: GET /js/home.js
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36780 [200]: GET /js/cms.js
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36770 Closing
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36776 Closing
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36778 Closing
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36780 Closing
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36794 Accepted
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36794 [200]: GET /img/icons.svg
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36794 Closing
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36806 Accepted
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36806 [200]: GET /js/common.js
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36806 Closing
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36812 Accepted
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36812 Closing
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36820 Accepted
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36820 Closing
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36832 Accepted
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36832 [200]: GET /img/gaa27/parade.jpg
+[Tue Dec 15 15:33:11 2026] 127.0.0.1:36832 Closing

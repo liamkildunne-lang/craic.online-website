@@ -55,7 +55,7 @@ const SCORES = [
 const $ = (id) => document.getElementById(id);
 const state = {
   pubs: [], byId: new Map(), stats: {}, user: null,
-  region: 'all', q: '', sort: 'lilys', show: 'all', drink: '', here: null, selected: null, tab: 'pubs',
+  region: 'all', q: '', sort: 'top', show: 'all', drink: '', here: null, selected: null, tab: 'pubs',
   drinks: [], gigs: null, gigKind: 'allmusic', gigArea: 'all', gigMode: 'tour', tours: null, tourStyle: 'all', tourWhere: 'all', tourQ: '', tourLimit: 120,
 };
 const mobile = () => matchMedia('(max-width: 820px)').matches;
@@ -66,8 +66,8 @@ function km(a, b) {
   const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lon - a.lon) / 2) ** 2;
   return 2 * 6371 * Math.asin(Math.sqrt(h));
 }
-const pctOf = (p) => (p.benchmark ? 100 : state.stats[p.id]?.pct ?? null);
-const pctLabel = (p) => (p.benchmark ? 'The Benchmark' : pctOf(p) == null ? 'Not rated yet' : `${pctOf(p)}% of Lily's`);
+const pctOf = (p) => state.stats[p.id]?.pct ?? null;
+const pctLabel = (p) => (pctOf(p) == null ? 'Not rated yet' : `${pctOf(p)}%`);
 const craicOf = (p) => state.stats[p.id]?.craic ?? null;
 const been = (p) => (state.stats[p.id]?.myVisits ?? 0) > 0;
 const musicOn = (p) => state.stats[p.id]?.music ?? null;
@@ -80,7 +80,7 @@ function matches(p) {
     'music-week': m != null && m <= inDays(6),
     'music-any': m != null,
     photos: (s.photos ?? 0) > 0,
-    rated: (s.ratings ?? 0) > 0 || p.benchmark,
+    rated: (s.ratings ?? 0) > 0,
     been: been(p),
     todo: !been(p),
   }[state.show];
@@ -105,7 +105,7 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
 }).addTo(map);
 L.control.zoom({ position: 'bottomleft' }).addTo(map);
 const markers = new Map();
-// Nearby pins merge into a numbered circle until you zoom in. Lily's and the open pub stay their own pins.
+// Nearby pins merge into a numbered circle until you zoom in. The open pub stays its own pin.
 const cluster = L.markerClusterGroup({
   maxClusterRadius: 45, disableClusteringAtZoom: 14, showCoverageOnHover: false, spiderfyOnMaxZoom: false, chunkedLoading: true,
   iconCreateFunction: (c) => { const n = c.getChildCount(), s = n < 10 ? 30 : n < 100 ? 36 : 44; return L.divIcon({ className: '', html: `<div class="pin-cluster" style="width:${s}px;height:${s}px">${n}</div>`, iconSize: [s, s] }); },
@@ -113,7 +113,6 @@ const cluster = L.markerClusterGroup({
 const solo = L.layerGroup().addTo(map);
 
 function pinIcon(p) {
-  if (p.benchmark) return L.divIcon({ className: '', html: '<div class="lilys-pin">L</div>', iconSize: [26, 26], iconAnchor: [13, 13] });
   const cls = ['pub-pin', been(p) && 'been', (craicOf(p) ?? 0) >= 75 && 'hot', state.selected === p.id && 'sel'].filter(Boolean).join(' ');
   return L.divIcon({ className: '', html: `<div class="${cls}"></div>`, iconSize: [18, 18], iconAnchor: [9, 9] });
 }
@@ -122,13 +121,13 @@ function drawMarkers() {
   for (const p of state.pubs) {
     let m = markers.get(p.id);
     if (!m) {
-      m = L.marker([p.lat, p.lon], { title: p.name, zIndexOffset: p.benchmark ? 1000 : 0 });
+      m = L.marker([p.lat, p.lon], { title: p.name });
       m.on('click', () => openPub(p.id));
       markers.set(p.id, m);
     }
     m.setIcon(pinIcon(p));
     if (!(matches(p) || p.id === state.selected)) continue;
-    (p.benchmark || p.id === state.selected ? alone : grouped).push(m);
+    (p.id === state.selected ? alone : grouped).push(m);
   }
   cluster.clearLayers();
   cluster.addLayers(grouped);
@@ -146,7 +145,7 @@ function filtered() {
   const q = state.q.trim().toLowerCase();
   let list = state.pubs.filter((p) => matches(p) && (!q || `${p.name} ${p.town} ${p.address}`.toLowerCase().includes(q)));
   const by = {
-    lilys: (a, b) => (b.benchmark - a.benchmark) || ((pctOf(b) ?? -1) - (pctOf(a) ?? -1)) || a.name.localeCompare(b.name),
+    top: (a, b) => ((pctOf(b) ?? -1) - (pctOf(a) ?? -1)) || a.name.localeCompare(b.name),
     craic: (a, b) => ((craicOf(b) ?? -1) - (craicOf(a) ?? -1)) || a.name.localeCompare(b.name),
     near: (a, b) => (state.here ? km(state.here, a) - km(state.here, b) : a.name.localeCompare(b.name)),
     az: (a, b) => a.name.localeCompare(b.name),
@@ -160,8 +159,8 @@ function renderList() {
     const c = craicOf(p);
     const dist = state.here ? ` · ${km(state.here, p).toFixed(1)} km` : '';
     return `<li tabindex="0" data-id="${esc(p.id)}">
-      ${state.stats[p.id]?.cover ? `<div class="pin photo${p.benchmark ? ' lilys' : ''}"><img src="${esc(state.stats[p.id].cover)}" alt="" loading="lazy">${been(p) ? `<span class="tick">${icon('check')}</span>` : ''}</div>`
-        : `<div class="pin ${p.benchmark ? 'lilys' : been(p) ? 'been' : ''}">${p.benchmark ? 'L' : been(p) ? icon('check') : icon('pint')}</div>`}
+      ${state.stats[p.id]?.cover ? `<div class="pin photo"><img src="${esc(state.stats[p.id].cover)}" alt="" loading="lazy">${been(p) ? `<span class="tick">${icon('check')}</span>` : ''}</div>`
+        : `<div class="pin ${been(p) ? 'been' : ''}">${been(p) ? icon('check') : icon('pint')}</div>`}
       <div class="main"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.town || p.address)}${dist}</div>${musicOn(p) ? `<div class="tag">${icon('music')} ${musicOn(p) === today() ? 'Live music tonight' : 'Live music ' + esc(dayLabel(musicOn(p)).replace(/^Tomorrow$/, 'tomorrow'))}</div>` : ''}</div>
       <div class="score">${esc(pctLabel(p))}${c != null ? `<span class="c">Craic ${c}/90</span>` : ''}</div>
     </li>`;
@@ -300,8 +299,8 @@ function renderPub(p, d) {
   $('p-pub').innerHTML = `${top(p, d.cover, d.canManage)}
   ${d.iOwn || (u && u.admin) ? `<a class="owner-stats" href="/my-pub/?id=${encodeURIComponent(p.id)}">${d.iOwn ? 'Your pub' : 'Admin'}: see how it's doing (views, rank, reviews) →</a>` : ''}
   <div class="block">
-    <div class="pct ${p.benchmark ? 'bench' : ''}">${p.benchmark ? '100%' : d.pct == null ? '–' : d.pct + '%'}</div>
-    <div class="muted small">${p.benchmark ? 'Lily\'s, Glenavy: the benchmark every pub is measured against' : d.pct == null ? 'Not rated yet. Be the first!' : `of Lily's · from ${d.ratings} rating${d.ratings === 1 ? '' : 's'}`}</div>
+    <div class="pct">${d.pct == null ? '–' : d.pct + '%'}</div>
+    <div class="muted small">${d.pct == null ? 'Not rated yet. Be the first!' : `overall · from ${d.ratings} rating${d.ratings === 1 ? '' : 's'}`}</div>
     ${d.avg ? `<div class="bars">${SCORES.map(([k, label]) => `<span>${label}</span><div class="bar"><i style="width:${d.avg[k] * 10}%"></i></div><b>${d.avg[k]}</b>`).join('')}</div>
 ` : ''}
     ${d.owners.length ? `<p class="small" style="margin:12px 0 0;display:flex;gap:8px;align-items:center">${d.owners.map((o) => avatarHtml(o, 'sm')).join('')}<span>Run by ${d.owners.map((o) => esc(o.name)).join(' & ')}</span><span class="pill green">Verified</span></p>` : ''}
@@ -384,11 +383,11 @@ function renderPub(p, d) {
     <h3>What people say</h3>
     ${d.comments.length ? d.comments.map((x) => `<div class="comment">${avatarHtml(x, 'sm')}<div>
       <span class="who">${esc(x.name)}</span>${x.owner ? ' <span class="pill green">Works here</span>' : ''}
-      <div class="muted small">${[x.where, `${x.pct}% of Lily's`, new Date(x.at * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })].filter(Boolean).map(esc).join(' · ')}</div>
+      <div class="muted small">${[x.where, `${x.pct}%`, new Date(x.at * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })].filter(Boolean).map(esc).join(' · ')}</div>
       <div>${esc(x.comment)}</div></div></div>`).join('') : '<p class="muted small">No comments yet.</p>'}
   </div>`;
 
-  $('back').onclick = () => { history.pushState(null, '', '/track/'); state.selected = null; drawMarkers(); document.title = 'Craic Track · Irish pubs, rated against Lily\'s'; setTab(lastListTab); if (mobile()) window.scrollTo(0, listScroll); };
+  $('back').onclick = () => { history.pushState(null, '', '/track/'); state.selected = null; drawMarkers(); document.title = 'Craic Track · Irish pubs, rated and tracked'; setTab(lastListTab); if (mobile()) window.scrollTo(0, listScroll); };
 
   $('craic-btns')?.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-l]');
@@ -815,7 +814,7 @@ async function renderMine() {
     </div>
     <h3>Progress</h3>${prog}
     <h3>Your rankings</h3>
-    ${d.ratings.length ? `<ul class="list">${d.ratings.map((r, i) => { const p = state.byId.get(r.pubId); return p ? `<li tabindex="0" data-id="${esc(p.id)}"><div class="pin">${i + 1}</div><div class="main"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.town)}</div></div><div class="score">${r.pct}% of Lily's</div></li>` : ''; }).join('')}</ul>` : '<p class="muted small">You haven\'t rated any pubs yet.</p>'}
+    ${d.ratings.length ? `<ul class="list">${d.ratings.map((r, i) => { const p = state.byId.get(r.pubId); return p ? `<li tabindex="0" data-id="${esc(p.id)}"><div class="pin">${i + 1}</div><div class="main"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.town)}</div></div><div class="score">${r.pct}%</div></li>` : ''; }).join('')}</ul>` : '<p class="muted small">You haven\'t rated any pubs yet.</p>'}
     <h3 style="margin-top:18px">Recent visits</h3>
     ${d.visits.length ? `<ul class="list">${d.visits.slice(0, 30).map((v) => { const p = state.byId.get(v.pubId); return p ? `<li tabindex="0" data-id="${esc(p.id)}"><div class="pin been">${icon('check')}</div><div class="main"><div class="name">${esc(p.name)}</div><div class="sub">${esc(fmtDay(v.day))}${v.note ? ' · ' + esc(v.note) : ''}</div></div></li>` : ''; }).join('')}</ul>` : '<p class="muted small">No visits logged yet. Open a pub and tap "Log visit".</p>'}
   </div>`;
