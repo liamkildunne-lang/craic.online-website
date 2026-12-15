@@ -76,11 +76,10 @@ cat > /etc/cron.d/craic-online <<CRON
 */5 * * * * root $SITE/deploy/autoupdate.sh >> /var/log/craic-autoupdate.log 2>&1
 */10 * * * * www-data php $SITE/deploy/fetch-tours.php --if-due > /dev/null 2>&1
 * * * * * www-data php $SITE/deploy/send-emails.php > /dev/null 2>&1
-*/15 * * * * www-data php $SITE/deploy/fetch-europe-osm.php > /dev/null 2>&1
 CRON
 chmod 644 /etc/cron.d/craic-online
-# One-off: where deploy/fetch-europe-osm.php leaves the downloaded Europe pub data for the app build.
-install -d -o www-data -g www-data "$SITE/public/osm-export"
+# The one-off Europe pub download is finished: clear away what it left behind.
+rm -rf "$SITE/public/osm-export" "$SITE/data/europe-osm"
 
 [ "$QUICK" = "--quick" ] && exit 0
 IP=$(curl -s -4 https://ifconfig.me || hostname -I | awk '{print $1}')
