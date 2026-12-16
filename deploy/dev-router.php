@@ -13,4 +13,5 @@ if (str_starts_with($path, '/api/') || $path === '/api') { require __DIR__ . '/.
 $file = __DIR__ . '/../public' . $path;
 if (is_dir($file) && is_file(rtrim($file, '/') . '/index.html')) { header('Content-Type: text/html'); readfile(rtrim($file, '/') . '/index.html'); return true; }
 if (is_file($file)) return false;
+if (preg_match('#^/[a-z0-9-]+/?$#', $path)) { require __DIR__ . '/../public/api/index.php'; return true; }
 http_response_code(404); readfile(__DIR__ . '/../public/404.html'); return true;

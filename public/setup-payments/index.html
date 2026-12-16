@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Card payments · Craic Online</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0b3d2e">
+  <link rel="icon" href="/img/brand/craic-track-icon.png">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <header class="site-head">
+    <div class="wrap">
+      <a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>
+      <nav class="nav"><a href="/track/">Craic Track</a><a href="/account/" id="nav-auth">Account</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="auth">
+      <div id="gate"><p class="muted">Loading…</p></div>
+      <form class="card hidden" id="f-pay" novalidate>
+        <h2>Card payments for pub websites</h2>
+        <div id="pay-state"></div>
+        <p class="muted">Pubs pay £10 a month by card through Stripe. Paste your Stripe <b>secret key</b> here: the site checks it with Stripe, sets up the link that tells the site when a pub has paid, and keeps the key on the server. It's never shown again, never emailed and never sent to anyone's browser.</p>
+        <ol class="steps small">
+          <li>Sign in at dashboard.stripe.com.</li>
+          <li>To try it first with no real money, turn on <b>Test mode</b> (top right). Keys starting <b>sk_test_</b> are for testing; <b>sk_live_</b> takes real payments.</li>
+          <li>Go to <b>Developers</b>, then <b>API keys</b>, then <b>Secret key</b>: <b>Reveal</b>, and copy it.</li>
+          <li>Paste it below and press Connect.</li>
+        </ol>
+        <label for="p-key">Stripe secret key</label>
+        <div class="pw-wrap">
+          <input id="p-key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk_live_...">
+          <button type="button" class="show-pw">Show</button>
+        </div>
+        <div class="form-actions"><button class="btn green" type="submit">Connect</button><button class="btn ghost small hidden" type="button" id="p-off">Disconnect</button></div>
+        <div class="msg hidden" role="status"></div>
+        <p class="small muted">Back to <a href="/admin/#sites">Pub websites</a>.</p>
+      </form>
+    </div>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap">
+      <div>craic.online</div>
+      <div><a href="mailto:support@craic.online">support@craic.online</a> · <a href="/privacy/">Privacy</a></div>
+    </div>
+  </footer>
+
+  <script type="module" src="/js/common.js"></script>
+  <script type="module" src="/js/setup-payments.js"></script>
+</body>
+</html>

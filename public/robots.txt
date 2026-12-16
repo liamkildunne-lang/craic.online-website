@@ -2,3 +2,6 @@ User-agent: *
 Disallow: /api/
 Disallow: /account/
 Sitemap: https://craic.online/sitemap.xml
+Disallow: /pay/
+Disallow: /site-editor/
+Disallow: /setup-payments/

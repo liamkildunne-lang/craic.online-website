@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Change your pub website · Craic Online</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0b3d2e">
+  <link rel="icon" href="/img/brand/craic-track-icon.png">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <header class="site-head">
+    <div class="wrap">
+      <a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>
+      <nav class="nav"><a href="/track/">Craic Track</a><a href="/account/" id="nav-auth">Account</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="gate"><p class="muted">Loading…</p></div>
+    <form class="card hidden site-editor" id="f-site" novalidate>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <h2 style="margin:0" id="e-title">Pub website</h2>
+        <a class="btn small" id="e-view" target="_blank" rel="noopener">Open the website</a>
+      </div>
+      <p class="small" id="e-state"></p>
+
+      <label for="e-headline">Headline <span class="muted small">(one line under the pub's name)</span></label>
+      <input id="e-headline" name="headline" maxlength="120" placeholder="e.g. Live trad every Thursday and the best pint of plain in town">
+
+      <label>Top photo <span class="muted small">(shows across the top and when the link is shared; without one, the pub's cover photo from Craic Track is used)</span></label>
+      <div id="e-hero" class="hero-now small muted"></div>
+      <input id="e-hero-file" type="file" accept="image/*">
+
+      <label for="e-about">About the pub</label>
+      <textarea id="e-about" name="about" maxlength="5000" style="min-height:200px" placeholder="Tell people about the pub: its history, the music, the food, the beer garden..."></textarea>
+      <p class="small muted" style="margin:4px 0 12px">Leave a blank line for a new paragraph. <b>## </b>at the start of a line makes a heading, <b>- </b>a list. <b>**words**</b> makes them bold.</p>
+
+      <label for="e-hours">Opening hours <span class="muted small">(one line each, like "Mon to Thu: 12pm to 11pm")</span></label>
+      <textarea id="e-hours" name="hours" maxlength="600" style="min-height:120px" placeholder="Mon to Thu: 12pm to 11pm&#10;Fri and Sat: 12pm to 1am&#10;Sun: 12pm to 10.30pm"></textarea>
+
+      <div class="grid2">
+        <div><label for="e-phone">Phone</label><input id="e-phone" name="phone" maxlength="40" inputmode="tel"></div>
+        <div><label for="e-email">Email <span class="muted small">(shown on the website)</span></label><input id="e-email" name="email" type="email" maxlength="120"></div>
+        <div><label for="e-booking">Booking link <span class="muted small">(adds a "Book a table" button)</span></label><input id="e-booking" name="bookingUrl" maxlength="400" placeholder="https://"></div>
+        <div><label for="e-menu">Menu link</label><input id="e-menu" name="menuUrl" maxlength="400" placeholder="https://"></div>
+        <div><label for="e-fb">Facebook page</label><input id="e-fb" name="facebook" maxlength="400" placeholder="https://facebook.com/..."></div>
+        <div><label for="e-ig">Instagram</label><input id="e-ig" name="instagram" maxlength="400" placeholder="https://instagram.com/..."></div>
+      </div>
+
+      <label>Colour</label>
+      <div class="theme-pick" id="e-themes"></div>
+
+      <p class="small muted" style="margin-top:14px">What's on, weekly nights, sport on the TV, drinks, photos and ratings come from the pub's page on <a id="e-track" href="/track/">Craic Track</a>, so add them there and they show here too.</p>
+      <div class="form-actions"><button class="btn green" type="submit">Save</button></div>
+      <p id="e-msg" class="msg hidden" role="status"></p>
+    </form>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap">
+      <div>craic.online</div>
+      <div><a href="mailto:support@craic.online">support@craic.online</a> · <a href="/privacy/">Privacy</a></div>
+    </div>
+  </footer>
+
+  <script type="module" src="/js/common.js"></script>
+  <script type="module" src="/js/site-editor.js"></script>
+</body>
+</html>

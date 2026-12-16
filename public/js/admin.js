@@ -31,11 +31,14 @@ function start() {
       if (t.dataset.tab === 'emails') loadEmails();
       if (t.dataset.tab === 'reports') loadReports();
       if (t.dataset.tab === 'news') loadNews();
+      if (t.dataset.tab === 'sites') loadSites();
     });
   }
   if (location.hash === '#reports') document.querySelector('.admin-tabs [data-tab="reports"]').click();
   if (location.hash === '#news') document.querySelector('.admin-tabs [data-tab="news"]').click();
+  if (location.hash === '#sites') document.querySelector('.admin-tabs [data-tab="sites"]').click();
   wireNews();
+  wireSites();
   loadReports();
 
   /* ----- sign-ups ----- */
@@ -280,4 +283,106 @@ function wireNews() {
       try { await api(`admin/news/${p.id}`, { method: 'DELETE' }); $('n-form').classList.add('hidden'); loadNews(); } catch (err) { alert(err.message); }
     }
   };
+}
+
+/* ----- pub websites: make them, set them live or free, send the payment link ----- */
+let sites = [];
+let allPubs = null;
+let pickedPub = null;
+const money = (t) => (t ? day(t) : '');
+function siteState(s) {
+  if (s.visible) return s.free ? '<span class="pill green">Live, free</span>' : '<span class="pill green">Live, paid</span>';
+  if (s.status !== 'live') return `<span class="pill grey">Draft</span>${s.paid ? ' <span class="small muted">paid</span>' : ''}`;
+  return '<span class="pill gold">Not paid</span>';
+}
+async function loadSites() {
+  const el = $('s-list');
+  let d;
+  try { d = await api('admin/sites'); } catch (err) { el.innerHTML = `<p class="msg err">${esc(err.message)}</p>`; return; }
+  sites = d.sites;
+  $('s-pay-state').innerHTML = d.payments
+    ? `Card payments are connected${d.mode === 'test' ? ' in <b>test mode</b> (no real money moves)' : ''}.`
+    : 'Card payments aren\'t connected yet, so pubs can\'t pay. <a href="/setup-payments/">Connect Stripe</a>. You can still make websites and mark them free.';
+  el.innerHTML = sites.length ? `<div class="table-wrap"><table class="admin-table"><thead><tr><th>Pub</th><th>Status</th><th>Paid until</th><th></th></tr></thead><tbody>${sites.map((s) => `<tr>
+      <td><b>${esc(s.pubName)}</b>${s.town ? `<br><span class="small muted">${esc(s.town)}</span>` : ''}<br><a class="small" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.url.replace(/^https?:\/\//, ''))}</a></td>
+      <td>${siteState(s)}${s.subStatus && !['active', 'trialing'].includes(s.subStatus) ? `<br><span class="small muted">Stripe: ${esc(s.subStatus.replace('_', ' '))}</span>` : ''}${s.billingEmail ? `<br><span class="small muted">${esc(s.billingEmail)}</span>` : ''}</td>
+      <td class="small">${s.free ? 'Free' : esc(money(s.paidUntil)) || '<span class="muted">Not yet</span>'}</td>
+      <td class="site-acts">
+        <a class="btn small green" href="/site-editor/?id=${s.id}">Edit</a>
+        <button class="linkish small" type="button" data-live="${s.id}">${s.status === 'live' ? 'Back to draft' : 'Set live'}</button>
+        <button class="linkish small" type="button" data-free="${s.id}">${s.free ? 'Charge for it' : 'Make free'}</button>
+        <button class="linkish small" type="button" data-link="${s.id}">Copy payment link</button>
+        <button class="linkish small" type="button" data-slug="${s.id}">Change address</button>
+        <button class="linkish small danger" type="button" data-sdel="${s.id}">Delete</button>
+      </td></tr>`).join('')}</tbody></table></div>`
+    : '<p class="muted">No pub websites yet. Pick a pub above to make the first one.</p>';
+}
+async function setSite(id, body) {
+  try { await api(`admin/sites/${id}`, { method: 'POST', body }); loadSites(); } catch (err) { alert(err.message); }
+}
+function wireSites() {
+  const q = $('s-q');
+  const results = $('s-results');
+  const msg = $('s-msg');
+  const search = debounce(async () => {
+    const t = q.value.trim().toLowerCase();
+    if (t.length < 2) { results.innerHTML = ''; return; }
+    if (!allPubs) {
+      results.innerHTML = '<p class="muted small">Loading the pubs…</p>';
+      try { allPubs = await (await fetch('/track/pubs.json')).json(); } catch { results.innerHTML = '<p class="msg err">Couldn\'t load the pubs.</p>'; return; }
+    }
+    const words = t.split(/\s+/);
+    const hits = allPubs.filter((p) => { const hay = `${p.name} ${p.town || ''} ${p.address || ''}`.toLowerCase(); return words.every((w) => hay.includes(w)); }).slice(0, 12);
+    const have = new Set(sites.map((s) => s.pubId));
+    results.innerHTML = hits.length ? hits.map((p) => `<button type="button" class="pick" data-pick="${esc(p.id)}"${have.has(p.id) ? ' disabled' : ''}>
+        <b>${esc(p.name)}</b> <span class="muted small">${esc([p.town, p.address].filter(Boolean).join(' · '))}</span>
+        ${have.has(p.id) ? '<span class="small muted">has a website here already</span>' : p.website ? '<span class="small muted">has its own website</span>' : '<span class="small green-text">no website</span>'}</button>`).join('')
+      : '<p class="muted small">No pubs match.</p>';
+  });
+  q.addEventListener('input', search);
+  results.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-pick]');
+    if (!b) return;
+    pickedPub = allPubs.find((p) => p.id === b.dataset.pick);
+    try {
+      const d = await api(`admin/sites?suggest=${encodeURIComponent(pickedPub.id)}`);
+      $('s-slug').value = d.slug;
+    } catch (err) { showMsg(msg, err.message); return; }
+    $('s-picked-name').innerHTML = `<b>${esc(pickedPub.name)}</b> <span class="muted">${esc(pickedPub.town || '')}</span>`;
+    $('s-picked').classList.remove('hidden');
+    results.innerHTML = '';
+    q.value = '';
+    $('s-slug').focus();
+  });
+  $('s-cancel').onclick = () => { pickedPub = null; $('s-picked').classList.add('hidden'); };
+  $('s-new').onsubmit = async (e) => {
+    e.preventDefault();
+    if (!pickedPub) return showMsg(msg, 'Pick a pub first.');
+    try {
+      const { site } = await api('admin/sites', { method: 'POST', body: { pubId: pickedPub.id, slug: $('s-slug').value.trim() } });
+      location.href = `/site-editor/?id=${site.id}&new=1`;
+    } catch (err) { showMsg(msg, err.message); }
+  };
+  $('s-list').addEventListener('click', async (e) => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    const find = (k) => sites.find((s) => s.id === +t.dataset[k]);
+    if (t.dataset.live) { const s = find('live'); setSite(s.id, { status: s.status === 'live' ? 'draft' : 'live' }); }
+    if (t.dataset.free) { const s = find('free'); setSite(s.id, { free: !s.free }); }
+    if (t.dataset.slug) {
+      const s = find('slug');
+      const v = prompt(`New web address for ${s.pubName}. Links people already have to the old one will stop working.\n\ncraic.online/`, s.slug);
+      if (v && v.trim() !== s.slug) setSite(s.id, { slug: v.trim() });
+    }
+    if (t.dataset.link) {
+      const s = find('link');
+      try { await navigator.clipboard.writeText(s.payLink); t.textContent = 'Copied'; setTimeout(() => { t.textContent = 'Copy payment link'; }, 2000); }
+      catch { prompt('Copy this link and send it to the pub:', s.payLink); }
+    }
+    if (t.dataset.sdel) {
+      const s = find('sdel');
+      if (!confirm(`Delete the website for ${s.pubName}?${s.hasBilling && !s.free ? ' Its monthly payment is cancelled straight away.' : ''} This can't be undone.`)) return;
+      try { await api(`admin/sites/${s.id}`, { method: 'DELETE' }); loadSites(); } catch (err) { alert(err.message); }
+    }
+  });
 }

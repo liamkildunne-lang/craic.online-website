@@ -26,6 +26,7 @@
         <button role="tab" data-tab="users" aria-selected="true">Sign-ups</button>
         <button role="tab" data-tab="emails" aria-selected="false">Send an email</button>
         <button role="tab" data-tab="news" aria-selected="false">News</button>
+        <button role="tab" data-tab="sites" aria-selected="false">Pub websites</button>
         <button role="tab" data-tab="reports" aria-selected="false">Pub reports <span id="r-count" class="pill hidden"></span></button>
         <button role="tab" data-tab="audit" aria-selected="false">Audit log</button>
         <button role="tab" data-tab="pages" aria-selected="false">Edit pages</button>
@@ -106,6 +107,30 @@
           <p id="n-msg" class="msg hidden"></p>
         </form>
         <div id="n-list" style="margin-top:14px"><p class="muted">Loading…</p></div>
+      </section>
+
+      <section id="tab-sites" class="card hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <h2 style="margin:0">Pub websites</h2>
+          <a class="linkish small" href="/setup-payments/">Card payments (Stripe)</a>
+        </div>
+        <p class="muted small">Each pub gets a website at craic.online/its-name. It shows the words and photo you or the pub's owner add, plus what's on, opening hours, drinks and photos from Craic Track, all kept up to date. It's on show to everyone once it's <b>live</b> and paid (£10 a month by card), or if you tick <b>free</b>. If a payment fails it stays up for a week, then comes down until it's paid.</p>
+        <p id="s-pay-state" class="small"></p>
+        <form id="s-new" class="row-form" novalidate>
+          <div class="grow">
+            <label for="s-q">Make a website for a pub</label>
+            <input id="s-q" placeholder="Start typing the pub's name or town" autocomplete="off">
+            <div id="s-results" class="pick-list"></div>
+          </div>
+          <div id="s-picked" class="hidden">
+            <p id="s-picked-name"></p>
+            <label for="s-slug">Web address</label>
+            <div class="slug-row"><span class="muted">craic.online/</span><input id="s-slug" maxlength="70" spellcheck="false"></div>
+            <div class="form-actions"><button class="btn green" type="submit">Make the website</button><button class="btn ghost small" type="button" id="s-cancel">Cancel</button></div>
+          </div>
+          <p id="s-msg" class="msg hidden"></p>
+        </form>
+        <div id="s-list" style="margin-top:18px"><p class="muted">Loading…</p></div>
       </section>
 
       <section id="tab-reports" class="card hidden">

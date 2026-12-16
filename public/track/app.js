@@ -299,9 +299,10 @@ async function openPub(id, { push = true } = {}) {
   if (state.selected !== id) return;
   renderPub(p, d);
 }
-function top(p, cover = null, canManage = false) {
+function top(p, cover = null, canManage = false, site = null) {
   const links = [
-    p.website && `<a href="${esc(p.website)}" target="_blank" rel="noopener">Website ↗</a>`,
+    site && `<a href="${esc(site)}"><strong>Website</strong></a>`,
+    !site && p.website && `<a href="${esc(p.website)}" target="_blank" rel="noopener">Website ↗</a>`,
     p.phone && `<a href="tel:${esc(p.phone)}">${esc(p.phone)}</a>`,
     `<a href="https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=18/${p.lat}/${p.lon}" target="_blank" rel="noopener">Map ↗</a>`,
     `<a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">Directions ↗</a>`,
@@ -327,7 +328,7 @@ function renderPub(p, d) {
     : !u.verified ? `<div class="signin-note">Confirm your email to ${what}. Check your inbox for a link from noreply@craic.online, or <a href="/account/">resend it</a>.</div>` : '');
   const mine = d.mine || { pint: 7, atmosphere: 7, foodStaff: 7, craic: 7, price: '', comment: '' };
 
-  $('p-pub').innerHTML = `${top(p, d.cover, d.canManage)}
+  $('p-pub').innerHTML = `${top(p, d.cover, d.canManage, d.site)}
   ${d.status ? `<div class="block status-note"><b>${d.status === 'removed' ? 'Taken off the map.' : 'Being checked.'}</b> ${d.status === 'removed' ? 'This pub was reported as closed or not an Irish pub, and that was checked. Your own visits and ratings are kept.' : 'A few people have said this pub has closed or isn\'t an Irish pub, so it\'s off the map until it\'s checked.'}</div>` : ''}
   ${d.iOwn || (u && u.admin) ? `<a class="owner-stats" href="/my-pub/?id=${encodeURIComponent(p.id)}">${d.iOwn ? 'Your pub' : 'Admin'}: see how it's doing (views, rank, reviews) →</a>` : ''}
   <div class="block">

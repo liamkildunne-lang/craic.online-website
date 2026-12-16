@@ -57,6 +57,8 @@ function render(d) {
       <div class="row-actions">${switcher}<a class="btn green small" href="/track/?pub=${encodeURIComponent(p.id)}">Open in Craic Track</a></div>
     </div>
 
+    <section class="card" id="site-box"><h2>Your website</h2><p class="muted small">Loading…</p></section>
+
     <section class="tiles">
       <div class="tile"><span class="tile-k">Craic Track score</span><b>${s ? s.pct + '%' : '–'}</b>
         <span class="small muted">${s ? `from ${s.ratings} rating${s.ratings === 1 ? '' : 's'}` : 'No ratings yet'}</span></div>
@@ -127,7 +129,38 @@ function render(d) {
     </section>`;
 
   $('more-reviews')?.addEventListener('click', (e) => { document.querySelectorAll('.more-review').forEach((r) => r.classList.remove('hidden')); e.target.remove(); });
+  siteBox(p);
   $('pick')?.addEventListener('change', (e) => { location.search = '?id=' + encodeURIComponent(e.target.value); });
+}
+
+/** The pub's website at craic.online/{name}: see it, change it, pay for it, or ask for one. */
+async function siteBox(p) {
+  const box = $('site-box');
+  let d;
+  try { d = await api(`sites?pub=${encodeURIComponent(p.id)}`); } catch (err) { box.innerHTML = `<h2>Your website</h2><p class="msg err">${esc(err.message)}</p>`; return; }
+  const s = d.site;
+  if (!s) {
+    box.innerHTML = `<h2>Get a website for ${esc(p.name)}</h2>
+      <p>We'll make ${esc(p.name)} its own website at <b>craic.online/${esc(p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''))}</b> for £${d.price} a month. It shows your opening hours, photos, menu and booking links, and keeps what's on, weekly nights and the match up to date from Craic Track by itself. Cancel whenever you like.</p>
+      <button class="btn green" type="button" id="site-ask">I'd like a website</button> <span class="small muted" id="site-ask-msg"></span>`;
+    $('site-ask').onclick = async (e) => {
+      e.target.disabled = true;
+      try { await api('sites/request', { method: 'POST', body: { pubId: p.id } }); $('site-ask-msg').textContent = 'Thanks. We\'ll be in touch by email to set it up.'; }
+      catch (err) { $('site-ask-msg').textContent = err.message; e.target.disabled = false; }
+    };
+    return;
+  }
+  const active = s.hasBilling && ['active', 'trialing', 'past_due', 'unpaid', 'incomplete'].includes(s.subStatus);
+  const pay = s.free ? '<span class="pill green">Free</span>'
+    : active ? (['past_due', 'unpaid'].includes(s.subStatus) ? '<span class="pill gold">Payment failed</span> Check the card, or the website goes offline.' : `<span class="pill green">Paid</span>${s.paidUntil ? ` Next payment ${day(s.paidUntil)}.` : ''}`)
+      : `<span class="pill gold">Not paid yet</span> £${d.price} a month.`;
+  box.innerHTML = `<h2>Your website</h2>
+    <p><a href="${esc(s.url)}"><b>${esc(s.url.replace(/^https?:\/\//, ''))}</b></a> ${s.visible ? '<span class="pill green">Live</span>' : s.status !== 'live' ? '<span class="pill grey">Being made</span>' : '<span class="pill gold">Not on show</span>'}</p>
+    <p class="small">${pay}</p>
+    <div class="site-bill">
+      <a class="btn green small" href="/site-editor/?id=${s.id}">Change the website</a>
+      ${s.free ? '' : active ? `<a class="btn small" href="/pay/?s=${s.id}">Change card or cancel</a>` : d.payments ? `<a class="btn small" href="/pay/?s=${s.id}">Pay by card</a>` : ''}
+    </div>`;
 }
 
 // Tooltips for the bar charts (hover with a mouse, tap or tab on a phone or keyboard).

@@ -8,6 +8,7 @@ require __DIR__ . '/../../app/campaigns.php';
 require __DIR__ . '/../../app/social.php';
 require __DIR__ . '/../../app/extras.php';
 require __DIR__ . '/../../app/news.php';
+require __DIR__ . '/../../app/sites.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -352,12 +353,19 @@ if (preg_match('#^/news(/|$)#', $uriPath)) {
     news_page($uriPath);
     exit;
 }
+// Anything else that isn't /api/... is a pub's website, craic.online/{slug} (nginx only sends unknown paths here).
+if (!preg_match('#^/api(/|$)#', $uriPath)) {
+    if ($method !== 'GET' && $method !== 'HEAD') { http_response_code(405); exit; }
+    site_page($uriPath);
+    exit;
+}
 $path = trim(preg_replace('#^/api#', '', parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)), '/');
 $parts = $path === '' ? [] : explode('/', $path);
 
 // Writes must come from our own pages: they send JSON with this header, which other sites can't add without CORS.
-// The unsubscribe link is the exception: email apps POST to it directly (one-click unsubscribe), and it's signed per person.
-if ($method !== 'GET' && ($_SERVER['HTTP_X_CRAIC'] ?? '') !== '1' && ($parts[0] ?? '') !== 'unsubscribe') fail('Bad request.', 400);
+// The exceptions: the unsubscribe link (email apps POST to it directly, and it's signed per person) and Stripe's
+// webhook (signed by Stripe with the secret saved on /setup-payments/).
+if ($method !== 'GET' && ($_SERVER['HTTP_X_CRAIC'] ?? '') !== '1' && !in_array($parts[0] ?? '', ['unsubscribe', 'stripe-webhook'], true)) fail('Bad request.', 400);
 
 try {
     switch ($parts[0] ?? '') {
@@ -367,6 +375,18 @@ try {
         case 'me':
             $u = current_user();
             out(['user' => $u ? public_user($u) : null, 'emailReady' => mail_ready()]);
+
+        /* ----- pub websites and card payments (app/sites.php) ----- */
+
+        case 'stripe-webhook':
+            if ($method !== 'POST') fail('Use POST.', 405);
+            stripe_webhook();
+
+        case 'sites':
+            sites_route($method, $parts);
+
+        case 'payments-setup':
+            payments_setup(need_admin(), $method);
 
         case 'mail-setup':
             // One-time: connect outgoing email from the browser. Only works while email isn't set up yet,
@@ -1234,6 +1254,7 @@ try {
             $u = need_admin();
             $sub = $parts[1] ?? '';
             if ($sub === 'news') admin_news($u, $method, $parts);
+            if ($sub === 'sites') admin_sites($u, $method, $parts);
             if ($sub === 'flags' && $method === 'GET') out(['pubs' => admin_flags()]);
             if ($sub === 'flags' && $method === 'POST') { admin_flag_decide($u, body()); out(['ok' => true]); }
             if ($sub === 'users' && $method === 'GET') {

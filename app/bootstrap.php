@@ -12,6 +12,12 @@ if (is_file($mailFile) && is_array($saved = json_decode((string)file_get_content
     $GLOBALS['CFG']['mail'] = array_merge($GLOBALS['CFG']['mail'], $saved);
 }
 
+// Stripe keys saved from the admin's /setup-payments/ page, kept beside the database and never sent to a browser.
+$stripeFile = dirname(cfg('db_path')) . '/stripe.json';
+if (is_file($stripeFile) && is_array($saved = json_decode((string)file_get_contents($stripeFile), true))) {
+    $GLOBALS['CFG']['stripe'] = $saved;
+}
+
 require __DIR__ . '/mailer.php';
 
 /** True once outgoing email is set up (a real SMTP password, or log-only mode for testing). */
@@ -327,6 +333,40 @@ function migrate(PDO $pdo): void
               updated_at   INTEGER NOT NULL
             );
             CREATE INDEX IF NOT EXISTS news_published ON news_posts(published_at);
+        "),
+        12 => fn() => $pdo->exec("
+            -- websites for pubs at craic.online/{slug}, made on the admin page, paid monthly through Stripe
+            CREATE TABLE IF NOT EXISTS pub_sites (
+              id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+              pub_id              TEXT NOT NULL UNIQUE,
+              slug                TEXT NOT NULL UNIQUE,
+              status              TEXT NOT NULL DEFAULT 'draft',
+              free                INTEGER NOT NULL DEFAULT 0,
+              headline            TEXT,
+              about               TEXT,
+              hours               TEXT,
+              phone               TEXT,
+              email               TEXT,
+              booking_url         TEXT,
+              menu_url            TEXT,
+              facebook            TEXT,
+              instagram           TEXT,
+              theme               TEXT NOT NULL DEFAULT 'green',
+              hero                TEXT,
+              stripe_customer     TEXT,
+              stripe_subscription TEXT,
+              sub_status          TEXT,
+              paid_until          INTEGER,
+              billing_email       TEXT,
+              created_by          INTEGER REFERENCES users(id) ON DELETE SET NULL,
+              created_at          INTEGER NOT NULL,
+              updated_at          INTEGER NOT NULL
+            );
+            -- Stripe events already handled, so a repeat delivery doesn't send the same email twice
+            CREATE TABLE IF NOT EXISTS stripe_events (
+              id TEXT PRIMARY KEY,
+              at INTEGER NOT NULL
+            );
         "),
     ];
     foreach ($steps as $to => $step) {
