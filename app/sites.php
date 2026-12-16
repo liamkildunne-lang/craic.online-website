@@ -25,7 +25,7 @@ const SITE_FIELDS = ['headline' => 120, 'about' => 5000, 'hours' => 600, 'phone'
 const SITE_RESERVED = ['api', 'news', 'admin', 'pay', 'site-editor', 'setup-payments', 'stripe', 'www', 'mail', 'email', 'support',
     'help', 'about', 'contact', 'login', 'signin', 'signup', 'register', 'app', 'apps', 'terms', 'privacy', 'robots', 'sitemap',
     'favicon', 'static', 'assets', 'billing', 'account', 'track', 'pubs', 'pub', 'blog', 'shop', 'store', 'craic', 'craic-track', 'for-pubs', 'video', 'img', 'css', 'js', 'vendor', 'seo', 'analytics', 'hit',
-    'prices', 'crawl', 'passport', 'friends', 'my-pub', 'craic-gaa-27', 'setup-gigs', 'setup-mail'];
+    'prices', 'crawl', 'passport', 'friends', 'my-pub', 'craic-gaa-27', 'setup-gigs', 'setup-mail', 'uploads', 'media', 'pages', 'site-links'];
 
 /* ---------- helpers ---------- */
 
@@ -52,6 +52,7 @@ function site_slug_problem(string $slug, int $id = 0): ?string
     if (!preg_match('/^[a-z0-9](?:[a-z0-9-]{0,68}[a-z0-9])?$/', $slug) || str_contains($slug, '--')) return 'Use lower-case letters, numbers and single dashes, like the-dubliner-manchester.';
     if (strlen($slug) < 4) return 'Make the web address at least 4 characters.';
     if (in_array($slug, SITE_RESERVED, true) || file_exists(__DIR__ . '/../public/' . $slug)) return 'That address is already used by part of craic.online.';
+    if (q("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pages'")->fetchColumn() && q('SELECT 1 FROM pages WHERE slug = ?', [$slug])->fetchColumn()) return 'A page on craic.online already uses that address.';
     $row = q('SELECT id FROM pub_sites WHERE slug = ?', [$slug])->fetch();
     if ($row && (int)$row['id'] !== $id) return 'Another pub already has that address.';
     return null;
@@ -526,6 +527,11 @@ function site_page(string $path): void
 {
     $slug = trim($path, '/');
     $s = preg_match('/^[a-z0-9-]{1,80}$/', $slug) ? q('SELECT * FROM pub_sites WHERE slug = ?', [$slug])->fetch() : null;
+    // Not a pub's website: maybe a page made on Admin -> Pages.
+    if (!$s && preg_match('/^[a-z0-9-]{1,80}$/', $slug) && function_exists('page_view')) {
+        if ($path !== '/' . $slug) { header('Location: /' . $slug, true, 301); return; }
+        if (page_view($slug)) return;
+    }
     if (!$s) {
         http_response_code(404);
         header('Content-Type: text/html; charset=utf-8');

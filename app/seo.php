@@ -33,7 +33,7 @@ function seo_public_dir(): string
 /** A picture on this site that can be used as a share picture: only files under /img/ or /video/, no tricks. */
 function seo_image_ok(string $p): bool
 {
-    return (bool)preg_match('#^/(img|video)/[A-Za-z0-9/_-]+(\.[A-Za-z0-9_-]+)*\.(jpe?g|png|webp)$#', $p)
+    return (bool)preg_match('#^/(img|video|uploads)/[A-Za-z0-9/_-]+(\.[A-Za-z0-9_-]+)*\.(jpe?g|png|webp)$#', $p)
         && !str_contains($p, '..') && is_file(seo_public_dir() . $p);
 }
 
@@ -42,16 +42,15 @@ function seo_images(): array
 {
     $root = seo_public_dir();
     $out = [];
-    foreach (['img', 'video'] as $dir) {
+    foreach (['uploads', 'img', 'video'] as $dir) {
         if (!is_dir("$root/$dir")) continue;
         $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/$dir", FilesystemIterator::SKIP_DOTS));
         foreach ($it as $f) {
             $rel = substr($f->getPathname(), strlen($root));
-            if (preg_match('#\.(jpe?g|png|webp)$#i', $rel) && !str_contains($rel, '/icons') && $f->getSize() > 8000 && seo_image_ok($rel)) $out[] = $rel;
+            if (preg_match('#\.(jpe?g|png|webp)$#i', $rel) && !str_contains($rel, '/icons') && !str_contains($rel, '/t-') && $f->getSize() > 8000 && seo_image_ok($rel)) $out[] = $rel;
         }
     }
-    sort($out);
-    return array_slice($out, 0, 300);
+    return array_slice($out, 0, 400);
 }
 
 /** What a page has in its HTML file now (before any saved change). */
@@ -98,6 +97,7 @@ function seo_render(string $path, string $html): string
         if ($s['google'] !== '') $tags[] = '<meta name="google-site-verification" content="' . $e($s['google']) . '">';
         if ($s['bing'] !== '') $tags[] = '<meta name="msvalidate.01" content="' . $e($s['bing']) . '">';
     }
+    if (function_exists('areas_fill')) $html = areas_fill($html);
     $at = strpos($html, '</title>');
     return $at === false ? $html : substr_replace($html, "</title>\n  " . implode("\n  ", $tags), $at, 8);
 }
@@ -123,6 +123,7 @@ function seo_sitemap_urls(): array
     foreach (q('SELECT slug, updated_at, published_at FROM news_posts WHERE published_at IS NOT NULL AND published_at <= ? ORDER BY published_at DESC', [now()]) as $n) {
         $urls[] = [$base . '/news/' . rawurlencode($n['slug']) . '/', (int)max($n['updated_at'], $n['published_at'])];
     }
+    foreach (q("SELECT slug, updated_at FROM pages WHERE status = 'published' ORDER BY slug") as $p) $urls[] = [$base . '/' . $p['slug'], (int)$p['updated_at']];
     foreach (q("SELECT * FROM pub_sites WHERE status = 'live' ORDER BY slug") as $s) {
         if (site_visible($s)) $urls[] = [site_url($s['slug']), isset($s['updated_at']) ? (int)$s['updated_at'] : null];
     }

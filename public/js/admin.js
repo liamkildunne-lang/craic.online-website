@@ -18,9 +18,12 @@ const debounce = (fn, ms = 300) => { let t; return () => { clearTimeout(t); t = 
 const u = await me();
 if (!u) {
   $('gate').innerHTML = '<p>Sign in with the admin account to see this page.</p><a class="btn green" href="/account/?next=/admin/">Sign in</a>';
-} else if (!u.admin) {
-  $('gate').innerHTML = '<p>Only the admin account can see this page.</p>';
+} else if (!u.admin && !u.editor) {
+  $('gate').innerHTML = '<p>Only admins and editors can see this page.</p>';
 } else {
+  // Editors only see the website parts: pages, pictures, news and wording.
+  if (!u.admin) document.querySelectorAll('#admin-menu [data-tab]:not([data-editor]), #admin-menu a, #admin-menu .nav-head:last-of-type, #admin-menu .nav-head:first-of-type').forEach((el) => el.remove());
+  if (!u.admin) $('tab-users').classList.add('hidden');
   $('gate').remove();
   $('admin').classList.remove('hidden');
   $('admin-menu').classList.remove('hidden');
@@ -37,6 +40,7 @@ function start() {
     document.title = `${name} · Admin · Craic Online`;
   };
   where(tabs[0]);
+  if (!u.admin) setTimeout(() => { if (!location.hash) tabs[0].click(); }, 0);
   for (const t of tabs) {
     t.addEventListener('click', () => {
       where(t);
@@ -55,6 +59,8 @@ function start() {
       if (t.dataset.tab === 'pubs') loadPubs();
       if (t.dataset.tab === 'settings') loadSettings();
       if (t.dataset.tab === 'seo') loadSeo();
+      if (t.dataset.tab === 'media') loadMedia();
+      if (t.dataset.tab === 'builder') loadBuilder();
       if (t.dataset.tab === 'analytics') loadAnalytics();
       history.replaceState(null, '', '#' + t.dataset.tab);
     });
@@ -71,6 +77,9 @@ function start() {
   wirePubs();
   wireOffer();
   wireAnalytics();
+  wireMedia();
+  wireBuilder();
+  if (!u.admin) return;
   loadReports();
 
   /* ----- sign-ups ----- */
@@ -83,9 +92,10 @@ function start() {
       $('u-totals').innerHTML = [
         [t.all, 'accounts'], [t.marketing, 'said yes to emails'], [t.week, 'new this week'], [t.month, 'new in 30 days'], [t.owners, 'pub accounts'],
       ].map(([n, l]) => `<div><b>${n}</b><span class="small">${l}</span></div>`).join('');
-      $('u-table').innerHTML = '<thead><tr><th>Name</th><th>Email</th><th>Account</th><th>Where</th><th>Joined</th><th>Last sign-in</th><th>Marketing emails</th><th>Activity</th></tr></thead><tbody>'
+      $('u-table').innerHTML = '<thead><tr><th>Name</th><th>Role</th><th>Email</th><th>Account</th><th>Where</th><th>Joined</th><th>Last sign-in</th><th>Marketing emails</th><th>Activity</th></tr></thead><tbody>'
         + (d.users.length ? d.users.map((r) => `<tr>
           <td>${esc(r.name)}</td>
+          <td>${roleCell(r)}</td>
           <td>${esc(r.email)}${r.emailConfirmed ? '' : ' <span class="pill gold">not confirmed</span>'}</td>
           <td>${r.type === 'owner' ? 'Pub' : 'Drinker'}</td>
           <td>${esc([r.town, r.area].filter(Boolean).join(', '))}</td>
@@ -93,9 +103,19 @@ function start() {
           <td>${day(r.lastLogin) || '<span class="muted">never</span>'}</td>
           <td>${r.marketing ? '<b class="yes">Yes</b>' : '<span class="muted">No</span>'}${r.marketingChanged ? `<div class="small muted">${day(r.marketingChanged)}</div>` : r.privacyAgreed ? '' : '<div class="small muted">joined before the question</div>'}</td>
           <td class="small">${r.visits} visits, ${r.ratings} ratings</td></tr>`).join('')
-          : '<tr><td colspan="8" class="muted">Nobody matches.</td></tr>') + '</tbody>';
+          : '<tr><td colspan="9" class="muted">Nobody matches.</td></tr>') + '</tbody>';
     } catch (err) { $('u-table').innerHTML = `<tr><td class="err">${esc(err.message)}</td></tr>`; }
   };
+  $('u-table').addEventListener('change', async (e) => {
+    const sel = e.target.closest('select[data-role]');
+    if (!sel) return;
+    const id = +sel.dataset.role, role = sel.value, name = sel.dataset.name;
+    const what = role === 'admin' ? `make ${name} an admin (they can do everything here)` : role === 'editor' ? `make ${name} an editor (news, pages and pictures)` : `take ${name}'s role away`;
+    const pw = await askPassword(`You're about to ${what}.`);
+    if (pw === null) { loadUsers(); return; }
+    try { await api(`admin/users/${id}/role`, { method: 'POST', body: { role, password: pw } }); } catch (err) { alert(err.message); }
+    loadUsers();
+  });
   $('u-q').addEventListener('input', debounce(loadUsers));
   $('u-mk').addEventListener('change', loadUsers);
   loadUsers();
@@ -288,6 +308,27 @@ async function uploadNewsImage(id, file) {
   return data;
 }
 function wireNews() {
+  $('n-insert').onclick = async () => {
+    const picked = await pickMedia({ multiple: true });
+    if (!picked.length) return;
+    const ta = $('n-body');
+    const at = ta.selectionStart ?? ta.value.length;
+    const lines = picked.map((m) => `![${(m.alt || '').replace(/[\[\]\n]/g, ' ')}](${m.url})`).join('\n\n');
+    ta.value = ta.value.slice(0, at).replace(/\n*$/, '\n\n') + lines + '\n\n' + ta.value.slice(at).replace(/^\n*/, '');
+    ta.focus();
+  };
+  $('n-image-lib').onclick = async () => {
+    const id = +$('n-form').elements.id.value;
+    if (!id) return showMsg($('n-msg'), 'Save the post first, then choose its picture.');
+    const [m] = await pickMedia();
+    if (!m) return;
+    try {
+      const res = await fetch(`/api/admin/news/${id}/image`, { method: 'POST', credentials: 'same-origin', headers: { 'X-Craic': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ media: m.file }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'That didn\'t work.');
+      editPost(data.post); loadNews();
+    } catch (err) { showMsg($('n-msg'), err.message); }
+  };
   $('n-new').onclick = () => editPost(null);
   $('n-cancel').onclick = () => $('n-form').classList.add('hidden');
   $('n-form').onsubmit = async (e) => {
@@ -296,7 +337,7 @@ function wireNews() {
     const btn = e.target.querySelector('[type=submit]');
     btn.disabled = true;
     try {
-      let { post } = await api('admin/news', { method: 'POST', body: { id: +f.id.value || 0, title: f.elements.title.value, summary: f.summary.value, body: f.body.value, published: f.published.checked } });
+      let { post } = await api('admin/news', { method: 'POST', body: { id: +f.id.value || 0, title: f.title.value, summary: f.summary.value, body: f.body.value, published: f.published.checked } });
       const file = $('n-image').files[0];
       if (file) post = (await uploadNewsImage(post.id, file)).post;
       editPost(post);
@@ -886,4 +927,374 @@ function wireAnalytics() {
     document.querySelectorAll('.an-range button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
     loadAnalytics();
   }));
+}
+
+/* ----- the team: roles on the Sign-ups tab ----- */
+function roleCell(r) {
+  if (r.role === 'owner') return '<span class="pill green">Owner</span>';
+  if (r.id === u.id) return r.role ? `<span class="pill green">${r.role === 'admin' ? 'Admin' : 'Editor'}</span>` : '';
+  if (!r.emailConfirmed) return r.role ? `<span class="pill gold">${esc(r.role)}</span>` : '<span class="small muted">confirm email first</span>';
+  const owner = u.role === 'owner';
+  const canAdmin = owner || r.role !== 'admin';
+  if (!canAdmin) return '<span class="pill green">Admin</span>';
+  return `<select class="role-sel" data-role="${r.id}" data-name="${esc(r.name)}" aria-label="Role for ${esc(r.name)}">
+    <option value=""${!r.role ? ' selected' : ''}>No role</option>
+    <option value="editor"${r.role === 'editor' ? ' selected' : ''}>Editor</option>
+    ${owner || r.role === 'admin' ? `<option value="admin"${r.role === 'admin' ? ' selected' : ''}>Admin</option>` : ''}</select>`;
+}
+/** Asks for the admin's password in a proper password box. Resolves to the password, or null if cancelled. */
+function askPassword(text) {
+  const dlg = $('pw-dlg');
+  $('pw-text').textContent = text;
+  $('pw-input').value = '';
+  dlg.showModal();
+  $('pw-input').focus();
+  return new Promise((done) => {
+    dlg.addEventListener('close', () => done(dlg.returnValue === 'ok' && $('pw-input').value ? $('pw-input').value : null), { once: true });
+  });
+}
+
+/* ----- pictures: the library ----- */
+let mediaList = [];
+const kb = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB');
+/** Makes a picture smaller in the browser first (big phone photos upload faster), then sends it. */
+async function uploadMedia(file) {
+  let src;
+  try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch { throw new Error(`${file.name} couldn't be opened. Try a JPG or PNG.`); }
+  const k = Math.min(1, 2400 / Math.max(src.width, src.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  const type = /png|gif|webp/.test(file.type) ? 'image/webp' : 'image/jpeg';
+  let blob = await new Promise((ok) => c.toBlob(ok, type, 0.9));
+  if (blob.size > 6_500_000) blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.75));
+  const alt = file.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').replace(/\b(img|dsc|pxl|image)\s*\d+.*$/i, '').trim().slice(0, 200);
+  const res = await fetch('/api/admin/media?alt=' + encodeURIComponent(alt), { method: 'POST', credentials: 'same-origin', headers: { 'X-Craic': '1', 'Content-Type': blob.type }, body: blob });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `${file.name} didn't upload. Try again.`);
+  return data.media;
+}
+async function uploadMany(files, msg) {
+  const done = [];
+  let i = 0;
+  for (const f of files) {
+    i++;
+    showMsg(msg, `Uploading ${i} of ${files.length}…`, true);
+    try { done.push(await uploadMedia(f)); } catch (err) { showMsg(msg, err.message); return done; }
+  }
+  showMsg(msg, `${done.length} picture${done.length === 1 ? '' : 's'} added.`, true);
+  return done;
+}
+async function fetchMedia(qq = '') {
+  const d = await api('admin/media' + (qq ? '?q=' + encodeURIComponent(qq) : ''));
+  if (!qq) mediaList = d.media;
+  return d.media;
+}
+async function loadMedia() {
+  const grid = $('md-grid');
+  let list;
+  try { list = await fetchMedia($('md-q').value.trim()); } catch (err) { grid.innerHTML = `<p class="msg err">${esc(err.message)}</p>`; return; }
+  grid.innerHTML = list.length ? list.map((m) => `<button type="button" class="md-item" data-id="${m.id}"><img src="${esc(m.thumb)}" alt="${esc(m.alt)}" loading="lazy"><span>${esc(m.alt || 'No description')}</span></button>`).join('')
+    : '<p class="muted card">No pictures yet. Upload some to use them around the site.</p>';
+}
+function mediaDetail(m) {
+  const box = document.createElement('div');
+  box.className = 'md-detail card';
+  box.innerHTML = `<img src="${esc(m.url)}" alt="">
+    <div><p class="small muted">${m.w} × ${m.h} · ${kb(m.bytes)}${m.by ? ` · added by ${esc(m.by)}` : ''} · ${day(m.at)}</p>
+    <label>Describe the picture <span class="small muted">(read out to blind visitors, and helps Google)</span><input class="md-alt" maxlength="200" value="${esc(m.alt)}"></label>
+    <div class="row-btns"><button type="button" class="btn green small md-save">Save</button>
+      <button type="button" class="btn ghost small md-copy">Copy link</button>
+      <a class="btn ghost small" href="${esc(m.url)}" target="_blank" rel="noopener">Open</a>
+      <button type="button" class="btn ghost small md-del">Delete</button>
+      <button type="button" class="linkish small md-close">Close</button></div>
+    <p class="msg hidden"></p></div>`;
+  const msg = box.querySelector('.msg');
+  box.querySelector('.md-save').onclick = async () => {
+    try { const r = await api(`admin/media/${m.id}`, { method: 'POST', body: { alt: box.querySelector('.md-alt').value } }); Object.assign(m, r.media); showMsg(msg, 'Saved.', true); }
+    catch (err) { showMsg(msg, err.message); }
+  };
+  box.querySelector('.md-copy').onclick = async () => { await navigator.clipboard?.writeText(location.origin + m.url).catch(() => {}); showMsg(msg, 'Link copied: ' + location.origin + m.url, true); };
+  box.querySelector('.md-close').onclick = () => box.remove();
+  box.querySelector('.md-del').onclick = async () => {
+    if (!confirm('Delete this picture? This can\'t be undone.')) return;
+    const del = (force) => fetch(`/api/admin/media/${m.id}${force ? '?force=1' : ''}`, { method: 'DELETE', credentials: 'same-origin', headers: { 'X-Craic': '1' } });
+    let res = await del(false);
+    const d = await res.json().catch(() => ({}));
+    if (res.status === 409) {
+      if (!confirm(`This picture is used on:\n\n${d.used.join('\n')}\n\nDelete it anyway? It will disappear from those places.`)) return;
+      res = await del(true);
+    }
+    if (!res.ok && res.status !== 409) return showMsg(msg, d.error || 'Couldn\'t delete it.');
+    box.remove();
+    loadMedia();
+  };
+  return box;
+}
+function wireMedia() {
+  const msg = $('md-msg');
+  const go = async (files) => { if (files.length) { await uploadMany([...files], msg); loadMedia(); } };
+  $('md-file').addEventListener('change', (e) => { go(e.target.files); e.target.value = ''; });
+  const drop = $('md-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('on'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('on'); }));
+  drop.addEventListener('drop', (e) => go([...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'))));
+  $('md-q').addEventListener('input', debounce(loadMedia));
+  $('md-grid').addEventListener('click', async (e) => {
+    const b = e.target.closest('.md-item');
+    if (!b) return;
+    const list = await fetchMedia($('md-q').value.trim());
+    const m = list.find((x) => x.id === +b.dataset.id);
+    document.querySelector('.md-detail')?.remove();
+    if (m) { const d = mediaDetail(m); $('md-grid').before(d); d.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  });
+  // the picker
+  $('pick-close').onclick = () => $('pick-dlg').close('');
+  $('pick-file').addEventListener('change', async (e) => {
+    const added = await uploadMany([...e.target.files], $('pick-msg'));
+    e.target.value = '';
+    await drawPicker();
+    for (const m of added) pickState.chosen.add(m.file);
+    drawPicker();
+    if (!pickState.multiple && added.length) { pickState.done([added[0]]); $('pick-dlg').close(''); }
+  });
+}
+const pickState = { multiple: false, chosen: new Set(), done: () => {} };
+async function drawPicker() {
+  const list = await fetchMedia();
+  $('pick-grid').innerHTML = list.length ? list.map((m) => `<button type="button" class="md-item${pickState.chosen.has(m.file) ? ' on' : ''}" data-file="${esc(m.file)}"><img src="${esc(m.thumb)}" alt="${esc(m.alt)}" loading="lazy"><span>${esc(m.alt || 'No description')}</span></button>`).join('')
+    : '<p class="muted">No pictures yet. Press Upload to add some.</p>';
+  $('pick-bar').classList.toggle('hidden', !pickState.multiple || !pickState.chosen.size);
+  $('pick-count').textContent = `${pickState.chosen.size} chosen`;
+}
+/** Opens the picture library to choose one picture (or several). Resolves to the chosen pictures ([] if closed). */
+function pickMedia({ multiple = false } = {}) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (v) => { if (!settled) { settled = true; resolve(v); } };
+    Object.assign(pickState, { multiple, chosen: new Set(), done: finish });
+    $('pick-h').textContent = multiple ? 'Choose pictures' : 'Choose a picture';
+    $('pick-msg').classList.add('hidden');
+    drawPicker();
+    const dlg = $('pick-dlg');
+    dlg.showModal();
+    dlg.addEventListener('close', () => finish([]), { once: true });
+    $('pick-grid').onclick = (e) => {
+      const b = e.target.closest('.md-item');
+      if (!b) return;
+      const m = mediaList.find((x) => x.file === b.dataset.file);
+      if (!multiple) { finish([m]); dlg.close(''); return; }
+      pickState.chosen.has(m.file) ? pickState.chosen.delete(m.file) : pickState.chosen.add(m.file);
+      b.classList.toggle('on');
+      $('pick-bar').classList.toggle('hidden', !pickState.chosen.size);
+      $('pick-count').textContent = `${pickState.chosen.size} chosen`;
+    };
+    $('pick-done').onclick = () => { finish(mediaList.filter((m) => pickState.chosen.has(m.file))); dlg.close(''); };
+  });
+}
+
+/* ----- pages: the block builder ----- */
+const BLOCKS = {
+  hero: { name: 'Big picture with words', hint: 'A full-width picture with a heading, words and a button on it.' },
+  text: { name: 'Text', hint: 'Paragraphs, headings, lists, links and pictures, written like a news post.' },
+  image: { name: 'Picture', hint: 'One picture, with an optional caption and link.' },
+  gallery: { name: 'Gallery', hint: 'A grid of pictures.' },
+  media_text: { name: 'Picture beside words', hint: 'A picture on one side and words on the other.' },
+  cards: { name: 'Cards', hint: 'Boxes with a picture, a title and a few words: good for links to other pages.' },
+  button: { name: 'Button', hint: 'A button linking anywhere.' },
+  quote: { name: 'Quote', hint: 'A big quote, from a customer or a review.' },
+  spacer: { name: 'Space or line', hint: 'Some space between blocks, with an optional line.' },
+};
+const BG = [['none', 'No background'], ['cream', 'Cream'], ['white', 'White'], ['green', 'Green'], ['dark', 'Dark']];
+let bState = null; // { kind: 'page'|'area', page?, area?, blocks }
+const thumbOf = (file) => (file ? `/uploads/t-${file}` : '');
+
+function fieldImg(key, file, label = 'Picture') {
+  return `<div class="bf-img"><span class="bf-label">${label}</span>${file ? `<img src="${esc(thumbOf(file))}" alt="">` : '<span class="bf-noimg">No picture</span>'}
+    <button type="button" class="btn small ghost" data-pick="${key}">${file ? 'Change' : 'Choose'}</button>${file ? `<button type="button" class="linkish small" data-unpick="${key}">Remove</button>` : ''}</div>`;
+}
+const fIn = (key, val, label, max, ph = '') => `<label class="bf">${label}<input data-k="${key}" maxlength="${max}" value="${esc(val ?? '')}" placeholder="${esc(ph)}"></label>`;
+const fTa = (key, val, label, max, rows = 5, ph = '') => `<label class="bf">${label}<textarea data-k="${key}" maxlength="${max}" rows="${rows}" placeholder="${esc(ph)}">${esc(val ?? '')}</textarea></label>`;
+const fSel = (key, val, label, opts) => `<label class="bf bf-sel">${label}<select data-k="${key}">${opts.map(([v, t]) => `<option value="${v}"${String(val) === String(v) ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
+const MD_HINT = '<p class="small muted bf-hint">Blank line = new paragraph. ## heading, - list, &gt; quote, **bold**, [words](https://link). <button type="button" class="linkish small" data-mdimg>Add a picture</button></p>';
+
+function blockForm(b, i) {
+  let f = '';
+  switch (b.type) {
+    case 'hero': f = fieldImg('image', b.image, 'Background picture') + fIn('heading', b.heading, 'Heading', 120) + fTa('text', b.text, 'Words', 600, 3)
+      + `<div class="bf-row">${fIn('buttonText', b.buttonText, 'Button words', 40, 'e.g. Find a pub')}${fIn('buttonUrl', b.buttonUrl, 'Button link', 500, '/track/ or https://…')}</div>`
+      + fSel('height', b.height || 'medium', 'Height', [['short', 'Short'], ['medium', 'Medium'], ['tall', 'Tall (most of the screen)']]); break;
+    case 'text': f = fTa('md', b.md, 'Text', 20000, 8) + MD_HINT + fSel('align', b.align || 'left', 'Line up', [['left', 'Left'], ['center', 'Centre']]); break;
+    case 'image': f = fieldImg('image', b.image) + fIn('caption', b.caption, 'Caption (optional)', 200) + `<div class="bf-row">${fSel('size', b.size || 'normal', 'Size', [['normal', 'Normal'], ['wide', 'Wide'], ['full', 'Edge to edge']])}${fIn('link', b.link, 'Link when tapped (optional)', 500)}</div>`; break;
+    case 'gallery': f = `<div class="bf-gal">${(b.images || []).map((file, j) => `<span class="bf-gal-i"><img src="${esc(thumbOf(file))}" alt=""><button type="button" data-galdel="${j}" aria-label="Remove">×</button></span>`).join('')}</div>
+      <button type="button" class="btn small ghost" data-galadd>Add pictures</button>` + fSel('columns', b.columns || 3, 'Pictures across', [[2, '2'], [3, '3'], [4, '4']]); break;
+    case 'media_text': f = fieldImg('image', b.image) + fTa('md', b.md, 'Words', 5000, 6) + MD_HINT
+      + `<div class="bf-row">${fSel('side', b.side || 'left', 'Picture on the', [['left', 'Left'], ['right', 'Right']])}${fIn('buttonText', b.buttonText, 'Button words (optional)', 40)}${fIn('buttonUrl', b.buttonUrl, 'Button link', 500)}</div>`; break;
+    case 'cards': f = fIn('heading', b.heading, 'Heading above the cards (optional)', 120) + (b.items || []).map((it, j) => `<div class="bf-card" data-card="${j}">
+        <div class="bf-card-top"><b>Card ${j + 1}</b><button type="button" class="linkish small" data-carddel="${j}">Remove card</button></div>
+        ${fieldImg(`items.${j}.image`, it.image)}${fIn(`items.${j}.title`, it.title, 'Title', 80)}${fTa(`items.${j}.text`, it.text, 'Words', 300, 2)}${fIn(`items.${j}.url`, it.url, 'Link (optional)', 500)}</div>`).join('')
+      + ((b.items || []).length < 8 ? '<button type="button" class="btn small ghost" data-cardadd>Add a card</button>' : ''); break;
+    case 'button': f = `<div class="bf-row">${fIn('buttonText', b.buttonText, 'Button words', 40)}${fIn('buttonUrl', b.buttonUrl, 'Link', 500, '/track/ or https://…')}</div><div class="bf-row">${fSel('style', b.style || 'gold', 'Colour', [['gold', 'Gold'], ['green', 'Green'], ['outline', 'Outline']])}${fSel('align', b.align || 'left', 'Line up', [['left', 'Left'], ['center', 'Centre']])}</div>`; break;
+    case 'quote': f = fTa('text', b.text, 'Quote', 500, 3) + fIn('who', b.who, 'Who said it (optional)', 80); break;
+    case 'spacer': f = `<div class="bf-row">${fSel('size', b.size || 'medium', 'Space', [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']])}${fSel('line', b.line ? '1' : '', 'Line', [['', 'No line'], ['1', 'A thin line']])}</div>`; break;
+  }
+  const bg = b.type === 'hero' || b.type === 'spacer' ? '' : fSel('bg', b.bg || 'none', 'Background', BG);
+  return `<div class="bblock" data-i="${i}">
+    <div class="bblock-head"><b>${esc(BLOCKS[b.type].name)}</b>
+      <span class="bblock-tools"><button type="button" data-mv="-1" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" data-mv="1" aria-label="Move down" ${i === bState.blocks.length - 1 ? 'disabled' : ''}>↓</button>
+      <button type="button" data-dup aria-label="Copy">Copy</button><button type="button" data-del aria-label="Delete">Delete</button></span></div>
+    <div class="bblock-body">${f}${bg}</div></div>`;
+}
+function setPath(obj, path, val) {
+  const ks = path.split('.');
+  let o = obj;
+  while (ks.length > 1) { const k = ks.shift(); o = o[/^\d+$/.test(k) ? +k : k]; }
+  o[ks[0]] = val;
+}
+function drawBlocks() {
+  const el = $('bb-blocks');
+  el.innerHTML = bState.blocks.length ? bState.blocks.map(blockForm).join('') : '<p class="muted bb-empty">No blocks yet. Add one below.</p>';
+}
+function addBlockMenu() {
+  return `<div class="bb-add"><p class="small"><b>Add a block</b></p><div class="bb-add-grid">${Object.entries(BLOCKS).map(([k, v]) => `<button type="button" class="bb-add-btn" data-add="${k}"><b>${esc(v.name)}</b><span>${esc(v.hint)}</span></button>`).join('')}</div></div>`;
+}
+const NEW_BLOCK = {
+  hero: () => ({ type: 'hero', image: '', heading: '', text: '', buttonText: '', buttonUrl: '', height: 'medium' }),
+  text: () => ({ type: 'text', md: '', align: 'left', bg: 'none' }),
+  image: () => ({ type: 'image', image: '', caption: '', size: 'normal', link: '', bg: 'none' }),
+  gallery: () => ({ type: 'gallery', images: [], columns: 3, bg: 'none' }),
+  media_text: () => ({ type: 'media_text', image: '', md: '', side: 'left', buttonText: '', buttonUrl: '', bg: 'none' }),
+  cards: () => ({ type: 'cards', heading: '', items: [{ image: '', title: '', text: '', url: '' }, { image: '', title: '', text: '', url: '' }, { image: '', title: '', text: '', url: '' }], bg: 'cream' }),
+  button: () => ({ type: 'button', buttonText: '', buttonUrl: '', style: 'gold', align: 'left', bg: 'none' }),
+  quote: () => ({ type: 'quote', text: '', who: '', bg: 'none' }),
+  spacer: () => ({ type: 'spacer', size: 'medium', line: false }),
+};
+function openEditor(state) {
+  bState = state;
+  $('pb-list-view').classList.add('hidden');
+  const v = $('pb-edit-view');
+  v.classList.remove('hidden');
+  const p = state.page;
+  v.innerHTML = `<div class="card">
+    <div class="md-head"><h2 style="margin:0">${state.kind === 'area' ? esc(state.label) : p.id ? 'Change page' : 'New page'}</h2><button type="button" class="linkish" id="bb-back">Back to Pages</button></div>
+    ${state.kind === 'page' ? `<form id="bb-settings" class="bb-settings" novalidate>
+      ${fIn('title', p.title, 'Page title', 120, 'e.g. About us')}
+      <label class="bf">Address<span class="bb-slug"><span>craic.online/</span><input data-k="slug" maxlength="60" value="${esc(p.slug || '')}" placeholder="made from the title"></span></label>
+      ${fTa('description', p.description, 'Short description (for Google and when shared)', 300, 2)}
+      ${fieldImg('pageimage', p.image, 'Share picture (optional: the first picture on the page is used if empty)')}
+      <div class="bb-checks"><label class="check"><input type="checkbox" data-k="inMenu" ${p.inMenu ? 'checked' : ''}> Show in the menu</label>
+      <label class="check"><input type="checkbox" data-k="inFooter" ${p.inFooter ? 'checked' : ''}> Show in the footer</label></div>
+    </form>` : `<p class="small muted">These blocks show on <a href="${esc(state.pageUrl)}" target="_blank" rel="noopener">${esc(state.pageUrl)}</a>. Save, then open the page to see them.</p>`}
+  </div>
+  <div id="bb-blocks" class="bb-blocks"></div>
+  ${addBlockMenu()}
+  <div class="bb-bar">
+    <p class="msg hidden" id="bb-msg"></p>
+    ${state.kind === 'page' ? `<span class="pill ${p.status === 'published' ? 'green' : 'grey'}" id="bb-status">${p.status === 'published' ? 'Published' : 'Draft'}</span>
+      <button type="button" class="btn ghost" data-save="draft">${p.status === 'published' ? 'Save and hide (draft)' : 'Save draft'}</button>
+      <button type="button" class="btn green" data-save="published">${p.status === 'published' ? 'Save' : 'Publish'}</button>
+      <a class="btn ghost ${p.id ? '' : 'hidden'}" id="bb-view" href="/${esc(p.slug || '')}" target="_blank" rel="noopener">Open the page</a>`
+    : `<button type="button" class="btn green" data-save="area">Save</button><a class="btn ghost" href="${esc(state.pageUrl)}" target="_blank" rel="noopener">Open the page</a>`}
+  </div>`;
+  drawBlocks();
+  window.scrollTo(0, 0);
+}
+function readSettings() {
+  const f = $('bb-settings');
+  const val = (k) => f.querySelector(`[data-k="${k}"]`);
+  return { title: val('title').value, slug: val('slug').value.trim(), description: val('description').value, inMenu: val('inMenu').checked, inFooter: val('inFooter').checked };
+}
+async function saveBuilder(mode) {
+  const msg = $('bb-msg');
+  try {
+    if (bState.kind === 'area') {
+      const r = await api(`admin/pages/area/${bState.area}`, { method: 'POST', body: { blocks: bState.blocks } });
+      bState.blocks = r.blocks; drawBlocks();
+      return showMsg(msg, 'Saved. It\'s on the page now.', true);
+    }
+    const body = { ...bState.page, ...readSettings(), image: bState.page.image || '', status: mode, blocks: bState.blocks };
+    const r = await api('admin/pages', { method: 'POST', body });
+    const keep = window.scrollY;
+    openEditor({ kind: 'page', page: r.page, blocks: r.page.blocks });
+    bState.blocks = r.page.blocks; drawBlocks();
+    window.scrollTo(0, keep);
+    showMsg($('bb-msg'), mode === 'published' ? `Published at ${r.page.url}` : 'Saved as a draft. Only admins and editors can see it.', true);
+  } catch (err) { showMsg(msg, err.message); }
+}
+async function loadBuilder() {
+  $('pb-edit-view').classList.add('hidden');
+  $('pb-list-view').classList.remove('hidden');
+  let d;
+  try { d = await api('admin/pages'); } catch (err) { $('bp-pages').innerHTML = `<p class="msg err">${esc(err.message)}</p>`; return; }
+  $('bp-pages').innerHTML = d.pages.length ? `<div class="table-wrap"><table class="admin-table"><thead><tr><th>Page</th><th>Status</th><th>Shows in</th><th></th></tr></thead><tbody>${d.pages.map((p) => `<tr>
+      <td><b>${esc(p.title)}</b><div class="small muted">craic.online/${esc(p.slug)} · changed ${day(p.updated)}</div></td>
+      <td>${p.status === 'published' ? '<span class="pill green">Published</span>' : '<span class="pill grey">Draft</span>'}</td>
+      <td class="small">${[p.inMenu && 'Menu', p.inFooter && 'Footer'].filter(Boolean).join(', ') || '<span class="muted">Link only</span>'}</td>
+      <td style="white-space:nowrap"><button class="linkish small" data-pedit="${p.id}">Change</button> · <a class="small" href="/${esc(p.slug)}" target="_blank" rel="noopener">Open</a> · <button class="linkish small" data-pdel="${p.id}" data-title="${esc(p.title)}">Delete</button></td></tr>`).join('')}</tbody></table></div>`
+    : '<p class="muted">No pages yet. Press "New page" to make one.</p>';
+  $('bp-areas').innerHTML = d.areas.map((a) => `<div class="bp-area"><div><b>${esc(a.label)}</b><div class="small muted">${a.blocks ? `${a.blocks} block${a.blocks === 1 ? '' : 's'}${a.updated ? ', changed ' + day(a.updated) : ''}` : 'Empty'}</div></div>
+    <button type="button" class="btn small ${a.blocks ? 'ghost' : 'green'}" data-aedit="${esc(a.area)}" data-page="${esc(a.page)}" data-label="${esc(a.label)}">${a.blocks ? 'Change' : 'Add blocks'}</button></div>`).join('');
+}
+function wireBuilder() {
+  $('bp-new').onclick = () => openEditor({ kind: 'page', page: { title: '', slug: '', description: '', image: '', status: 'draft', inMenu: false, inFooter: false }, blocks: [NEW_BLOCK.hero(), NEW_BLOCK.text()] });
+  $('tab-builder').addEventListener('click', async (e) => {
+    const t = e.target;
+    if (t.closest('#bb-back')) { if (confirm('Go back? Anything you haven\'t saved will be lost.')) loadBuilder(); return; }
+    const pe = t.closest('[data-pedit]');
+    if (pe) { const { page } = await api(`admin/pages/${pe.dataset.pedit}`); openEditor({ kind: 'page', page, blocks: page.blocks }); bState.blocks = page.blocks; drawBlocks(); return; }
+    const pd = t.closest('[data-pdel]');
+    if (pd) { if (confirm(`Delete the page "${pd.dataset.title}"? Its address will stop working.`)) { await api(`admin/pages/${pd.dataset.pdel}`, { method: 'DELETE' }); loadBuilder(); } return; }
+    const ae = t.closest('[data-aedit]');
+    if (ae) { const d = await api(`admin/pages/area/${ae.dataset.aedit}`); openEditor({ kind: 'area', area: d.area, label: d.label, pageUrl: d.page, blocks: d.blocks }); bState.blocks = d.blocks; drawBlocks(); return; }
+    const add = t.closest('[data-add]');
+    if (add) { bState.blocks.push(NEW_BLOCK[add.dataset.add]()); drawBlocks(); $('bb-blocks').lastElementChild.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    const sv = t.closest('[data-save]');
+    if (sv) { saveBuilder(sv.dataset.save); return; }
+    // the page's share picture
+    if (t.closest('#bb-settings [data-pick="pageimage"]')) { const [m] = await pickMedia(); if (m) { Object.assign(bState.page, readSettings(), { image: m.file }); redrawSettings(); } return; }
+    if (t.closest('#bb-settings [data-unpick="pageimage"]')) { Object.assign(bState.page, readSettings(), { image: '' }); redrawSettings(); return; }
+    const blockEl = t.closest('.bblock');
+    if (!blockEl) return;
+    const i = +blockEl.dataset.i;
+    const b = bState.blocks[i];
+    const mv = t.closest('[data-mv]');
+    if (mv) { const j = i + +mv.dataset.mv; [bState.blocks[i], bState.blocks[j]] = [bState.blocks[j], bState.blocks[i]]; drawBlocks(); return; }
+    if (t.closest('[data-dup]')) { bState.blocks.splice(i + 1, 0, structuredClone(b)); drawBlocks(); return; }
+    if (t.closest('[data-del]')) { if (confirm(`Delete this ${BLOCKS[b.type].name.toLowerCase()} block?`)) { bState.blocks.splice(i, 1); drawBlocks(); } return; }
+    const pk = t.closest('[data-pick]');
+    if (pk) { const [m] = await pickMedia(); if (m) { setPath(b, pk.dataset.pick, m.file); drawBlocks(); } return; }
+    const up = t.closest('[data-unpick]');
+    if (up) { setPath(b, up.dataset.unpick, ''); drawBlocks(); return; }
+    if (t.closest('[data-galadd]')) { const ms = await pickMedia({ multiple: true }); b.images = [...(b.images || []), ...ms.map((m) => m.file)].slice(0, 30); drawBlocks(); return; }
+    const gd = t.closest('[data-galdel]');
+    if (gd) { b.images.splice(+gd.dataset.galdel, 1); drawBlocks(); return; }
+    if (t.closest('[data-cardadd]')) { b.items.push({ image: '', title: '', text: '', url: '' }); drawBlocks(); return; }
+    const cd = t.closest('[data-carddel]');
+    if (cd) { b.items.splice(+cd.dataset.carddel, 1); drawBlocks(); return; }
+    if (t.closest('[data-mdimg]')) {
+      const ms = await pickMedia({ multiple: true });
+      if (!ms.length) return;
+      b.md = (b.md ? b.md.replace(/\n*$/, '\n\n') : '') + ms.map((m) => `![${(m.alt || '').replace(/[[\]\n]/g, ' ')}](${m.url})`).join('\n\n');
+      drawBlocks();
+    }
+  });
+  // typing in a block's fields updates the block straight away
+  $('tab-builder').addEventListener('input', (e) => {
+    const k = e.target.dataset?.k;
+    const blockEl = e.target.closest('.bblock');
+    if (!k || !blockEl) return;
+    const b = bState.blocks[+blockEl.dataset.i];
+    let v = e.target.value;
+    if (k === 'columns') v = +v;
+    if (k === 'line') v = v === '1';
+    setPath(b, k, v);
+  });
+  $('tab-builder').addEventListener('change', (e) => { if (e.target.tagName === 'SELECT') e.target.dispatchEvent(new Event('input', { bubbles: true })); });
+}
+function redrawSettings() {
+  const keepBlocks = bState.blocks;
+  openEditor({ ...bState, page: bState.page });
+  bState.blocks = keepBlocks;
+  drawBlocks();
 }

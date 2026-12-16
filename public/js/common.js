@@ -137,3 +137,25 @@ if (year) year.textContent = new Date().getFullYear();
     }).catch(() => {});
   } catch { /* counting must never break a page */ }
 })();
+
+// Pages made on Admin -> Pages that are set to show in the menu or the footer.
+(async function addPageLinks() {
+  try {
+    const r = await fetch('/api/site-links', { credentials: 'same-origin' });
+    if (!r.ok) return;
+    const d = await r.json();
+    const link = (p) => {
+      const a = document.createElement('a');
+      a.href = String(p.url).startsWith('/') ? p.url : '/';
+      a.textContent = p.title;
+      if (location.pathname === a.getAttribute('href')) a.setAttribute('aria-current', 'page');
+      return a;
+    };
+    const navEl = document.querySelector('.site-head .nav:not([data-nav])');
+    const auth = navEl?.querySelector('#nav-auth');
+    if (navEl) for (const p of d.menu || []) navEl.insertBefore(link(p), auth || null);
+    const footCol = [...document.querySelectorAll('.site-foot.mega .foot-col')].find((c) => c.querySelector('h3')?.textContent === 'Craic Online');
+    const ul = footCol?.querySelector('ul');
+    if (ul) for (const p of d.footer || []) { const li = document.createElement('li'); li.append(link(p)); ul.insertBefore(li, ul.lastElementChild); }
+  } catch { /* links are a nice extra; the page works without them */ }
+})();

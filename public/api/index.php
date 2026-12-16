@@ -13,6 +13,7 @@ require __DIR__ . '/../../app/admin_pubs.php';
 require __DIR__ . '/../../app/offer.php';
 require __DIR__ . '/../../app/seo.php';
 require __DIR__ . '/../../app/analytics.php';
+require __DIR__ . '/../../app/cms.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -59,7 +60,10 @@ function admin_listed(array $u): bool
 }
 function is_admin(array $u): bool
 {
-    return admin_listed($u) && !empty($u['email_proven_at']);
+    // The owners in config.php prove their email with the admin-confirm link; people made admin from the
+    // admin page (users.role) must have confirmed their email address.
+    if (admin_listed($u)) return !empty($u['email_proven_at']);
+    return ($u['role'] ?? null) === 'admin' && !empty($u['verified_at']);
 }
 /** True if this user may look after this pub's photos and listings: an admin, or the pub's approved owner. */
 function can_manage(int $uid, string $pid): bool
@@ -67,7 +71,7 @@ function can_manage(int $uid, string $pid): bool
     static $admin = [];
     if (!$uid) return false;
     if (!isset($admin[$uid])) {
-        $row = q('SELECT email, email_proven_at FROM users WHERE id = ?', [$uid])->fetch();
+        $row = q('SELECT email, email_proven_at, verified_at, role FROM users WHERE id = ?', [$uid])->fetch();
         $admin[$uid] = $row ? is_admin($row) : false;
     }
     return $admin[$uid] || is_owner($uid, $pid);
@@ -84,6 +88,8 @@ function public_user(array $u): array
         'emailConfirmed' => (bool)$u['verified_at'],
         'type' => $u['account_type'] ?? 'drinker',
         'admin' => is_admin($u),
+        'editor' => is_editor($u),
+        'role' => staff_role($u),
         'adminPending' => admin_listed($u) && !is_admin($u),
         'area' => $u['area'] ?? null,
         'town' => $u['town'] ?? null,
@@ -393,6 +399,8 @@ try {
         case 'offer':
             offer_route($method, $parts);
 
+        case 'site-links':
+            site_links();
         case 'hit':
             if ($method === 'POST') pv_hit();
             fail('Not found.', 404);
@@ -1238,7 +1246,7 @@ try {
                 foreach ($rows as $r) $o[$r['key']] = ['html' => $r['text'], 'href' => $r['href']];
                 out(['page' => $page, 'content' => (object)$o]);
             }
-            $u = need_admin();
+            $u = need_editor();
             if ($method !== 'POST') fail('Use POST.', 405);
             $b = body();
             $page = clean_page((string)($b['page'] ?? ''));
@@ -1272,8 +1280,13 @@ try {
         /* ----- admin: who has signed up, and the audit log ----- */
 
         case 'admin':
-            $u = need_admin();
+            $u = need_editor();
             $sub = $parts[1] ?? '';
+            // Editors only get the content parts: news, pages and the picture library.
+            if (!in_array($sub, ['news', 'media', 'pages'], true) && !is_admin($u)) fail('Only admins can do that.', 403);
+            if ($sub === 'media') admin_media($u, $method, $parts);
+            if ($sub === 'pages') admin_pages($u, $method, $parts);
+            if ($sub === 'users' && ($parts[3] ?? '') === 'role' && $method === 'POST') admin_set_role($u, (int)($parts[2] ?? 0), body());
             if ($sub === 'news') admin_news($u, $method, $parts);
             if ($sub === 'sites') admin_sites($u, $method, $parts);
             if ($sub === 'pubs') admin_pubs($u, $method, $parts);
@@ -1288,7 +1301,7 @@ try {
                 $args = [];
                 if (($qq = trim((string)($_GET['q'] ?? ''))) !== '') { $where .= ' AND (u.name LIKE ? OR u.email LIKE ? OR u.town LIKE ?)'; array_push($args, "%$qq%", "%$qq%", "%$qq%"); }
                 if (($_GET['marketing'] ?? '') === '1') $where .= ' AND u.marketing_opt_in = 1';
-                $rows = q("SELECT u.id, u.name, u.email, u.account_type, u.area, u.town, u.created_at, u.last_login_at, u.verified_at,
+                $rows = q("SELECT u.id, u.name, u.email, u.account_type, u.role, u.email_proven_at, u.area, u.town, u.created_at, u.last_login_at, u.verified_at,
                         u.marketing_opt_in, u.marketing_changed_at, u.privacy_agreed_at,
                         (SELECT COUNT(*) FROM ratings r WHERE r.user_id = u.id) ratings,
                         (SELECT COUNT(*) FROM visits v WHERE v.user_id = u.id) visits
@@ -1300,6 +1313,7 @@ try {
                     'marketing' => (bool)$r['marketing_opt_in'], 'marketingChanged' => $r['marketing_changed_at'] ? (int)$r['marketing_changed_at'] : null,
                     'privacyAgreed' => $r['privacy_agreed_at'] ? (int)$r['privacy_agreed_at'] : null,
                     'ratings' => (int)$r['ratings'], 'visits' => (int)$r['visits'],
+                    'role' => staff_role($r),
                 ], $rows);
                 $t = time();
                 $count = fn($sql, $a = []) => (int)q($sql, $a)->fetchColumn();

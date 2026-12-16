@@ -425,6 +425,42 @@ function migrate(PDO $pdo): void
             CREATE INDEX IF NOT EXISTS page_views_day ON page_views(day);
             CREATE INDEX IF NOT EXISTS page_views_at ON page_views(at);
         "),
+        // the website builder: staff roles, the picture library, pages made of blocks, and sections on the built-in pages
+        16 => fn() => $pdo->exec("
+            ALTER TABLE users ADD COLUMN role TEXT;
+            CREATE TABLE IF NOT EXISTS media (
+              id          INTEGER PRIMARY KEY AUTOINCREMENT,
+              file        TEXT NOT NULL UNIQUE,
+              w           INTEGER NOT NULL,
+              h           INTEGER NOT NULL,
+              bytes       INTEGER NOT NULL,
+              alt         TEXT NOT NULL DEFAULT '',
+              title       TEXT NOT NULL DEFAULT '',
+              uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+              created_at  INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS pages (
+              id          INTEGER PRIMARY KEY AUTOINCREMENT,
+              slug        TEXT NOT NULL UNIQUE,
+              title       TEXT NOT NULL,
+              description TEXT NOT NULL DEFAULT '',
+              image       TEXT NOT NULL DEFAULT '',
+              status      TEXT NOT NULL DEFAULT 'draft',
+              blocks      TEXT NOT NULL DEFAULT '[]',
+              in_menu     INTEGER NOT NULL DEFAULT 0,
+              in_footer   INTEGER NOT NULL DEFAULT 0,
+              created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+              updated_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+              created_at  INTEGER NOT NULL,
+              updated_at  INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS page_areas (
+              area       TEXT PRIMARY KEY,
+              blocks     TEXT NOT NULL DEFAULT '[]',
+              updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+              updated_at INTEGER NOT NULL
+            );
+        "),
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;

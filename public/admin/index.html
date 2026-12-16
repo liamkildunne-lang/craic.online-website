@@ -17,13 +17,17 @@
       <nav class="nav admin-nav" data-nav="admin" aria-label="Admin menu">
         <div id="admin-menu" class="admin-menu hidden" role="tablist" aria-label="Admin sections">
           <p class="nav-head">Admin</p>
-          <button role="tab" data-tab="users" aria-selected="true">Sign-ups</button>
+          <button role="tab" data-tab="users" aria-selected="true">Sign-ups and team</button>
           <button role="tab" data-tab="pubs" aria-selected="false">Pubs</button>
           <button role="tab" data-tab="sites" aria-selected="false">Pub websites</button>
           <button role="tab" data-tab="reports" aria-selected="false">Pub reports <span id="r-count" class="pill hidden"></span></button>
           <button role="tab" data-tab="emails" aria-selected="false">Send an email</button>
-          <button role="tab" data-tab="news" aria-selected="false">News</button>
-          <button role="tab" data-tab="pages" aria-selected="false">Edit pages</button>
+          <p class="nav-head">Website</p>
+          <button role="tab" data-tab="builder" aria-selected="false" data-editor>Pages</button>
+          <button role="tab" data-tab="media" aria-selected="false" data-editor>Pictures</button>
+          <button role="tab" data-tab="news" aria-selected="false" data-editor>News</button>
+          <button role="tab" data-tab="pages" aria-selected="false" data-editor>Change wording</button>
+          <p class="nav-head">Running the site</p>
           <button role="tab" data-tab="audit" aria-selected="false">Audit log</button>
           <button role="tab" data-tab="settings" aria-selected="false">Settings</button>
           <button role="tab" data-tab="seo" aria-selected="false">SEO</button>
@@ -56,6 +60,7 @@
           <a class="btn small green" id="u-csv" href="/api/admin/users.csv" download>Download email list (CSV)</a>
           <a class="linkish small" id="u-csv-all" href="/api/admin/users.csv?all=1" download>Everyone (CSV)</a>
         </div>
+        <p class="small muted">Use <b>Role</b> to make someone an <b>editor</b> (can write news, build pages and add pictures) or an <b>admin</b> (can do everything here). They need a confirmed email address, you'll be asked for your password, and they get an email saying so. Only owners can make admins.</p>
         <p class="small muted">The email list only has people who ticked yes to marketing emails. Only email them about Craic Online, and every email needs an unsubscribe link. Downloads are written to the audit log.</p>
         <div class="table-wrap"><table class="admin-table" id="u-table"></table></div>
       </section>
@@ -106,12 +111,12 @@
           <input id="n-title" name="title" maxlength="120" placeholder="e.g. 8,000 Irish pubs now on Craic Track">
           <label for="n-summary">Short summary <span class="muted small">(shown in the list and when the link is shared)</span></label>
           <input id="n-summary" name="summary" maxlength="300" placeholder="One or two sentences">
-          <label for="n-body">The post</label>
+          <div class="n-body-head"><label for="n-body">The post</label><button type="button" class="btn small ghost" id="n-insert">Add a picture</button></div>
           <textarea id="n-body" name="body" maxlength="50000" style="min-height:280px" placeholder="Write here. Leave a blank line between paragraphs."></textarea>
           <p class="small muted" style="margin:4px 0 12px">Leave a blank line for a new paragraph. <b>## </b>at the start of a line makes a heading, <b>- </b>a list, <b>&gt; </b>a quote. <b>**words**</b> makes them bold. Links: paste them in, or write [the words](https://the-link).</p>
           <label for="n-image">Picture <span class="muted small">(optional; shows at the top and when the link is shared)</span></label>
           <div id="n-image-now" class="small muted"></div>
-          <input id="n-image" type="file" accept="image/*">
+          <div class="row-btns"><input id="n-image" type="file" accept="image/*"><button type="button" class="btn small ghost" id="n-image-lib">Choose from Pictures</button></div>
           <label class="check" style="margin-top:12px"><input type="checkbox" name="published" id="n-pub"> Published (everyone can see it)</label>
           <div class="form-actions">
             <button class="btn green" type="submit">Save</button>
@@ -186,6 +191,35 @@
         <div id="an-body"><p class="muted">Loading…</p></div>
       </section>
 
+      <section id="tab-media" class="hidden">
+        <div class="card">
+          <div class="md-head">
+            <div><h2 style="margin:0">Pictures</h2><p class="small muted" style="margin:4px 0 0">Upload pictures here, then use them on pages, in sections, in news posts and as share pictures. Location and camera details are taken out of every picture.</p></div>
+            <label class="btn green md-upload">Upload pictures<input type="file" id="md-file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden></label>
+          </div>
+          <div class="md-drop" id="md-drop">Or drop pictures here</div>
+          <p class="msg hidden" id="md-msg"></p>
+          <input type="search" id="md-q" placeholder="Search by description" style="margin-top:12px">
+        </div>
+        <div id="md-grid" class="md-grid"></div>
+      </section>
+
+      <section id="tab-builder" class="hidden">
+        <div id="pb-list-view">
+          <div class="card">
+            <div class="md-head"><div><h2 style="margin:0">Pages</h2><p class="small muted" style="margin:4px 0 0">Make new pages at craic.online/your-page from blocks: big pictures with words, text, galleries, cards and buttons.</p></div>
+              <button class="btn green" type="button" id="bp-new">New page</button></div>
+            <div id="bp-pages" style="margin-top:12px"><p class="muted">Loading…</p></div>
+          </div>
+          <div class="card" style="margin-top:16px">
+            <h2 style="margin:0">Sections on the main pages</h2>
+            <p class="small muted" style="margin:4px 0 12px">Add pictures, text and buttons to the site's own pages, in these spots.</p>
+            <div id="bp-areas"></div>
+          </div>
+        </div>
+        <div id="pb-edit-view" class="hidden"></div>
+      </section>
+
       <section id="tab-settings" class="hidden">
         <div id="st-body"><p class="muted">Loading…</p></div>
       </section>
@@ -248,5 +282,22 @@
 
   <script type="module" src="/js/common.js"></script>
   <script type="module" src="/js/admin.js"></script>
+  <dialog id="pick-dlg" class="pick-dlg" aria-labelledby="pick-h">
+    <div class="pick-top"><h2 id="pick-h">Choose a picture</h2>
+      <label class="btn small green">Upload<input type="file" id="pick-file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden></label>
+      <button type="button" class="btn small ghost" id="pick-close">Close</button></div>
+    <p class="msg hidden" id="pick-msg"></p>
+    <div id="pick-grid" class="md-grid pick-grid"></div>
+    <div class="pick-bar hidden" id="pick-bar"><span id="pick-count"></span><button type="button" class="btn green" id="pick-done">Use these</button></div>
+  </dialog>
+  <dialog id="pw-dlg" class="pw-dlg" aria-labelledby="pw-h">
+    <form method="dialog" id="pw-form">
+      <h2 id="pw-h">Check it's you</h2>
+      <p id="pw-text" class="small"></p>
+      <label for="pw-input">Your password</label>
+      <input type="password" id="pw-input" autocomplete="current-password" required>
+      <div class="form-actions"><button class="btn green" value="ok">Confirm</button><button class="btn ghost small" value="cancel" formnovalidate>Cancel</button></div>
+    </form>
+  </dialog>
 </body>
 </html>

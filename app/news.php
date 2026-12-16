@@ -11,6 +11,7 @@ function news_url(?string $slug = null): string
 
 function news_image_url(?string $file, bool $thumb = false): ?string
 {
+    if ($file && str_starts_with($file, 'u/')) return '/uploads/' . ($thumb ? 't-' : '') . substr($file, 2); // from the picture library
     return $file ? '/api/photos/' . ($thumb ? 't-' : '') . $file : null;
 }
 
@@ -74,6 +75,15 @@ function news_html(string $text): string
     foreach (explode("\n", str_replace("\r", '', trim($text))) as $line) {
         $line = rtrim($line);
         if (trim($line) === '') { $flush(); continue; }
+        // A picture from the library on a line of its own: ![what it shows](/uploads/m-....webp)
+        if (preg_match('#^!\[([^\]\n]{0,200})\]\(/uploads/(m-[a-f0-9]{16}\.webp)\)$#', trim($line), $m)) {
+            $flush();
+            if (function_exists('media_ok') && media_ok($m[2])) {
+                $out[] = '<figure class="post-img"><img src="/uploads/' . $m[2] . '" alt="' . htmlspecialchars($m[1], ENT_QUOTES, 'UTF-8') . '" loading="lazy" decoding="async">'
+                    . ($m[1] !== '' ? '<figcaption>' . htmlspecialchars($m[1], ENT_QUOTES, 'UTF-8') . '</figcaption>' : '') . '</figure>';
+            }
+            continue;
+        }
         if (preg_match('/^(#{2,3}) +(.+)$/', $line, $m)) {
             $flush();
             $tag = strlen($m[1]) === 2 ? 'h2' : 'h3';
@@ -124,7 +134,7 @@ function admin_news(array $u, string $method, array $parts): void
         $p = q('SELECT * FROM news_posts WHERE id = ?', [$id])->fetch();
         if (!$p) fail('Not found.', 404);
         q('DELETE FROM news_posts WHERE id = ?', [$id]);
-        if ($p['image']) delete_photo_files($p['image']);
+        if ($p['image'] && !str_starts_with($p['image'], 'u/')) delete_photo_files($p['image']);
         audit('news-deleted', $u, null, ['title' => $p['title']]);
         out(['ok' => true]);
     }
@@ -132,13 +142,21 @@ function admin_news(array $u, string $method, array $parts): void
         $p = q('SELECT * FROM news_posts WHERE id = ?', [$id])->fetch();
         if (!$p) fail('Not found.', 404);
         $raw = (string)file_get_contents('php://input', false, null, 0, 3_000_001);
+        // {"media": "m-....webp"}: use a picture from the library instead of uploading one.
+        if (str_starts_with($raw, '{')) {
+            $f = basename((string)(json_decode($raw, true)['media'] ?? ''));
+            if (!media_ok($f)) fail('Pick a picture from the library.');
+            if ($p['image'] && !str_starts_with($p['image'], 'u/')) delete_photo_files($p['image']);
+            q('UPDATE news_posts SET image = ?, updated_at = ? WHERE id = ?', ['u/' . $f, now(), $id]);
+            out(['post' => news_out(q('SELECT * FROM news_posts WHERE id = ?', [$id])->fetch(), true)]);
+        }
         if ($raw === '') {
-            if ($p['image']) delete_photo_files($p['image']);
+            if ($p['image'] && !str_starts_with($p['image'], 'u/')) delete_photo_files($p['image']);
             q('UPDATE news_posts SET image = NULL, updated_at = ? WHERE id = ?', [now(), $id]);
             out(['post' => news_out(q('SELECT * FROM news_posts WHERE id = ?', [$id])->fetch(), true)]);
         }
         [$file] = save_photo($raw, 'p' . (int)$u['id']);
-        if ($p['image']) delete_photo_files($p['image']);
+        if ($p['image'] && !str_starts_with($p['image'], 'u/')) delete_photo_files($p['image']);
         q('UPDATE news_posts SET image = ?, updated_at = ? WHERE id = ?', [$file, now(), $id]);
         out(['post' => news_out(q('SELECT * FROM news_posts WHERE id = ?', [$id])->fetch(), true)]);
     }
@@ -182,7 +200,7 @@ function news_page(string $path): void
 
     if ($slug === '') {
         $posts = news_list(100);
-        $body = '<h1>News</h1><p class="muted">What\'s new on Craic Track and craic.online.</p>'
+        $body = '<h1>News</h1><p class="muted">What\'s new on Craic Track and craic.online.</p>' . (function_exists('area_html') ? area_html('news-top') : '')
             . ($admin ? '<p><a class="btn small green" href="/admin/#news">Write a post</a></p>' : '')
             . ($posts ? '<div class="news-list">' . implode('', array_map(fn($p) => '<a class="card news-card" href="' . $h('/news/' . rawurlencode($p['slug']) . '/') . '">'
                 . ($p['thumb'] ? '<img src="' . $h($p['thumb']) . '" alt="" loading="lazy">' : '')
