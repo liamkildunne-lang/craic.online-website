@@ -51,10 +51,16 @@ chown root:www-data "$SITE/app/config.php"
 chmod 640 "$SITE/app/config.php"
 
 echo "==> nginx"
+# keep the working file so a bad change can't leave nginx unable to start after a reboot
+[ -f /etc/nginx/sites-available/$DOMAIN ] && cp -f /etc/nginx/sites-available/$DOMAIN /etc/nginx/$DOMAIN.last-good
 cp "$SITE/deploy/nginx.conf" /etc/nginx/sites-available/$DOMAIN
 ln -sf /etc/nginx/sites-available/$DOMAIN /etc/nginx/sites-enabled/$DOMAIN
 rm -f /etc/nginx/sites-enabled/default
-nginx -t
+if ! nginx -t; then
+  echo "!! new nginx settings failed the check, putting the last working ones back"
+  [ -f /etc/nginx/$DOMAIN.last-good ] && cp -f /etc/nginx/$DOMAIN.last-good /etc/nginx/sites-available/$DOMAIN
+  exit 1
+fi
 systemctl enable --now php8.3-fpm nginx
 if [ -n "$PHP_RESTART" ]; then systemctl restart php8.3-fpm; else systemctl reload php8.3-fpm; fi
 systemctl reload nginx
