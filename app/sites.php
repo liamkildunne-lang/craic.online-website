@@ -170,6 +170,13 @@ function stripe_api(string $method, string $path, array $params = [], ?string $k
     error_log('Stripe ' . $method . ' ' . preg_replace('/\?.*/', '', $path) . ' failed (' . $code . '): ' . ($res['error']['message'] ?? 'no reply'));
     if ($soft) return null;
     if ($code === 401) fail('Stripe didn\'t accept the secret key.', 502);
+    $why = trim((string)($res['error']['message'] ?? ''));
+    if ($code >= 400 && $code < 500 && $why !== '') {
+        // Admins see Stripe's own reason (it never holds the key); pubs see a plain message.
+        $me = current_user();
+        if ($me && function_exists('is_admin') && is_admin($me)) fail('Stripe turned this down: ' . mb_substr($why, 0, 400), 502);
+        fail('The card payment service turned this down. Email support@craic.online and we\'ll sort it.', 502);
+    }
     fail('Couldn\'t reach the card payment service. Try again in a minute.', 502);
 }
 
