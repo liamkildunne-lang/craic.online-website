@@ -157,5 +157,69 @@ if (year) year.textContent = new Date().getFullYear();
     const footCol = [...document.querySelectorAll('.site-foot.mega .foot-col')].find((c) => c.querySelector('h3')?.textContent === 'Craic Online');
     const ul = footCol?.querySelector('ul');
     if (ul) for (const p of d.footer || []) { const li = document.createElement('li'); li.append(link(p)); ul.insertBefore(li, ul.lastElementChild); }
+    addSocial(d.social || []);
+    if (d.announce && !document.body.classList.contains('admin-body')) addAnnouncement(d.announce);
   } catch { /* links are a nice extra; the page works without them */ }
+})();
+
+// Social buttons in the footer (Admin -> Settings -> Social links). Simple line icons, drawn here.
+const SOCIAL_ICONS = {
+  instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>',
+  facebook: '<path d="M14 8h3V4h-3c-2.8 0-4 1.8-4 4.3V11H7v4h3v6h4v-6h3l.5-4H14V8.8c0-.5.3-.8.8-.8z"/>',
+  tiktok: '<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5M14 3c.4 2.6 2.2 4.4 5 4.6"/>',
+  x: '<path d="M4 4l16 16M20 4L4 20"/>',
+  youtube: '<rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/>',
+};
+function addSocial(list) {
+  const brand = document.querySelector('.site-foot.mega .foot-brand');
+  if (!brand || !list.length || brand.querySelector('.foot-social')) return;
+  const row = document.createElement('div');
+  row.className = 'foot-social';
+  for (const s of list) {
+    if (!SOCIAL_ICONS[s.id] || !/^https:\/\//.test(s.url)) continue;
+    const a = document.createElement('a');
+    a.href = s.url;
+    a.target = '_blank';
+    a.rel = 'noopener me';
+    a.setAttribute('aria-label', `Craic Online on ${s.name}`);
+    a.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SOCIAL_ICONS[s.id]}</svg>`;
+    row.append(a);
+  }
+  brand.querySelector('.foot-cta')?.before(row);
+}
+
+// The announcement bar (Admin -> Settings). Closing it hides that announcement on this device.
+function addAnnouncement(a) {
+  try { if (localStorage.getItem('craic-announce-closed') === a.id) return; } catch { /* private mode */ }
+  const bar = document.createElement('div');
+  bar.className = 'announce';
+  bar.setAttribute('role', 'region');
+  bar.setAttribute('aria-label', 'Announcement');
+  const text = document.createElement('span');
+  text.textContent = a.text;
+  bar.append(text);
+  if (a.link && /^(https:\/\/|\/(?!\/))/.test(a.link)) {
+    const l = Object.assign(document.createElement('a'), { href: a.link, textContent: a.linkText });
+    bar.append(' ', l);
+  }
+  const x = Object.assign(document.createElement('button'), { type: 'button', className: 'announce-x', textContent: '×' });
+  x.setAttribute('aria-label', 'Close the announcement');
+  x.addEventListener('click', () => {
+    bar.remove();
+    try { localStorage.setItem('craic-announce-closed', a.id); } catch { /* fine */ }
+  });
+  bar.append(x);
+  document.body.prepend(bar);
+}
+
+// Sections ease into view as you scroll down (not for people who've asked for less motion).
+(function reveal() {
+  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const els = [...document.querySelectorAll('main .feature, main .app-card, main .section-head, main .blk > .wrap, main .card.reveal-me')]
+    .filter((el) => el.getBoundingClientRect().top > window.innerHeight);
+  if (!els.length) return;
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { e.target.classList.add('shown'); io.unobserve(e.target); }
+  }, { rootMargin: '0px 0px -8% 0px' });
+  for (const el of els) { el.classList.add('reveal'); io.observe(el); }
 })();

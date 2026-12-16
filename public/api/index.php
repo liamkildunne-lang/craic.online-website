@@ -1292,6 +1292,8 @@ try {
             if ($sub === 'pubs') admin_pubs($u, $method, $parts);
             if ($sub === 'offer') admin_offer($u, $method, $parts);
             if ($sub === 'settings' && $method === 'GET') admin_settings();
+            if ($sub === 'site') admin_site($u, $method);
+            if ($sub === 'overview' && $method === 'GET') admin_overview();
             if ($sub === 'seo') admin_seo($u, $method, $parts);
             if ($sub === 'analytics' && $method === 'GET') admin_analytics();
             if ($sub === 'flags' && $method === 'GET') out(['pubs' => admin_flags()]);

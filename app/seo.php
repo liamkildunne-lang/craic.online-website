@@ -96,6 +96,12 @@ function seo_render(string $path, string $html): string
     if ($path === '/') {
         if ($s['google'] !== '') $tags[] = '<meta name="google-site-verification" content="' . $e($s['google']) . '">';
         if ($s['bing'] !== '') $tags[] = '<meta name="msvalidate.01" content="' . $e($s['bing']) . '">';
+        // Tells Google who runs the site and which social accounts are ours (Admin -> Settings -> Social links).
+        $same = function_exists('site_settings') ? array_values(array_filter(site_settings()['social'])) : [];
+        $ld = ['@context' => 'https://schema.org', '@type' => 'Organization', 'name' => 'Craic Online', 'url' => $base . '/',
+            'logo' => $base . '/img/brand/craic-track-icon.png', 'email' => (string)cfg('support_email', 'support@craic.online')];
+        if ($same) $ld['sameAs'] = $same;
+        $tags[] = '<script type="application/ld+json">' . json_encode($ld, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>';
     }
     if (function_exists('areas_fill')) $html = areas_fill($html);
     $at = strpos($html, '</title>');

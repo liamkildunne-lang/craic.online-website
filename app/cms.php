@@ -441,7 +441,8 @@ function site_links(): never
     header('Cache-Control: public, max-age=120');
     $rows = q("SELECT slug, title, in_menu, in_footer FROM pages WHERE status = 'published' AND (in_menu = 1 OR in_footer = 1) ORDER BY title")->fetchAll();
     out(['menu' => array_values(array_map(fn($p) => ['title' => $p['title'], 'url' => '/' . $p['slug']], array_filter($rows, fn($p) => $p['in_menu']))),
-        'footer' => array_values(array_map(fn($p) => ['title' => $p['title'], 'url' => '/' . $p['slug']], array_filter($rows, fn($p) => $p['in_footer'])))]);
+        'footer' => array_values(array_map(fn($p) => ['title' => $p['title'], 'url' => '/' . $p['slug']], array_filter($rows, fn($p) => $p['in_footer'])))]
+        + site_public_settings());
 }
 
 /** Shows craic.online/{slug} if it's a page. Drafts only show to admins and editors (and never to search engines). */
@@ -486,4 +487,127 @@ function page_view(string $slug): bool
         . '</main><footer class="site-foot"><div class="wrap"><div>craic.online</div></div></footer>'
         . '<script type="module" src="/js/common.js"></script></body></html>';
     return true;
+}
+
+/* ---------- Site settings: the announcement bar and social links (Admin -> Settings) ---------- */
+
+/** Each social network and the web addresses its links must be on. */
+const SITE_SOCIALS = [
+    'instagram' => ['Instagram', ['instagram.com']],
+    'facebook' => ['Facebook', ['facebook.com', 'fb.com']],
+    'tiktok' => ['TikTok', ['tiktok.com']],
+    'x' => ['X', ['x.com', 'twitter.com']],
+    'youtube' => ['YouTube', ['youtube.com', 'youtu.be']],
+];
+
+function site_settings(): array
+{
+    $s = setting('site', []);
+    $s = is_array($s) ? $s : [];
+    $a = is_array($s['announce'] ?? null) ? $s['announce'] : [];
+    return [
+        'announce' => ['on' => (bool)($a['on'] ?? false), 'text' => (string)($a['text'] ?? ''), 'link' => (string)($a['link'] ?? ''),
+            'linkText' => (string)($a['linkText'] ?? ''), 'until' => (string)($a['until'] ?? '')],
+        'social' => array_map('strval', array_intersect_key(is_array($s['social'] ?? null) ? $s['social'] : [], SITE_SOCIALS)),
+    ];
+}
+
+/** What every page shows: the announcement (if it's on and hasn't run out) and the social links. */
+function site_public_settings(): array
+{
+    $s = site_settings();
+    $a = $s['announce'];
+    $live = $a['on'] && $a['text'] !== '' && ($a['until'] === '' || $a['until'] >= date('Y-m-d'));
+    return [
+        'announce' => $live ? ['text' => $a['text'], 'link' => $a['link'], 'linkText' => $a['linkText'] ?: 'Find out more',
+            'id' => substr(hash('sha256', $a['text'] . '|' . $a['link']), 0, 12)] : null,
+        'social' => array_values(array_map(fn($k) => ['id' => $k, 'name' => SITE_SOCIALS[$k][0], 'url' => $s['social'][$k]],
+            array_keys(array_filter($s['social'], fn($v) => $v !== '')))),
+    ];
+}
+
+/** GET/POST /api/admin/site : the announcement bar and social links. */
+function admin_site(array $u, string $method): never
+{
+    if ($method === 'GET') out(site_settings() + ['networks' => array_map(fn($n) => $n[0], SITE_SOCIALS)]);
+    if ($method !== 'POST') fail('Not found.', 404);
+    $b = body();
+    $before = site_settings();
+    $s = $before;
+    $plainText = function ($v, int $max, string $what): string {
+        $v = trim(preg_replace('/\s+/u', ' ', (string)$v));
+        if (preg_match('/[<>]/', $v)) fail("$what can't have < or > in it.");
+        if (mb_strlen($v) > $max) fail("$what can be up to $max characters.");
+        return $v;
+    };
+    if (is_array($b['announce'] ?? null)) {
+        $a = $b['announce'];
+        $s['announce'] = [
+            'on' => !empty($a['on']),
+            'text' => $plainText($a['text'] ?? '', 160, 'The announcement'),
+            'link' => ($l = trim((string)($a['link'] ?? ''))) === '' ? '' : (preg_match('#^(https://|/(?!/))#', $l) ? block_url($l) : fail('The announcement link must start with https:// or / (a page on this site).')),
+            'linkText' => $plainText($a['linkText'] ?? '', 30, 'The link wording'),
+            'until' => ($d = trim((string)($a['until'] ?? ''))) === '' ? '' : (preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && strtotime($d) ? $d : fail('Pick a proper date for when it stops.')),
+        ];
+        if ($s['announce']['on'] && $s['announce']['text'] === '') fail('Write the announcement before switching it on.');
+    }
+    if (is_array($b['social'] ?? null)) {
+        foreach (SITE_SOCIALS as $k => [$name, $hosts]) {
+            if (!array_key_exists($k, $b['social'])) continue;
+            $v = trim((string)$b['social'][$k]);
+            if ($v === '') { $s['social'][$k] = ''; continue; }
+            if (!preg_match('#^https?://#i', $v)) $v = 'https://' . $v;
+            $host = strtolower((string)parse_url($v, PHP_URL_HOST));
+            $ok = strlen($v) <= 300 && preg_match('#^https://[^\s<>"\']+$#i', $v = preg_replace('#^http://#i', 'https://', $v));
+            $ok = $ok && array_filter($hosts, fn($h) => $host === $h || str_ends_with($host, '.' . $h));
+            if (!$ok) fail("The $name link must be an address on $name, like https://" . $hosts[0] . '/yourname');
+            $s['social'][$k] = $v;
+        }
+    }
+    set_setting('site', $s);
+    audit('site-settings', $u, null, ['before' => $before, 'after' => $s]);
+    out(site_settings() + ['networks' => array_map(fn($n) => $n[0], SITE_SOCIALS)]);
+}
+
+/** GET /api/admin/overview : the dashboard: today's numbers, what still needs setting up, and recent changes. */
+function admin_overview(): never
+{
+    $c = fn($sql, $a = []) => (int)q($sql, $a)->fetchColumn();
+    $today = date('Y-m-d');
+    $weekAgo = date('Y-m-d', strtotime('-6 days'));
+    $sites = q('SELECT * FROM pub_sites')->fetchAll();
+    $paying = array_filter($sites, fn($s) => !$s['free'] && site_paid($s) && in_array($s['sub_status'], ['active', 'trialing', 'past_due'], true));
+    $st = cfg('stripe');
+    $seo = seo_settings();
+    $google = $seo['google'] !== '' || (bool)glob(__DIR__ . '/../public/google*.html');
+    $daily = q('SELECT day, COUNT(DISTINCT vh) n FROM page_views WHERE day >= ? GROUP BY day', [$weekAgo])->fetchAll(PDO::FETCH_KEY_PAIR);
+    $spark = [];
+    for ($i = 6; $i >= 0; $i--) { $d = date('Y-m-d', strtotime("-$i days")); $spark[] = ['day' => $d, 'n' => (int)($daily[$d] ?? 0)]; }
+    $recent = q("SELECT a.at, a.action, a.who, a.target, u.name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id
+        WHERE a.action NOT IN ('login', 'logout', 'login-failed', 'site-checkout', 'site-billing-opened') ORDER BY a.id DESC LIMIT 8")->fetchAll();
+    out([
+        'numbers' => [
+            'visitorsToday' => (int)($daily[$today] ?? 0),
+            'visitorsWeek' => $c('SELECT COUNT(DISTINCT vh || day) FROM page_views WHERE day >= ?', [$weekAgo]),
+            'signupsWeek' => $c('SELECT COUNT(*) FROM users WHERE created_at >= ?', [now() - 7 * 86400]),
+            'users' => $c('SELECT COUNT(*) FROM users'),
+            'paying' => count($paying),
+            'monthly' => count($paying) * SITE_PRICE_PENCE / 100,
+            'sitesLive' => count(array_filter($sites, 'site_visible')),
+            'reports' => count(admin_flags()),
+            'claims' => $c("SELECT COUNT(*) FROM claims WHERE status = 'pending'"),
+        ],
+        'visits' => $spark,
+        'checklist' => [
+            ['id' => 'mail', 'done' => mail_ready(), 'label' => 'Email sending', 'link' => '/setup-mail/'],
+            ['id' => 'stripe', 'done' => stripe_ready(), 'label' => stripe_ready() && ($st['mode'] ?? '') !== 'live' ? 'Card payments (in test mode: switch to live when ready)' : 'Card payments', 'link' => '/setup-payments/', 'warn' => stripe_ready() && ($st['mode'] ?? '') !== 'live'],
+            ['id' => 'google', 'done' => $google, 'label' => 'Google Search Console', 'link' => '#seo'],
+            ['id' => 'gigs', 'done' => (bool)(tours_key('ticketmaster') || tours_key('skiddle')), 'label' => 'Gig finder keys (Ticketmaster or Skiddle)', 'link' => '/setup-gigs/'],
+            ['id' => 'contacts', 'done' => $c("SELECT COUNT(*) FROM pub_contacts WHERE email IS NOT NULL AND email <> ''") > 0, 'label' => 'Pub contacts file imported', 'link' => '#settings'],
+            ['id' => 'social', 'done' => (bool)array_filter(site_settings()['social']), 'label' => 'Social links in the footer', 'link' => '#settings'],
+            ['id' => 'page', 'done' => $c("SELECT COUNT(*) FROM pages WHERE status = 'published'") > 0, 'label' => 'Your first page (like About us)', 'link' => '#builder'],
+            ['id' => 'news', 'done' => $c('SELECT COUNT(*) FROM news_posts WHERE published_at IS NOT NULL') > 0, 'label' => 'Your first news post', 'link' => '#news'],
+        ],
+        'recent' => array_map(fn($r) => ['at' => (int)$r['at'], 'action' => $r['action'], 'who' => $r['name'] ?: $r['who'], 'target' => $r['target']], $recent),
+    ]);
 }

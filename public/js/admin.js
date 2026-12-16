@@ -23,7 +23,7 @@ if (!u) {
 } else {
   // Editors only see the website parts: pages, pictures, news and wording.
   if (!u.admin) document.querySelectorAll('#admin-menu [data-tab]:not([data-editor]), #admin-menu a, #admin-menu .nav-head:last-of-type, #admin-menu .nav-head:first-of-type').forEach((el) => el.remove());
-  if (!u.admin) $('tab-users').classList.add('hidden');
+  if (!u.admin) $('tab-home').classList.add('hidden');
   $('gate').remove();
   $('admin').classList.remove('hidden');
   $('admin-menu').classList.remove('hidden');
@@ -33,9 +33,26 @@ if (!u) {
 function start() {
   const tabs = document.querySelectorAll('#admin-menu [data-tab]');
   // The section you're in shows in the heading and on the menu button; picking one closes the menu.
+  const LEDE = {
+    home: 'How the site is doing today, and what still needs doing.',
+    users: 'Everyone who has signed up, and who helps run the site.',
+    pubs: 'Every pub on the map: search, edit and find ones to offer a website to.',
+    sites: 'Pub websites at craic.online/pub-name, and who has paid.',
+    reports: 'Pubs people have said are closed, wrong or not Irish.',
+    emails: 'Send an email to everyone who said yes to hearing from you.',
+    builder: 'Make new pages from blocks, and add sections to the main pages.',
+    media: 'Every picture on the site. Upload once, use anywhere.',
+    news: 'Write and publish news and blog posts.',
+    pages: 'Change the wording on the main pages.',
+    audit: 'Every change made in admin: who, what and when.',
+    settings: 'Your announcement bar, social links, and everything connected to the site.',
+    seo: 'How the site shows up on Google and when it\'s shared.',
+    analytics: 'Visitors, pages and where they came from. No cookies.',
+  };
   const where = (t) => {
     const name = t.firstChild.textContent.trim();
     $('admin-title').textContent = name;
+    $('admin-lede').textContent = LEDE[t.dataset.tab] || '';
     $('admin-where').textContent = name;
     document.title = `${name} · Admin · Craic Online`;
   };
@@ -62,6 +79,7 @@ function start() {
       if (t.dataset.tab === 'media') loadMedia();
       if (t.dataset.tab === 'builder') loadBuilder();
       if (t.dataset.tab === 'analytics') loadAnalytics();
+      if (t.dataset.tab === 'home') loadHome();
       history.replaceState(null, '', '#' + t.dataset.tab);
     });
   }
@@ -81,6 +99,7 @@ function start() {
   wireBuilder();
   if (!u.admin) return;
   loadReports();
+  if (!location.hash || location.hash === '#home') loadHome();
 
   /* ----- sign-ups ----- */
   const loadUsers = async () => {
@@ -592,7 +611,10 @@ async function loadSettings() {
   try { d = await api('admin/settings'); } catch (err) { el.innerHTML = `<p class="msg err card">${esc(err.message)}</p>`; return; }
   const ok = (good, yes, no) => `<span class="pill ${good ? 'green' : 'gold'}">${good ? yes : no}</span>`;
   const c = d.counts;
-  el.innerHTML = `<div class="st-grid">
+  el.innerHTML = `<h2 class="st-group">Your site</h2>
+    <section class="card st-site" id="st-site"><p class="muted">Loading…</p></section>
+    <h2 class="st-group">Connected services</h2>
+    <div class="st-grid">
     <section class="card"><h2>Email</h2>
       <p>${ok(d.email.ready, 'Connected', 'Not connected')}</p>
       ${d.email.from ? `<p class="small">Sends from <b>${esc(d.email.from)}</b>. Replies and alerts go to <b>${esc(d.email.support)}</b>.</p>` : ''}
@@ -615,6 +637,9 @@ async function loadSettings() {
       <p class="small">The update message in the app shows when someone's version is older than <b>${esc(d.app.latest || '?')}</b>; below <b>${esc(d.app.minimum || '?')}</b> they have to update.</p>
       ${d.app.message ? `<p class="small muted">Message: ${esc(d.app.message)}</p>` : ''}
       <p class="small muted">Changed in public/app-version.json when a new version is released.</p></section>
+    </div>
+    <h2 class="st-group">Security and the system</h2>
+    <div class="st-grid">
     <section class="card"><h2>Admin accounts</h2>
       <p class="small">${d.admins.map(esc).join('<br>')}</p>
       <p class="small muted">An admin account must have confirmed its email. Changed in the server's config.php.</p></section>
@@ -635,6 +660,7 @@ async function loadSettings() {
       <div class="pb-stats">${[[c.users, 'sign-ups'], [c.pubs, 'pubs on the map'], [c.owners, 'pubs with an owner'], [c.pendingClaims, 'claims to check'], [c.sites, 'craic.online sites'], [c.news, 'news posts']].map(([n, l]) => `<div class="pb-tile"><b>${n.toLocaleString('en-GB')}</b><span>${l}</span></div>`).join('')}</div>
       <p class="small muted">Server time ${esc(d.server.time)} · PHP ${esc(d.server.php)} · database ${d.server.database} MB</p></section>
   </div>`;
+  loadSiteSettings();
   $('st-contacts').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     const msg = $('st-contacts-msg');
@@ -1297,4 +1323,130 @@ function redrawSettings() {
   openEditor({ ...bState, page: bState.page });
   bState.blocks = keepBlocks;
   drawBlocks();
+}
+
+/* ----- Dashboard: today's numbers, getting set up, quick actions and recent changes ----- */
+const ago = (t) => {
+  const s = Math.max(0, Date.now() / 1000 - t);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  if (s < 7 * 86400) return `${Math.floor(s / 86400)} d ago`;
+  return day(t);
+};
+const ACTION_WORDS = {
+  'site-settings': 'changed the site settings', 'role-changed': 'changed someone\'s role', 'signup': 'signed up',
+  'section-saved': 'changed a page section', 'media-uploaded': 'uploaded a picture', 'media-deleted': 'deleted a picture', 'site-paid': 'paid for a pub website',
+  'site-created': 'made a pub website', 'site-saved': 'changed a pub website', 'site-cancelled': 'cancelled a pub website',
+  'payments-connected': 'connected card payments', 'payments-disconnected': 'disconnected card payments', 'seo-page-saved': 'changed a page\'s SEO',
+  'seo-verification-saved': 'saved the Google code', 'page-text-edited': 'changed page wording', 'pub-claimed': 'claimed a pub',
+  'pub-reported': 'reported a pub', 'photo-added': 'added a pub photo', 'news-deleted': 'deleted a news post', 'page-deleted': 'deleted a page',
+  'page-published': 'published a page', 'page-saved': 'saved a draft page', 'news-published': 'published a news post', 'news-saved': 'saved a news draft',
+};
+const actionText = (a) => ACTION_WORDS[a] || a.replace(/-/g, ' ');
+
+function spark(points) {
+  const w = 120, h = 34, max = Math.max(1, ...points.map((p) => p.n));
+  const xy = points.map((p, i) => `${(i / Math.max(1, points.length - 1)) * w},${h - 3 - (p.n / max) * (h - 6)}`).join(' ');
+  return `<svg class="dash-spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,${h} ${xy} ${w},${h}" class="fill"/><polyline points="${xy}" class="line"/></svg>`;
+}
+
+async function loadHome() {
+  const el = $('tab-home');
+  let d;
+  try { d = await api('admin/overview'); } catch (err) { el.innerHTML = `<p class="msg err card">${esc(err.message)}</p>`; return; }
+  const n = d.numbers;
+  const hour = new Date().getHours();
+  const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const done = d.checklist.filter((c) => c.done && !c.warn).length;
+  const needs = n.reports + n.claims;
+  const money = (v) => '£' + v.toLocaleString('en-GB', { minimumFractionDigits: v % 1 ? 2 : 0 });
+  el.innerHTML = `
+    <p class="dash-hello">${hello}, ${esc(u.name.split(' ')[0])}.</p>
+    <div class="dash-stats">
+      <a class="dash-stat" href="#analytics"><span class="dash-label">Visitors today</span><b>${n.visitorsToday.toLocaleString('en-GB')}</b>
+        <span class="dash-sub">${n.visitorsWeek.toLocaleString('en-GB')} in the last 7 days</span>${spark(d.visits)}</a>
+      <a class="dash-stat" href="#users"><span class="dash-label">New sign-ups this week</span><b>${n.signupsWeek.toLocaleString('en-GB')}</b>
+        <span class="dash-sub">${n.users.toLocaleString('en-GB')} people altogether</span></a>
+      <a class="dash-stat" href="#sites"><span class="dash-label">Paying pubs</span><b>${n.paying}</b>
+        <span class="dash-sub">${money(n.monthly)} a month · ${n.sitesLive} website${n.sitesLive === 1 ? '' : 's'} live</span></a>
+      <a class="dash-stat${needs ? ' attn' : ''}" href="${n.reports ? '#reports' : '#pubs'}"><span class="dash-label">Waiting for you</span><b>${needs}</b>
+        <span class="dash-sub">${n.reports} pub report${n.reports === 1 ? '' : 's'} · ${n.claims} claim${n.claims === 1 ? '' : 's'} to check</span></a>
+    </div>
+    <div class="dash-cols">
+      <section class="card dash-setup"><div class="dash-head"><h2>Getting set up</h2><span class="small muted">${done} of ${d.checklist.length} done</span></div>
+        <div class="dash-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${d.checklist.length}" aria-valuenow="${done}"><span style="width:${Math.round(done / d.checklist.length * 100)}%"></span></div>
+        <ul class="dash-check">${d.checklist.map((c) => `<li class="${c.done ? (c.warn ? 'warn' : 'done') : ''}">
+          <span class="tick" aria-hidden="true">${c.done && !c.warn ? '<svg><use href="/img/icons.svg#check"/></svg>' : ''}</span>
+          <a href="${esc(c.link)}">${esc(c.label)}</a><span class="visually-hidden">${c.done ? (c.warn ? ': nearly done' : ': done') : ': not done yet'}</span></li>`).join('')}</ul></section>
+      <div class="dash-side">
+        <section class="card"><h2>Quick actions</h2>
+          <div class="dash-actions">
+            <a href="#news" data-go="news">Write a news post</a>
+            <a href="#builder">Make a page</a>
+            <a href="#media">Upload pictures</a>
+            <a href="#sites">Make a pub website</a>
+            <a href="#emails">Send an email</a>
+            <a href="#settings">Announcement bar</a>
+          </div></section>
+        <section class="card"><div class="dash-head"><h2>Recent changes</h2><a class="small" href="#audit">See all</a></div>
+          ${d.recent.length ? `<ul class="dash-feed">${d.recent.map((r) => `<li><span><b>${esc(r.who || 'The site')}</b> ${esc(actionText(r.action))}${r.target ? ` <span class="muted">· ${esc(r.target)}</span>` : ''}</span><time class="small muted">${ago(r.at)}</time></li>`).join('')}</ul>` : '<p class="small muted">Nothing yet.</p>'}
+        </section>
+      </div>
+    </div>`;
+}
+
+/* ----- Settings -> Your site: the announcement bar and social links ----- */
+async function loadSiteSettings() {
+  const el = $('st-site');
+  let d;
+  try { d = await api('admin/site'); } catch (err) { el.innerHTML = `<p class="msg err">${esc(err.message)}</p>`; return; }
+  const a = d.announce;
+  el.innerHTML = `<form id="ss-form" novalidate>
+    <div class="ss-cols">
+      <fieldset class="ss-block"><legend>Announcement bar</legend>
+        <p class="small muted">A thin strip across the top of every page. Good for a big match, a new feature or an offer. Visitors can close it.</p>
+        <label class="switch"><input type="checkbox" id="ss-on"${a.on ? ' checked' : ''}><span>Show it on the site</span></label>
+        <label for="ss-text">What it says</label>
+        <input id="ss-text" maxlength="160" value="${esc(a.text)}" placeholder="All-Ireland final on Sunday: find a pub showing it">
+        <div class="ss-row">
+          <div><label for="ss-link">Link (optional)</label><input id="ss-link" value="${esc(a.link)}" placeholder="/track/ or https://..."></div>
+          <div><label for="ss-ltext">Link wording</label><input id="ss-ltext" maxlength="30" value="${esc(a.linkText)}" placeholder="Find a pub"></div>
+          <div><label for="ss-until">Stop showing after</label><input id="ss-until" type="date" value="${esc(a.until)}"></div>
+        </div>
+        <p class="small muted">How it looks:</p>
+        <div class="announce ss-preview" id="ss-preview"></div>
+      </fieldset>
+      <fieldset class="ss-block"><legend>Social links</legend>
+        <p class="small muted">Shown as buttons in the footer of every page, and told to Google so it knows these accounts are yours. Leave any blank.</p>
+        ${Object.entries(d.networks).map(([k, name]) => `<label for="ss-${k}">${esc(name)}</label>
+          <input id="ss-${k}" data-social="${k}" inputmode="url" value="${esc(d.social[k] || '')}" placeholder="https://${k === 'x' ? 'x' : k}.com/craiconline">`).join('')}
+      </fieldset>
+    </div>
+    <div class="form-actions"><button class="btn green" type="submit">Save</button><p class="msg hidden" id="ss-msg" role="status"></p></div>
+  </form>`;
+  const preview = () => {
+    const t = $('ss-text').value.trim() || 'Your announcement goes here';
+    const l = $('ss-link').value.trim();
+    $('ss-preview').innerHTML = `<span>${esc(t)}</span>${l ? ` <a href="#" tabindex="-1">${esc($('ss-ltext').value.trim() || 'Find out more')}</a>` : ''}`;
+    $('ss-preview').classList.toggle('off', !$('ss-on').checked);
+  };
+  preview();
+  for (const id of ['ss-text', 'ss-link', 'ss-ltext', 'ss-on']) $(id).addEventListener('input', preview);
+  $('ss-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = e.submitter || $('ss-form').querySelector('button');
+    btn.disabled = true;
+    try {
+      const social = {};
+      $('ss-form').querySelectorAll('[data-social]').forEach((i) => { social[i.dataset.social] = i.value.trim(); });
+      const r = await api('admin/site', { method: 'POST', body: {
+        announce: { on: $('ss-on').checked, text: $('ss-text').value, link: $('ss-link').value, linkText: $('ss-ltext').value, until: $('ss-until').value },
+        social,
+      } });
+      for (const [k, v] of Object.entries(r.social)) { const i = $('ss-' + k); if (i) i.value = v; }
+      showMsg($('ss-msg'), 'Saved. It shows on the site within two minutes.', true);
+    } catch (err) { showMsg($('ss-msg'), err.message); }
+    btn.disabled = false;
+  });
 }

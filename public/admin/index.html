@@ -13,11 +13,13 @@
   <header class="site-head">
     <div class="wrap">
       <a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>
+      <a class="admin-viewsite" href="/" target="_blank" rel="noopener">View site</a>
       <button class="menu-btn admin-menu-btn" aria-label="Admin menu" aria-expanded="false"><span aria-hidden="true">☰</span> <span id="admin-where">Menu</span><span id="r-dot" class="menu-dot hidden" title="Pub reports waiting"></span></button>
       <nav class="nav admin-nav" data-nav="admin" aria-label="Admin menu">
         <div id="admin-menu" class="admin-menu hidden" role="tablist" aria-label="Admin sections">
           <p class="nav-head">Admin</p>
-          <button role="tab" data-tab="users" aria-selected="true">Sign-ups and team</button>
+          <button role="tab" data-tab="home" aria-selected="true">Dashboard</button>
+          <button role="tab" data-tab="users" aria-selected="false">Sign-ups and team</button>
           <button role="tab" data-tab="pubs" aria-selected="false">Pubs</button>
           <button role="tab" data-tab="sites" aria-selected="false">Pub websites</button>
           <button role="tab" data-tab="reports" aria-selected="false">Pub reports <span id="r-count" class="pill hidden"></span></button>
@@ -46,12 +48,14 @@
   </header>
 
   <main class="wrap admin-page">
-    <h1>Admin <span class="admin-sub" id="admin-title"></span></h1>
+    <div class="admin-headline"><p class="admin-crumb">Admin</p><h1 id="admin-title">Admin</h1><p class="admin-lede" id="admin-lede"></p></div>
     <div id="gate"><p class="muted">Loading…</p></div>
 
     <div id="admin" class="hidden">
 
-      <section id="tab-users" class="card">
+      <section id="tab-home" class="dash"><p class="muted">Loading…</p></section>
+
+      <section id="tab-users" class="card hidden">
         <div class="stat-row" id="u-totals"></div>
         <div class="admin-tools">
           <input type="search" id="u-q" placeholder="Search name, email or town">
@@ -273,10 +277,10 @@
     </div>
   </main>
 
-  <footer class="site-foot">
+  <footer class="site-foot admin-foot" data-keep="1">
     <div class="wrap">
-      <div>craic.online</div>
-      <div><a href="/privacy/">Privacy</a></div>
+      <span>craic.online admin</span>
+      <span><a href="/" target="_blank" rel="noopener">View site</a> · <a href="/privacy/">Privacy</a> · <a href="mailto:support@craic.online">support@craic.online</a></span>
     </div>
   </footer>
 
