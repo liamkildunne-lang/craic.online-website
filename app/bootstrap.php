@@ -368,6 +368,28 @@ function migrate(PDO $pdo): void
               at INTEGER NOT NULL
             );
         "),
+        13 => fn() => $pdo->exec("
+            -- pubs' contact details from OpenStreetMap / Overture (imported on the admin page) or typed in by the admin;
+            -- kept here rather than in the public pubs.json. An empty string means the admin checked and there isn't one.
+            CREATE TABLE IF NOT EXISTS pub_contacts (
+              pub_id     TEXT PRIMARY KEY,
+              email      TEXT,
+              website    TEXT,
+              phone      TEXT,
+              facebook   TEXT,
+              instagram  TEXT,
+              source     TEXT NOT NULL,
+              updated_at INTEGER NOT NULL
+            );
+            -- how selling a pub a website is going: contacted, interested, not interested...
+            CREATE TABLE IF NOT EXISTS pub_outreach (
+              pub_id     TEXT PRIMARY KEY,
+              status     TEXT,
+              note       TEXT,
+              updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+              updated_at INTEGER NOT NULL
+            );
+        "),
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;

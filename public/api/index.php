@@ -9,6 +9,7 @@ require __DIR__ . '/../../app/social.php';
 require __DIR__ . '/../../app/extras.php';
 require __DIR__ . '/../../app/news.php';
 require __DIR__ . '/../../app/sites.php';
+require __DIR__ . '/../../app/admin_pubs.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -1255,6 +1256,8 @@ try {
             $sub = $parts[1] ?? '';
             if ($sub === 'news') admin_news($u, $method, $parts);
             if ($sub === 'sites') admin_sites($u, $method, $parts);
+            if ($sub === 'pubs') admin_pubs($u, $method, $parts);
+            if ($sub === 'settings' && $method === 'GET') admin_settings();
             if ($sub === 'flags' && $method === 'GET') out(['pubs' => admin_flags()]);
             if ($sub === 'flags' && $method === 'POST') { admin_flag_decide($u, body()); out(['ok' => true]); }
             if ($sub === 'users' && $method === 'GET') {

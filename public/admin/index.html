@@ -24,12 +24,14 @@
     <div id="admin" class="hidden">
       <div class="tabs admin-tabs" role="tablist">
         <button role="tab" data-tab="users" aria-selected="true">Sign-ups</button>
+        <button role="tab" data-tab="pubs" aria-selected="false">Pubs</button>
         <button role="tab" data-tab="emails" aria-selected="false">Send an email</button>
         <button role="tab" data-tab="news" aria-selected="false">News</button>
         <button role="tab" data-tab="sites" aria-selected="false">Pub websites</button>
         <button role="tab" data-tab="reports" aria-selected="false">Pub reports <span id="r-count" class="pill hidden"></span></button>
         <button role="tab" data-tab="audit" aria-selected="false">Audit log</button>
         <button role="tab" data-tab="pages" aria-selected="false">Edit pages</button>
+        <button role="tab" data-tab="settings" aria-selected="false">Settings</button>
         <a class="tab-link" href="/setup-gigs/">Gigs &amp; bands</a>
       </div>
 
@@ -107,6 +109,35 @@
           <p id="n-msg" class="msg hidden"></p>
         </form>
         <div id="n-list" style="margin-top:14px"><p class="muted">Loading…</p></div>
+      </section>
+
+      <section id="tab-pubs" class="card hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <h2 style="margin:0">Pubs</h2>
+          <a class="btn small" id="pb-csv" href="/api/admin/pubs?format=csv">Download as a spreadsheet</a>
+        </div>
+        <p class="muted small">Every pub on Craic Track with its contact details, owner, website and how selling it a website is going. <b>Prospects</b> are pubs with no website (their own or on craic.online) that have an email address, and haven't said no.</p>
+        <div class="pb-stats" id="pb-stats"></div>
+        <form id="pb-filter" class="pb-filter" novalidate>
+          <input name="q" type="search" placeholder="Search name, town, email…" aria-label="Search pubs">
+          <select name="country" aria-label="Country"><option value="">All countries</option></select>
+          <select name="region" aria-label="Area"><option value="">All areas</option></select>
+          <select name="website" aria-label="Website"><option value="">Website: any</option><option value="no">No website</option><option value="yes">Has a website</option></select>
+          <select name="email" aria-label="Email"><option value="">Email: any</option><option value="yes">Has an email</option><option value="no">No email</option></select>
+          <select name="phone" aria-label="Phone"><option value="">Phone: any</option><option value="yes">Has a phone</option><option value="no">No phone</option></select>
+          <select name="site" aria-label="craic.online site"><option value="">craic.online site: any</option><option value="yes">Has one</option><option value="no">Hasn't</option></select>
+          <select name="owner" aria-label="Owner"><option value="">Owner: any</option><option value="yes">Owner on Craic Track</option><option value="no">No owner yet</option></select>
+          <select name="outreach" aria-label="Status"><option value="">Status: any</option><option value="none">Not contacted</option></select>
+          <select name="sort" aria-label="Sort"><option value="name">A to Z</option><option value="area">By area</option><option value="ratings">Most rated</option><option value="outreach">Last contacted</option></select>
+          <label class="check"><input type="checkbox" name="prospects" value="1"> Prospects only</label>
+        </form>
+        <p class="small muted" id="pb-count"></p>
+        <div id="pb-list"><p class="muted">Loading…</p></div>
+        <div class="pb-pager" id="pb-pager"></div>
+      </section>
+
+      <section id="tab-settings" class="hidden">
+        <div id="st-body"><p class="muted">Loading…</p></div>
       </section>
 
       <section id="tab-sites" class="card hidden">

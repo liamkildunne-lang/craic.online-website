@@ -122,7 +122,7 @@ function site_out(array $s, bool $admin): array
         'paidUntil' => $s['paid_until'] ? (int)$s['paid_until'] : null, 'subStatus' => $s['sub_status'],
         'hasBilling' => (bool)$s['stripe_customer'], 'billingEmail' => $s['billing_email'],
         'updated' => (int)$s['updated_at'], 'created' => (int)$s['created_at'],
-        'pubWebsite' => $pub['website'] ?? null,
+        'pubWebsite' => pub_website($s['pub_id']),
     ];
     foreach (SITE_FIELDS as $f => $_) $o[lcfirst(str_replace('_', '', ucwords($f, '_')))] = $s[$f];
     if ($admin) $o['payLink'] = site_pay_link((int)$s['id']);
@@ -425,7 +425,7 @@ function admin_sites(array $u, string $method, array $parts): void
             $pid = (string)$_GET['suggest'];
             $pub = pubs_by_id()[$pid] ?? null;
             if (!$pub) fail('Unknown pub.', 404);
-            out(['slug' => site_suggest_slug($pub), 'taken' => (bool)q('SELECT 1 FROM pub_sites WHERE pub_id = ?', [$pid])->fetch()]);
+            out(['slug' => site_suggest_slug($pub), 'taken' => (bool)q('SELECT 1 FROM pub_sites WHERE pub_id = ?', [$pid])->fetch(), 'website' => pub_website($pid)]);
         }
         $st = cfg('stripe');
         out(['sites' => array_map(fn($s) => site_out($s, true), q('SELECT * FROM pub_sites ORDER BY created_at DESC')->fetchAll()),
@@ -436,6 +436,8 @@ function admin_sites(array $u, string $method, array $parts): void
         $pid = (string)($b['pubId'] ?? '');
         check_pub($pid);
         if (q('SELECT 1 FROM pub_sites WHERE pub_id = ?', [$pid])->fetch()) fail('That pub already has a website.', 409);
+        // Only for pubs without a website of their own. If the one on the map is wrong or dead, clear it on the Pubs tab first.
+        if ($own = pub_website($pid)) fail("That pub already has its own website ($own). If that's wrong or the site is dead, clear it on the Pubs tab first.", 409);
         $slug = strtolower(trim((string)($b['slug'] ?? ''))) ?: site_suggest_slug(pubs_by_id()[$pid]);
         if ($err = site_slug_problem($slug)) fail($err);
         $pub = pubs_by_id()[$pid];

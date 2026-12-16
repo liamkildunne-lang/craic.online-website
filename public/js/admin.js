@@ -6,6 +6,13 @@ const day = (t) => (t ? new Date(t * 1000).toLocaleDateString('en-GB', { day: 'n
 const when = (t) => (t ? new Date(t * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 // Page wording is shown as plain text (DOMParser never runs scripts).
 const plain = (h) => new DOMParser().parseFromString(String(h), 'text/html').body.textContent;
+// State for the tabs (declared before start() runs, which happens straight after sign-in is checked).
+let sites = [];
+let allPubs = null;
+let pickedPub = null;
+let pubsData = null;
+let pubPage = 1;
+let newsPosts = [];
 const debounce = (fn, ms = 300) => { let t; return () => { clearTimeout(t); t = setTimeout(fn, ms); }; };
 
 const u = await me();
@@ -32,13 +39,17 @@ function start() {
       if (t.dataset.tab === 'reports') loadReports();
       if (t.dataset.tab === 'news') loadNews();
       if (t.dataset.tab === 'sites') loadSites();
+      if (t.dataset.tab === 'pubs') loadPubs();
+      if (t.dataset.tab === 'settings') loadSettings();
+      history.replaceState(null, '', '#' + t.dataset.tab);
     });
   }
-  if (location.hash === '#reports') document.querySelector('.admin-tabs [data-tab="reports"]').click();
-  if (location.hash === '#news') document.querySelector('.admin-tabs [data-tab="news"]').click();
-  if (location.hash === '#sites') document.querySelector('.admin-tabs [data-tab="sites"]').click();
+  const fromHash = document.querySelector(`.admin-tabs [data-tab="${location.hash.slice(1).replace(/[^a-z]/g, '')}"]`);
+  // After start() has set everything up, so any tab can be opened from the address (#pubs, #audit...).
+  if (fromHash && location.hash.length > 1) setTimeout(() => fromHash.click(), 0);
   wireNews();
   wireSites();
+  wirePubs();
   loadReports();
 
   /* ----- sign-ups ----- */
@@ -210,7 +221,6 @@ async function loadReports() {
 }
 
 /* ----- news: write, publish and change posts ----- */
-let newsPosts = [];
 async function loadNews() {
   const el = $('n-list');
   try { newsPosts = (await api('admin/news')).posts; } catch (err) { el.innerHTML = `<p class="msg err">${esc(err.message)}</p>`; return; }
@@ -286,9 +296,6 @@ function wireNews() {
 }
 
 /* ----- pub websites: make them, set them live or free, send the payment link ----- */
-let sites = [];
-let allPubs = null;
-let pickedPub = null;
 const money = (t) => (t ? day(t) : '');
 function siteState(s) {
   if (s.visible) return s.free ? '<span class="pill green">Live, free</span>' : '<span class="pill green">Live, paid</span>';
@@ -327,16 +334,14 @@ function wireSites() {
   const search = debounce(async () => {
     const t = q.value.trim().toLowerCase();
     if (t.length < 2) { results.innerHTML = ''; return; }
-    if (!allPubs) {
-      results.innerHTML = '<p class="muted small">Loading the pubs…</p>';
-      try { allPubs = await (await fetch('/track/pubs.json')).json(); } catch { results.innerHTML = '<p class="msg err">Couldn\'t load the pubs.</p>'; return; }
-    }
-    const words = t.split(/\s+/);
-    const hits = allPubs.filter((p) => { const hay = `${p.name} ${p.town || ''} ${p.address || ''}`.toLowerCase(); return words.every((w) => hay.includes(w)); }).slice(0, 12);
-    const have = new Set(sites.map((s) => s.pubId));
-    results.innerHTML = hits.length ? hits.map((p) => `<button type="button" class="pick" data-pick="${esc(p.id)}"${have.has(p.id) ? ' disabled' : ''}>
-        <b>${esc(p.name)}</b> <span class="muted small">${esc([p.town, p.address].filter(Boolean).join(' · '))}</span>
-        ${have.has(p.id) ? '<span class="small muted">has a website here already</span>' : p.website ? '<span class="small muted">has its own website</span>' : '<span class="small green-text">no website</span>'}</button>`).join('')
+    // The server's list knows about websites found in the imported contact details as well as the map's.
+    let d;
+    try { d = await api(`admin/pubs?q=${encodeURIComponent(t)}`); } catch (err) { results.innerHTML = `<p class="msg err">${esc(err.message)}</p>`; return; }
+    const hits = d.pubs.slice(0, 12);
+    allPubs = hits;
+    results.innerHTML = hits.length ? hits.map((p) => `<button type="button" class="pick" data-pick="${esc(p.id)}"${p.site || p.website ? ' disabled' : ''}>
+        <b>${esc(p.name)}</b> <span class="muted small">${esc([p.town, p.area, p.address].filter(Boolean).join(' · '))}</span>
+        ${p.site ? '<span class="small muted">has a website here already</span>' : p.website ? `<span class="small muted">has its own website: ${esc(p.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</span>` : '<span class="small green-text">no website</span>'}</button>`).join('')
       : '<p class="muted small">No pubs match.</p>';
   });
   q.addEventListener('input', search);
@@ -384,5 +389,187 @@ function wireSites() {
       if (!confirm(`Delete the website for ${s.pubName}?${s.hasBilling && !s.free ? ' Its monthly payment is cancelled straight away.' : ''} This can't be undone.`)) return;
       try { await api(`admin/sites/${s.id}`, { method: 'DELETE' }); loadSites(); } catch (err) { alert(err.message); }
     }
+  });
+}
+
+/* ----- every pub: contact details, owners, websites and who to sell a website to ----- */
+const STATUS = { contacted: 'Contacted', interested: 'Interested', not_interested: 'Not interested', signed_up: 'Signed up', do_not_contact: 'Do not contact' };
+const shortUrl = (u) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+function pubQuery(extra = {}) {
+  const f = $('pb-filter');
+  const qs = new URLSearchParams();
+  for (const el of f.elements) {
+    if (!el.name) continue;
+    const v = el.type === 'checkbox' ? (el.checked ? '1' : '') : el.value.trim();
+    if (v) qs.set(el.name, v);
+  }
+  for (const [k, v] of Object.entries(extra)) qs.set(k, v);
+  return qs;
+}
+async function loadPubs(keepPage = false) {
+  if (!keepPage) pubPage = 1;
+  const el = $('pb-list');
+  let d;
+  try { d = await api('admin/pubs?' + pubQuery({ page: pubPage })); } catch (err) { el.innerHTML = `<p class="msg err">${esc(err.message)}</p>`; return; }
+  const first = !pubsData;
+  pubsData = d;
+  $('pb-csv').href = '/api/admin/pubs?' + pubQuery({ format: 'csv' });
+  if (first) {
+    const f = $('pb-filter');
+    f.country.innerHTML = '<option value="">All countries</option>' + Object.entries(d.countries).map(([c, v]) => `<option value="${esc(c)}">${esc(c)} (${v.n})</option>`).join('');
+    f.outreach.innerHTML = '<option value="">Status: any</option><option value="none">Not contacted</option><option value="any">Contacted (any)</option>' + Object.entries(d.outreach).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
+  }
+  const st = d.stats;
+  const tile = (n, label, set) => `<button type="button" class="pb-tile" data-set='${JSON.stringify(set)}'><b>${n.toLocaleString('en-GB')}</b><span>${label}</span></button>`;
+  $('pb-stats').innerHTML = tile(st.all, 'pubs', {}) + tile(st.noWebsite, 'no website', { website: 'no' }) + tile(st.email, 'with an email', { email: 'yes' })
+    + tile(st.prospects, 'prospects', { prospects: '1' }) + tile(st.sites, 'craic.online sites', { site: 'yes' }) + tile(st.owners, 'with an owner', { owner: 'yes' }) + tile(st.contacted, 'contacted', { outreach: 'any', sort: 'outreach' });
+  $('pb-count').innerHTML = `${d.total.toLocaleString('en-GB')} pub${d.total === 1 ? '' : 's'} match.` + (d.contacts.n ? '' : ' <b>No contact details imported yet</b>: add the contacts file on the Settings tab to see emails.');
+  el.innerHTML = d.pubs.length ? `<div class="table-wrap"><table class="admin-table pb-table"><thead><tr><th>Pub</th><th>Contact</th><th>Website</th><th>Status</th></tr></thead><tbody>${d.pubs.map(pubRow).join('')}</tbody></table></div>` : '<p class="muted">No pubs match.</p>';
+  $('pb-pager').innerHTML = d.pages > 1 ? `<button class="btn small ghost" type="button" data-pg="${d.page - 1}"${d.page <= 1 ? ' disabled' : ''}>Previous</button> <span class="small">Page ${d.page} of ${d.pages}</span> <button class="btn small ghost" type="button" data-pg="${d.page + 1}"${d.page >= d.pages ? ' disabled' : ''}>Next</button>` : '';
+}
+function pubRow(p) {
+  const email = p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : '';
+  const owners = p.owners.map((o) => `<div class="small">Owner: ${esc(o.name)} <a href="mailto:${esc(o.email)}">${esc(o.email)}</a></div>`).join('');
+  const web = p.site ? `<a href="${esc(p.site.url)}" target="_blank" rel="noopener">${esc(shortUrl(p.site.url))}</a> <span class="pill ${p.site.visible ? 'green' : 'grey'}">${p.site.visible ? 'Live' : 'Draft'}</span>`
+    : p.website ? `<a href="${esc(p.website)}" target="_blank" rel="noopener">${esc(shortUrl(p.website).slice(0, 40))}</a>`
+      : `<span class="muted small">None</span><br><button class="linkish small" type="button" data-mksite="${esc(p.id)}">Make a craic.online site</button>`;
+  return `<tr data-id="${esc(p.id)}">
+    <td><a href="/track/?pub=${encodeURIComponent(p.id)}" target="_blank" rel="noopener"><b>${esc(p.name)}</b></a>${p.hidden ? ' <span class="pill gold">Off the map</span>' : ''}
+      <div class="small muted">${esc([p.town, p.area, p.country].filter((x, i, a) => x && a.indexOf(x) === i).join(', '))}</div>
+      ${p.ratings ? `<div class="small muted">${p.ratings} rating${p.ratings === 1 ? '' : 's'}</div>` : ''}</td>
+    <td class="small">${email}${owners}${p.phone ? `<div><a href="tel:${esc(p.phone.replace(/[^0-9+]/g, ''))}">${esc(p.phone)}</a></div>` : ''}
+      ${p.facebook ? `<a href="${esc(p.facebook)}" target="_blank" rel="noopener">Facebook</a> ` : ''}${p.instagram ? `<a href="${esc(p.instagram)}" target="_blank" rel="noopener">Instagram</a>` : ''}
+      ${!email && !owners && !p.phone && !p.facebook ? '<span class="muted">Nothing yet</span>' : ''}
+      <div><button class="linkish small" type="button" data-edit-pub="${esc(p.id)}">Change details</button></div></td>
+    <td class="small">${web}</td>
+    <td><select class="pb-status" data-status="${esc(p.id)}" aria-label="Status for ${esc(p.name)}"><option value="">Not contacted</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${p.outreach === k ? ' selected' : ''}>${v}</option>`).join('')}</select>
+      <textarea class="pb-note" data-note="${esc(p.id)}" rows="1" maxlength="1000" placeholder="Note" aria-label="Note for ${esc(p.name)}">${esc(p.note || '')}</textarea>
+      ${p.outreachAt ? `<div class="small muted">${day(p.outreachAt)}</div>` : ''}</td></tr>`;
+}
+function editPubForm(p) {
+  return `<tr class="pb-edit" data-for="${esc(p.id)}"><td colspan="4"><form class="pb-edit-form" novalidate>
+    <div class="grid2">
+      <div><label>Email</label><input name="email" type="email" value="${esc(p.email || '')}"></div>
+      <div><label>Phone</label><input name="phone" value="${esc(p.phone || '')}"></div>
+      <div><label>Website <span class="muted small">(clear it if the pub has none, or it's dead)</span></label><input name="website" value="${esc(p.website || '')}"></div>
+      <div><label>Facebook</label><input name="facebook" value="${esc(p.facebook || '')}"></div>
+      <div><label>Instagram</label><input name="instagram" value="${esc(p.instagram || '')}"></div>
+    </div>
+    <div class="form-actions"><button class="btn small green" type="submit">Save</button><button class="btn small ghost" type="button" data-close>Cancel</button></div>
+    <p class="msg hidden"></p></form></td></tr>`;
+}
+function wirePubs() {
+  const f = $('pb-filter');
+  f.addEventListener('input', debounce(() => loadPubs()));
+  f.addEventListener('submit', (e) => { e.preventDefault(); loadPubs(); });
+  f.country.addEventListener('change', () => {
+    const areas = pubsData?.countries[f.country.value]?.areas || {};
+    f.region.innerHTML = '<option value="">All areas</option>' + Object.entries(areas).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('');
+  });
+  $('pb-stats').addEventListener('click', (e) => {
+    const t = e.target.closest('[data-set]');
+    if (!t) return;
+    f.reset();
+    const set = JSON.parse(t.dataset.set);
+    for (const [k, v] of Object.entries(set)) { if (f[k].type === 'checkbox') f[k].checked = true; else f[k].value = v; }
+    loadPubs();
+  });
+  $('pb-pager').addEventListener('click', (e) => { const b = e.target.closest('[data-pg]'); if (b) { pubPage = +b.dataset.pg; loadPubs(true); $('tab-pubs').scrollIntoView(); } });
+  const list = $('pb-list');
+  const saveOutreach = async (id) => {
+    const row = list.querySelector(`tr[data-id="${CSS.escape(id)}"]`);
+    try { await api(`admin/pubs/${encodeURIComponent(id)}/outreach`, { method: 'POST', body: { status: row.querySelector('.pb-status').value, note: row.querySelector('.pb-note').value } }); row.classList.add('saved'); setTimeout(() => row.classList.remove('saved'), 900); }
+    catch (err) { alert(err.message); }
+  };
+  list.addEventListener('change', (e) => {
+    if (e.target.dataset.status) saveOutreach(e.target.dataset.status);
+    if (e.target.dataset.note) saveOutreach(e.target.dataset.note);
+  });
+  list.addEventListener('click', async (e) => {
+    const ed = e.target.closest('[data-edit-pub]');
+    if (ed) {
+      const p = pubsData.pubs.find((x) => x.id === ed.dataset.editPub);
+      list.querySelector('.pb-edit')?.remove();
+      ed.closest('tr').insertAdjacentHTML('afterend', editPubForm(p));
+      list.querySelector('.pb-edit input').focus();
+    }
+    if (e.target.closest('[data-close]')) e.target.closest('.pb-edit').remove();
+    const mk = e.target.closest('[data-mksite]');
+    if (mk) {
+      const p = pubsData.pubs.find((x) => x.id === mk.dataset.mksite);
+      try {
+        const sug = await api(`admin/sites?suggest=${encodeURIComponent(p.id)}`);
+        const slug = prompt(`Make a craic.online website for ${p.name}?\n\nWeb address: craic.online/`, sug.slug);
+        if (!slug) return;
+        const { site } = await api('admin/sites', { method: 'POST', body: { pubId: p.id, slug: slug.trim() } });
+        location.href = `/site-editor/?id=${site.id}&new=1`;
+      } catch (err) { alert(err.message); }
+    }
+  });
+  list.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const id = form.closest('.pb-edit').dataset.for;
+    const body = Object.fromEntries(['email', 'phone', 'website', 'facebook', 'instagram'].map((k) => [k, form.elements[k].value]));
+    try {
+      const { pub } = await api(`admin/pubs/${encodeURIComponent(id)}`, { method: 'POST', body });
+      const i = pubsData.pubs.findIndex((x) => x.id === id);
+      pubsData.pubs[i] = pub;
+      form.closest('.pb-edit').remove();
+      list.querySelector(`tr[data-id="${CSS.escape(id)}"]`).outerHTML = pubRow(pub);
+    } catch (err) { showMsg(form.querySelector('.msg'), err.message); }
+  });
+}
+
+/* ----- settings: how everything is set up, in one place ----- */
+async function loadSettings() {
+  const el = $('st-body');
+  let d;
+  try { d = await api('admin/settings'); } catch (err) { el.innerHTML = `<p class="msg err card">${esc(err.message)}</p>`; return; }
+  const ok = (good, yes, no) => `<span class="pill ${good ? 'green' : 'gold'}">${good ? yes : no}</span>`;
+  const c = d.counts;
+  el.innerHTML = `<div class="st-grid">
+    <section class="card"><h2>Email</h2>
+      <p>${ok(d.email.ready, 'Connected', 'Not connected')}</p>
+      ${d.email.from ? `<p class="small">Sends from <b>${esc(d.email.from)}</b>. Replies and alerts go to <b>${esc(d.email.support)}</b>.</p>` : ''}
+      <p class="small"><a href="/setup-mail/">Send a test email</a></p></section>
+    <section class="card"><h2>Card payments</h2>
+      <p>${ok(d.payments.ready, d.payments.mode === 'live' ? 'Live: real payments' : 'Test mode', 'Not connected')}</p>
+      ${d.payments.account ? `<p class="small">Stripe account: <b>${esc(d.payments.account)}</b>${d.payments.since ? `, since ${day(d.payments.since)}` : ''}.</p>` : ''}
+      <p class="small">Pub websites are £${d.payments.price} a month. If a payment fails, the website stays up for ${d.payments.graceDays} days.</p>
+      <p class="small"><a href="/setup-payments/">${d.payments.ready ? 'Change or disconnect' : 'Connect Stripe'}</a></p></section>
+    <section class="card"><h2>Gigs</h2>
+      <p>${ok(d.gigs.ticketmaster, 'Ticketmaster on', 'Ticketmaster off')} ${ok(d.gigs.skiddle, 'Skiddle on', 'Skiddle off')}</p>
+      <p class="small">${d.gigs.acts} acts on the list · ${d.gigs.gigs} gigs found${d.gigs.updated ? `, last checked ${when(d.gigs.updated)}` : ''}.</p>
+      <p class="small"><a href="/setup-gigs/">Bands and keys</a></p></section>
+    <section class="card"><h2>Pub contact details</h2>
+      <p class="small">${c.contacts.toLocaleString('en-GB')} pubs have an email address. Emails, phones, websites and social links come from OpenStreetMap and Overture Maps; they're kept on the server, not in the public map file.</p>
+      <label for="st-contacts" class="small"><b>Import a contacts file</b> (the .json file Claude made). It never overwrites details you typed in yourself.</label>
+      <input id="st-contacts" type="file" accept=".json,application/json">
+      <p class="msg hidden" id="st-contacts-msg"></p></section>
+    <section class="card"><h2>The app</h2>
+      <p class="small">The update message in the app shows when someone's version is older than <b>${esc(d.app.latest || '?')}</b>; below <b>${esc(d.app.minimum || '?')}</b> they have to update.</p>
+      ${d.app.message ? `<p class="small muted">Message: ${esc(d.app.message)}</p>` : ''}
+      <p class="small muted">Changed in public/app-version.json when a new version is released.</p></section>
+    <section class="card"><h2>Admin accounts</h2>
+      <p class="small">${d.admins.map(esc).join('<br>')}</p>
+      <p class="small muted">An admin account must have confirmed its email. Changed in the server's config.php.</p></section>
+    <section class="card st-wide"><h2>In numbers</h2>
+      <div class="pb-stats">${[[c.users, 'sign-ups'], [c.pubs, 'pubs on the map'], [c.owners, 'pubs with an owner'], [c.pendingClaims, 'claims to check'], [c.sites, 'craic.online sites'], [c.news, 'news posts']].map(([n, l]) => `<div class="pb-tile"><b>${n.toLocaleString('en-GB')}</b><span>${l}</span></div>`).join('')}</div>
+      <p class="small muted">Server time ${esc(d.server.time)} · PHP ${esc(d.server.php)} · database ${d.server.database} MB</p></section>
+  </div>`;
+  $('st-contacts').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    const msg = $('st-contacts-msg');
+    if (!file) return;
+    showMsg(msg, 'Importing…', true);
+    try {
+      const res = await fetch('/api/admin/pubs/import', { method: 'POST', credentials: 'same-origin', headers: { 'X-Craic': '1', 'Content-Type': 'application/json' }, body: file });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'The import didn\'t work. Try again.');
+      showMsg(msg, `Done: contact details for ${data.imported.toLocaleString('en-GB')} pubs. See them on the Pubs tab.`, true);
+      pubsData = null;
+    } catch (err) { showMsg(msg, err.message); }
+    e.target.value = '';
   });
 }
