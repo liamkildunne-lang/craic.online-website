@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 const SITE_PRICE_PENCE = 1000;
 const SITE_GRACE_DAYS = 7;
-const STRIPE_VERSION = '2024-06-20';
+const STRIPE_VERSION = '2025-03-31.basil';
 const SITE_THEMES = [
     'green' => ['Bottle green', '#0b3d2e', '#c8a24a'],
     'navy' => ['Navy', '#14213d', '#e0b354'],
