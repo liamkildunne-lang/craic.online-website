@@ -26,6 +26,8 @@
           <button role="tab" data-tab="pages" aria-selected="false">Edit pages</button>
           <button role="tab" data-tab="audit" aria-selected="false">Audit log</button>
           <button role="tab" data-tab="settings" aria-selected="false">Settings</button>
+          <button role="tab" data-tab="seo" aria-selected="false">SEO</button>
+          <button role="tab" data-tab="analytics" aria-selected="false">Analytics</button>
           <a href="/setup-gigs/">Gigs &amp; bands</a>
           <a href="/setup-payments/">Card payments</a>
         </div>
@@ -168,6 +170,20 @@
         <p class="small muted" id="pb-count"></p>
         <div id="pb-list"><p class="muted">Loading…</p></div>
         <div class="pb-pager" id="pb-pager"></div>
+      </section>
+
+      <section id="tab-seo" class="hidden">
+        <div id="seo-body"><p class="muted">Loading…</p></div>
+      </section>
+
+      <section id="tab-analytics" class="hidden">
+        <div class="an-head card">
+          <div><h2>Who's visiting</h2><p class="small muted">Our own counter: no cookies, no IP addresses kept, nothing sent to Google or anyone else. Your own visits as admin aren't counted.</p></div>
+          <div class="an-range" role="group" aria-label="Time range">
+            <button type="button" data-days="1">Today</button><button type="button" data-days="7">7 days</button><button type="button" data-days="30" aria-pressed="true">30 days</button><button type="button" data-days="90">90 days</button><button type="button" data-days="365">Year</button>
+          </div>
+        </div>
+        <div id="an-body"><p class="muted">Loading…</p></div>
       </section>
 
       <section id="tab-settings" class="hidden">

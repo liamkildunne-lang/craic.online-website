@@ -11,6 +11,8 @@ require __DIR__ . '/../../app/news.php';
 require __DIR__ . '/../../app/sites.php';
 require __DIR__ . '/../../app/admin_pubs.php';
 require __DIR__ . '/../../app/offer.php';
+require __DIR__ . '/../../app/seo.php';
+require __DIR__ . '/../../app/analytics.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -355,6 +357,12 @@ if (preg_match('#^/news(/|$)#', $uriPath)) {
     news_page($uriPath);
     exit;
 }
+// The public pages (home, Craic Track...) and the sitemap come through here so Admin -> SEO's wording is in the real page.
+if (isset(SEO_PAGES[$uriPath]) || $uriPath === '/sitemap.xml') {
+    if ($method !== 'GET' && $method !== 'HEAD') { http_response_code(405); exit; }
+    if ($uriPath === '/sitemap.xml') seo_sitemap(); else seo_page($uriPath);
+    exit;
+}
 // Anything else that isn't /api/... is a pub's website, craic.online/{slug} (nginx only sends unknown paths here).
 if (!preg_match('#^/api(/|$)#', $uriPath)) {
     if ($method !== 'GET' && $method !== 'HEAD') { http_response_code(405); exit; }
@@ -385,6 +393,9 @@ try {
         case 'offer':
             offer_route($method, $parts);
 
+        case 'hit':
+            if ($method === 'POST') pv_hit();
+            fail('Not found.', 404);
         case 'offer-stop':
             offer_stop($method);
 
@@ -1268,6 +1279,8 @@ try {
             if ($sub === 'pubs') admin_pubs($u, $method, $parts);
             if ($sub === 'offer') admin_offer($u, $method, $parts);
             if ($sub === 'settings' && $method === 'GET') admin_settings();
+            if ($sub === 'seo') admin_seo($u, $method, $parts);
+            if ($sub === 'analytics' && $method === 'GET') admin_analytics();
             if ($sub === 'flags' && $method === 'GET') out(['pubs' => admin_flags()]);
             if ($sub === 'flags' && $method === 'POST') { admin_flag_decide($u, body()); out(['ok' => true]); }
             if ($sub === 'users' && $method === 'GET') {

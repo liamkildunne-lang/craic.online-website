@@ -8,6 +8,7 @@ foreach (file(__DIR__ . '/security-headers.conf') as $line) {
         header($m[1] . ': ' . str_replace('; upgrade-insecure-requests', '', $m[2]));
     }
 }
+if (in_array($path, ['/', '/track/', '/craic-gaa-27/', '/prices/', '/crawl/', '/for-pubs/', '/privacy/', '/sitemap.xml'], true)) { require __DIR__ . '/../public/api/index.php'; return true; }
 if (str_starts_with($path, '/news/')) { require __DIR__ . '/../public/api/index.php'; return true; }
 if (str_starts_with($path, '/api/') || $path === '/api') { require __DIR__ . '/../public/api/index.php'; return true; }
 $file = __DIR__ . '/../public' . $path;

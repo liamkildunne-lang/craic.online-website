@@ -122,3 +122,18 @@ if (foot && !foot.dataset.keep) {
 }
 const year = document.getElementById('year');
 if (year) year.textContent = new Date().getFullYear();
+
+// Counts this page view for Admin -> Analytics: no cookies, nothing stored on your device, nothing sent
+// anywhere but our own server. Not sent at all if your browser asks sites not to track you.
+(function countView() {
+  try {
+    if (navigator.globalPrivacyControl || navigator.doNotTrack === '1' || window.doNotTrack === '1') return;
+    if (/^\/(admin|setup-|api)/.test(location.pathname) || navigator.webdriver) return;
+    const src = new URLSearchParams(location.search).get('utm_source') || '';
+    fetch('/api/hit', {
+      method: 'POST', keepalive: true, credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-Craic': '1' },
+      body: JSON.stringify({ p: location.pathname, r: document.referrer, s: src, w: window.innerWidth, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || '' }),
+    }).catch(() => {});
+  } catch { /* counting must never break a page */ }
+})();

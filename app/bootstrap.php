@@ -409,6 +409,22 @@ function migrate(PDO $pdo): void
             CREATE INDEX IF NOT EXISTS offer_sends_pub ON offer_sends(pub_id);
             CREATE INDEX IF NOT EXISTS offer_sends_status ON offer_sends(status);
         "),
+        // page views for Admin -> Analytics: no IP address and no cookie; vh is a code that changes every day
+        15 => fn() => $pdo->exec("
+            CREATE TABLE IF NOT EXISTS page_views (
+              id     INTEGER PRIMARY KEY AUTOINCREMENT,
+              at     INTEGER NOT NULL,
+              day    TEXT NOT NULL,
+              path   TEXT NOT NULL,
+              ref    TEXT NOT NULL DEFAULT '',
+              src    TEXT NOT NULL DEFAULT '',
+              device TEXT NOT NULL DEFAULT '',
+              tz     TEXT NOT NULL DEFAULT '',
+              vh     TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS page_views_day ON page_views(day);
+            CREATE INDEX IF NOT EXISTS page_views_at ON page_views(at);
+        "),
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;

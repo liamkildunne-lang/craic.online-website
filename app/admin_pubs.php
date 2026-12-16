@@ -239,6 +239,28 @@ function admin_pubs(array $u, string $method, array $parts): void
 }
 
 /** /api/admin/settings : how the site is set up, in one place. */
+/** Plain checks for the Security card in Settings: nothing here is a secret itself. */
+function admin_security(): array
+{
+    $dir = dirname((string)cfg('db_path'));
+    $files = [];
+    foreach (['secret.key', 'mail.json', 'stripe.json'] as $f) {
+        if (is_file("$dir/$f")) $files[$f] = (fileperms("$dir/$f") & 0077) === 0;
+    }
+    $public = realpath(__DIR__ . '/../public');
+    $c = fn($sql, $a = []) => (int)q($sql, $a)->fetchColumn();
+    return [
+        'https' => str_starts_with((string)cfg('base_url'), 'https://'),
+        'files' => $files,
+        'dataPrivate' => $public && !str_starts_with((string)realpath($dir), $public),
+        'failed24h' => $c("SELECT COUNT(*) FROM audit_log WHERE action = 'login-failed' AND at >= ?", [now() - 86400]),
+        'failed7d' => $c("SELECT COUNT(*) FROM audit_log WHERE action = 'login-failed' AND at >= ?", [now() - 7 * 86400]),
+        'adminLogins' => array_map(fn($r) => ['who' => $r['who'], 'at' => (int)$r['at']],
+            q("SELECT who, at FROM audit_log WHERE action = 'login' AND LOWER(who) IN (" . implode(',', array_fill(0, count((array)cfg('admin_emails', ['support@craic.online'])), '?')) . ") ORDER BY at DESC LIMIT 5",
+                array_map('strtolower', (array)cfg('admin_emails', ['support@craic.online'])))->fetchAll()),
+    ];
+}
+
 function admin_settings(): void
 {
     $st = cfg('stripe');
@@ -258,6 +280,7 @@ function admin_settings(): void
             'pendingClaims' => $c("SELECT COUNT(*) FROM claims WHERE status = 'pending'"), 'sites' => $c('SELECT COUNT(*) FROM pub_sites'),
             'news' => $c('SELECT COUNT(*) FROM news_posts WHERE published_at IS NOT NULL'), 'contacts' => $c("SELECT COUNT(*) FROM pub_contacts WHERE email IS NOT NULL AND email <> ''"),
         ],
+        'security' => admin_security(),
         'server' => ['php' => PHP_VERSION, 'database' => round((float)@filesize(cfg('db_path')) / 1048576, 1), 'time' => date('j M Y H:i T')],
     ]);
 }

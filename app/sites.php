@@ -24,7 +24,8 @@ const SITE_FIELDS = ['headline' => 120, 'about' => 5000, 'hours' => 600, 'phone'
 // Words a pub's address can't be, as well as every folder on the site.
 const SITE_RESERVED = ['api', 'news', 'admin', 'pay', 'site-editor', 'setup-payments', 'stripe', 'www', 'mail', 'email', 'support',
     'help', 'about', 'contact', 'login', 'signin', 'signup', 'register', 'app', 'apps', 'terms', 'privacy', 'robots', 'sitemap',
-    'favicon', 'static', 'assets', 'billing', 'account', 'track', 'pubs', 'pub', 'blog', 'shop', 'store', 'craic', 'craic-track'];
+    'favicon', 'static', 'assets', 'billing', 'account', 'track', 'pubs', 'pub', 'blog', 'shop', 'store', 'craic', 'craic-track', 'for-pubs', 'video', 'img', 'css', 'js', 'vendor', 'seo', 'analytics', 'hit',
+    'prices', 'crawl', 'passport', 'friends', 'my-pub', 'craic-gaa-27', 'setup-gigs', 'setup-mail'];
 
 /* ---------- helpers ---------- */
 

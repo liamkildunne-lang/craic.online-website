@@ -54,6 +54,8 @@ function start() {
       if (t.dataset.tab === 'sites') loadSites();
       if (t.dataset.tab === 'pubs') loadPubs();
       if (t.dataset.tab === 'settings') loadSettings();
+      if (t.dataset.tab === 'seo') loadSeo();
+      if (t.dataset.tab === 'analytics') loadAnalytics();
       history.replaceState(null, '', '#' + t.dataset.tab);
     });
   }
@@ -68,6 +70,7 @@ function start() {
   wireSites();
   wirePubs();
   wireOffer();
+  wireAnalytics();
   loadReports();
 
   /* ----- sign-ups ----- */
@@ -293,7 +296,7 @@ function wireNews() {
     const btn = e.target.querySelector('[type=submit]');
     btn.disabled = true;
     try {
-      let { post } = await api('admin/news', { method: 'POST', body: { id: +f.id.value || 0, title: f.title.value, summary: f.summary.value, body: f.body.value, published: f.published.checked } });
+      let { post } = await api('admin/news', { method: 'POST', body: { id: +f.id.value || 0, title: f.elements.title.value, summary: f.summary.value, body: f.body.value, published: f.published.checked } });
       const file = $('n-image').files[0];
       if (file) post = (await uploadNewsImage(post.id, file)).post;
       editPost(post);
@@ -574,6 +577,19 @@ async function loadSettings() {
     <section class="card"><h2>Admin accounts</h2>
       <p class="small">${d.admins.map(esc).join('<br>')}</p>
       <p class="small muted">An admin account must have confirmed its email. Changed in the server's config.php.</p></section>
+    <section class="card"><h2>Security</h2>
+      ${(() => { const s = d.security; const files = Object.entries(s.files); return `
+      <ul class="sec-list">
+        <li>${ok(s.https, 'On', 'Off')} HTTPS for every page</li>
+        <li>${ok(s.dataPrivate, 'Private', 'Check')} The database and keys are outside the website's public folder</li>
+        ${files.map(([f, good]) => `<li>${ok(good, 'Locked', 'Open')} ${esc(f)} can only be read by the server</li>`).join('')}
+        <li>${ok(s.failed24h < 20, `${s.failed24h} today`, `${s.failed24h} today`)} Failed sign-ins (${s.failed7d} this week). Repeated tries are slowed down automatically.</li>
+      </ul>
+      ${s.adminLogins.length ? `<p class="small"><b>Last admin sign-ins</b><br>${s.adminLogins.map((l) => `${esc(l.who)} · ${when(l.at)}`).join('<br>')}</p>` : ''}
+      <p class="small muted">Every admin change is in the <a href="#audit">Audit log</a>. Signed in somewhere you shouldn't be? Use "Sign out everywhere" on your <a href="/account/">account page</a>.</p>`; })()}</section>
+    <section class="card"><h2>SEO and analytics</h2>
+      <p class="small">How the site shows up on Google, and who's visiting.</p>
+      <p class="small"><a href="#seo">SEO: titles, descriptions and Google</a><br><a href="#analytics">Analytics: visitors, pages and where they came from</a></p></section>
     <section class="card st-wide"><h2>In numbers</h2>
       <div class="pb-stats">${[[c.users, 'sign-ups'], [c.pubs, 'pubs on the map'], [c.owners, 'pubs with an owner'], [c.pendingClaims, 'claims to check'], [c.sites, 'craic.online sites'], [c.news, 'news posts']].map(([n, l]) => `<div class="pb-tile"><b>${n.toLocaleString('en-GB')}</b><span>${l}</span></div>`).join('')}</div>
       <p class="small muted">Server time ${esc(d.server.time)} · PHP ${esc(d.server.php)} · database ${d.server.database} MB</p></section>
@@ -656,4 +672,218 @@ function wireOffer() {
     try { const r = await api('admin/offer/stop', { method: 'POST' }); offerStats(r.counts); showMsg(msg, `Stopped. ${r.stopped} weren't sent.`, true); }
     catch (err) { showMsg(msg, err.message); }
   };
+}
+
+
+/* ----- SEO: how the public pages show up on Google and when shared ----- */
+let seoData = null;
+const count = (n, lo, hi) => `<span class="seo-count ${n === 0 ? '' : n < lo || n > hi ? 'warn' : 'good'}">${n} characters</span>`;
+function seoSnippet(p, base) {
+  return `<div class="seo-snip"><div class="seo-snip-url">${esc((base + p.path).replace(/^https?:\/\//, ''))}</div>
+    <div class="seo-snip-title">${esc(p.title.length > 60 ? p.title.slice(0, 58) + '…' : p.title)}</div>
+    <div class="seo-snip-desc">${esc(p.description.length > 160 ? p.description.slice(0, 157) + '…' : p.description) || '<i>No description</i>'}</div></div>`;
+}
+function seoPageCard(p) {
+  const d = seoData;
+  const issues = p.issues.length
+    ? `<ul class="seo-issues">${p.issues.map(([lvl, t]) => `<li><span class="pill ${lvl === 'bad' ? 'gold' : 'grey'}">${lvl === 'bad' ? 'Fix' : 'Tip'}</span> ${esc(t)}</li>`).join('')}</ul>`
+    : '<p class="small"><span class="pill green">Looks good</span></p>';
+  return `<section class="card seo-page" data-path="${esc(p.path)}">
+    <div class="seo-page-head"><h2>${esc(p.name)}</h2><a class="small" href="${esc(p.path)}" target="_blank" rel="noopener">${esc(p.path)}</a>
+      ${p.changed.length ? '<span class="pill green">Your wording</span>' : '<span class="pill grey">From the page</span>'}</div>
+    <p class="small muted">How it looks on Google</p>
+    <div class="seo-snip-wrap">${seoSnippet(p, d.base)}</div>
+    ${issues}
+    <details><summary>Change the title, description or share picture</summary>
+      <form class="seo-form">
+        <label>Title ${count(p.title.length, 30, 60)}<input name="title" maxlength="90" value="${esc(p.title)}"></label>
+        <label>Description ${count(p.description.length, 120, 160)}<textarea name="description" rows="3" maxlength="300">${esc(p.description)}</textarea></label>
+        <label>Share picture (shows on WhatsApp, Facebook and X)
+          <select name="image"><option value="">The page's own${p.original.image ? ` (${esc(p.original.image.split('/').pop())})` : ': none'}</option>
+          ${d.images.map((i) => `<option value="${esc(i)}"${p.changed.includes('image') && i === p.image ? ' selected' : ''}>${esc(i)}</option>`).join('')}</select></label>
+        <img class="seo-img${p.image ? '' : ' hidden'}" alt="" src="${esc(p.image || '')}">
+        <div class="row-btns"><button class="btn green" type="submit">Save</button>
+          ${p.changed.length ? '<button class="btn ghost seo-reset" type="button">Put back the page\'s own wording</button>' : ''}</div>
+        <p class="msg hidden"></p>
+      </form></details></section>`;
+}
+function wireSeoPage(card) {
+  const path = card.dataset.path;
+  const f = card.querySelector('.seo-form');
+  const msg = f.querySelector('.msg');
+  const snap = () => {
+    const p = { path, title: f.elements.title.value.trim(), description: f.elements.description.value.trim() };
+    card.querySelector('.seo-snip-wrap').innerHTML = seoSnippet(p, seoData.base);
+    f.querySelectorAll('.seo-count')[0].outerHTML = count(p.title.length, 30, 60);
+    f.querySelectorAll('.seo-count')[1].outerHTML = count(p.description.length, 120, 160);
+    const page = seoData.pages.find((x) => x.path === path);
+    const img = f.elements.image.value || page.original.image;
+    const el = f.querySelector('.seo-img');
+    el.classList.toggle('hidden', !img); if (img) el.src = img;
+  };
+  f.addEventListener('input', snap);
+  const save = async (body, done) => {
+    try {
+      const r = await api('admin/seo', { method: 'POST', body: { page: path, ...body } });
+      seoData.pages = r.pages;
+      const fresh = document.createElement('div');
+      fresh.innerHTML = seoPageCard(r.pages.find((x) => x.path === path));
+      card.replaceWith(fresh.firstElementChild);
+      const nc = document.querySelector(`.seo-page[data-path="${CSS.escape(path)}"]`);
+      wireSeoPage(nc);
+      seoSummary();
+      showMsg(nc.querySelector('.msg'), done, true);
+      nc.querySelector('details').open = true;
+    } catch (err) { showMsg(msg, err.message); }
+  };
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const page = seoData.pages.find((x) => x.path === path);
+    // Only keep what's different from the page's own wording, so later changes to the page still come through.
+    const t = f.elements.title.value.trim(), dsc = f.elements.description.value.trim();
+    save({ title: t === page.original.title ? '' : t, description: dsc === page.original.description ? '' : dsc, image: f.elements.image.value }, 'Saved. Google picks up the change next time it visits the page.');
+  });
+  f.querySelector('.seo-reset')?.addEventListener('click', () => save({ title: '', description: '', image: '' }, 'Back to the page\'s own wording.'));
+}
+function seoSummary() {
+  const d = seoData;
+  const fixes = d.pages.reduce((n, p) => n + p.issues.filter((i) => i[0] === 'bad').length, 0);
+  const tips = d.pages.reduce((n, p) => n + p.issues.filter((i) => i[0] !== 'bad').length, 0);
+  const good = d.pages.filter((p) => !p.issues.length).length;
+  document.getElementById('seo-tiles').innerHTML = [[good + ' / ' + d.pages.length, 'pages look good'], [fixes, 'things to fix'], [tips, 'tips'], [d.sitemap.count, 'addresses in the sitemap']]
+    .map(([n, l]) => `<div class="pb-tile"><b>${n}</b><span>${l}</span></div>`).join('');
+}
+async function loadSeo() {
+  const el = $('seo-body');
+  try { seoData = await api('admin/seo'); } catch (err) { el.innerHTML = `<p class="msg err card">${esc(err.message)}</p>`; return; }
+  const d = seoData;
+  const ok = (good, yes, no) => `<span class="pill ${good ? 'green' : 'gold'}">${good ? yes : no}</span>`;
+  el.innerHTML = `
+    <section class="card"><div class="pb-stats" id="seo-tiles"></div></section>
+    <div class="st-grid">
+      <section class="card"><h2>Google and Bing</h2>
+        <p class="small">${ok(d.google, 'Google: added', 'Google: not added yet')} ${ok(d.bing, 'Bing: added', 'Bing: not added yet')}</p>
+        <ol class="small seo-steps">
+          <li>Open <a href="https://search.google.com/search-console" target="_blank" rel="noopener">Google Search Console</a>, add a property, pick <b>URL prefix</b> and type <b>${esc(d.base)}</b>.</li>
+          <li>Choose the <b>HTML tag</b> way to prove it's yours, copy the tag and paste it below. Save, then press Verify on Google.</li>
+          <li>Then in Search Console, under Sitemaps, add <b>sitemap.xml</b>.</li>
+        </ol>
+        <form id="seo-verify">
+          <label>Google code<input id="seo-google" value="${esc(d.google)}" placeholder="Paste the code or the whole <meta> tag" autocomplete="off"></label>
+          <label>Bing code (optional, <a href="https://www.bing.com/webmasters" target="_blank" rel="noopener">Bing Webmaster Tools</a>)<input id="seo-bing" value="${esc(d.bing)}" autocomplete="off"></label>
+          <button class="btn green" type="submit">Save</button> <p class="msg hidden" id="seo-verify-msg"></p>
+        </form></section>
+      <section class="card"><h2>Sitemap</h2>
+        <p class="small">${ok(true, 'Made automatically', '')} ${ok(d.robotsOk, 'robots.txt OK', 'Check robots.txt')}</p>
+        <p class="small">The sitemap tells search engines every page to look at. It's made fresh each time: the main pages, ${d.sitemap.news} news post${d.sitemap.news === 1 ? '' : 's'} and every live pub website, so new ones are found without you doing anything.</p>
+        <p class="small"><a href="/sitemap.xml" target="_blank" rel="noopener">${esc(d.sitemap.url)}</a></p>
+        <p class="small muted">Private pages (accounts, admin, payments) are kept out of search results.</p></section>
+    </div>
+    <h2 class="seo-h">Your pages</h2>
+    <p class="small muted">Titles 30 to 60 characters and descriptions 120 to 160 show in full on Google. News posts take their title and summary from the News tab.</p>
+    <div id="seo-pages">${d.pages.map(seoPageCard).join('')}</div>`;
+  seoSummary();
+  document.querySelectorAll('.seo-page').forEach(wireSeoPage);
+  $('seo-verify').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api('admin/seo', { method: 'POST', body: { google: $('seo-google').value, bing: $('seo-bing').value } });
+      showMsg($('seo-verify-msg'), 'Saved. Now press Verify in Google Search Console.', true);
+    } catch (err) { showMsg($('seo-verify-msg'), err.message); }
+  };
+}
+
+/* ----- Analytics ----- */
+let anDays = 30;
+const num = (n) => Number(n).toLocaleString('en-GB');
+function change(now, before) {
+  if (!before) return now ? '<span class="an-chg">new</span>' : '';
+  const pct = Math.round(((now - before) / before) * 100);
+  return `<span class="an-chg ${pct >= 0 ? 'up' : 'down'}">${pct >= 0 ? '▲' : '▼'} ${Math.abs(pct)}%</span>`;
+}
+function anList(title, rows, opts = {}) {
+  const max = Math.max(1, ...rows.map((r) => r.people));
+  const body = rows.length ? rows.map((r) => `<li title="${num(r.views)} page views">
+      <span class="an-bar" style="width:${Math.max(2, (r.people / max) * 100)}%"></span>
+      <span class="an-name">${opts.link ? `<a href="${esc(r.name)}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(opts.label ? opts.label(r.name) : r.name)}${r.site ? ' <span class="pill green">pub site</span>' : ''}</span>
+      <span class="an-n">${num(r.people)}</span></li>`).join('')
+    : `<li class="muted small">${opts.empty || 'Nothing yet.'}</li>`;
+  return `<section class="card an-list"><h2>${title}</h2><div class="an-cols small muted"><span>${opts.what || ''}</span><span>Visitors</span></div><ul>${body}</ul>${opts.foot || ''}</section>`;
+}
+function anChart(daily, width = 760) {
+  const W = Math.max(300, Math.round(width)), H = W < 500 ? 200 : 220, L = 40, R = 8, T = 12, B = 26;
+  const max = Math.max(4, ...daily.map((d) => d.people));
+  const step = Math.pow(10, Math.floor(Math.log10(max)));
+  const top = Math.ceil(max / step) * step;
+  const n = daily.length;
+  const bw = (W - L - R) / n;
+  const y = (v) => T + (H - T - B) * (1 - v / top);
+  const lab = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const every = Math.ceil(n / (W < 500 ? 4 : 7));
+  let g = '';
+  for (const v of [0, top / 2, top]) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="an-grid"/><text x="${L - 6}" y="${y(v) + 4}" class="an-ax" text-anchor="end">${num(Math.round(v))}</text>`;
+  daily.forEach((d, i) => {
+    const x = L + i * bw;
+    const w = Math.max(1, bw - 2);
+    const h = Math.max(0, y(0) - y(d.people));
+    const r = Math.min(4, w / 2, h);
+    if (h > 0) g += `<path class="an-col" d="M${x + 1},${y(0)} v${-(h - r)} q0,${-r} ${r},${-r} h${w - 2 * r} q${r},0 ${r},${r} v${h - r} z"/>`;
+    g += `<rect class="an-hit" x="${x}" y="${T}" width="${bw}" height="${H - T - B}" data-i="${i}"/>`;
+    if (i % every === 0 || n === 1) g += `<text x="${x + bw / 2}" y="${H - 8}" class="an-ax" text-anchor="middle">${lab(d.day)}</text>`;
+  });
+  return `<div class="an-chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Visitors each day">${g}</svg><div class="an-tip hidden" role="status"></div></div>`;
+}
+async function loadAnalytics() {
+  const el = $('an-body');
+  let d;
+  try { d = await api('admin/analytics?days=' + anDays); } catch (err) { el.innerHTML = `<p class="msg err card">${esc(err.message)}</p>`; return; }
+  const t = d.totals;
+  const per = t.people ? (t.views / t.people).toFixed(1) : '0';
+  const tiles = [
+    [num(t.people), 'visitors', change(t.people, t.prevPeople)],
+    [num(t.views), 'page views', change(t.views, t.prevViews)],
+    [per, 'pages per visitor', ''],
+    [num(t.live), 'here in the last 5 minutes', t.live ? '<span class="pulse an-live" aria-hidden="true"></span>' : ''],
+  ];
+  const range = { 1: 'today', 7: 'the last 7 days', 30: 'the last 30 days', 90: 'the last 90 days', 365: 'the last year' }[d.days];
+  const refs = d.referrers;
+  el.innerHTML = `
+    <section class="card"><div class="pb-stats an-tiles">${tiles.map(([n, l, c]) => `<div class="pb-tile"><b>${n} ${c}</b><span>${l}</span></div>`).join('')}</div>
+      <p class="small muted">Visitors in ${range}, compared with the ${d.days === 1 ? 'day' : d.days + ' days'} before. Someone who comes back on another day counts again.</p></section>
+    ${d.days > 1 ? `<section class="card"><h2>Visitors each day</h2>${anChart(d.daily, el.clientWidth - 56)}
+      <details class="small"><summary>See the numbers</summary><table class="an-table"><thead><tr><th>Day</th><th>Visitors</th><th>Page views</th></tr></thead>
+      <tbody>${d.daily.slice().reverse().map((r) => `<tr><td>${esc(r.day)}</td><td>${num(r.people)}</td><td>${num(r.views)}</td></tr>`).join('')}</tbody></table></details></section>` : ''}
+    <div class="an-grid2">
+      ${anList('Top pages', d.pages, { link: true, what: 'Page' })}
+      ${anList('Where they came from', refs, { what: 'Website', empty: 'No links from other websites yet.', foot: `<p class="small muted">${num(d.direct)} came straight in (typed the address, a bookmark, or the app).</p>` })}
+      ${anList('Campaigns', d.sources, { what: 'utm_source', empty: 'None yet. Links with ?utm_source=name show here: the website offer email uses offer-email.' })}
+      ${anList('Devices', d.devices, { what: 'Device', label: (s) => s[0].toUpperCase() + s.slice(1) })}
+      ${anList('Places', d.places, { what: 'From their time zone', empty: 'Nothing yet.' })}
+    </div>
+    <p class="small muted">${d.since ? `Counting since ${esc(d.since)}. ` : ''}Kept for ${d.keepDays} days. People whose browser asks not to be tracked aren't counted, and neither are search engine robots.</p>`;
+  const chart = el.querySelector('.an-chart');
+  if (chart) {
+    const tip = chart.querySelector('.an-tip');
+    chart.querySelectorAll('.an-hit').forEach((r) => {
+      const show = () => {
+        const row = d.daily[+r.dataset.i];
+        chart.querySelectorAll('.an-hit.on').forEach((o) => o.classList.remove('on'));
+        r.classList.add('on');
+        tip.innerHTML = `<b>${new Date(row.day + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</b><br>${num(row.people)} visitors · ${num(row.views)} page views`;
+        const box = chart.getBoundingClientRect(), rb = r.getBoundingClientRect();
+        tip.classList.remove('hidden');
+        tip.style.left = Math.min(box.width - tip.offsetWidth, Math.max(0, rb.left - box.left + rb.width / 2 - tip.offsetWidth / 2)) + 'px';
+      };
+      r.addEventListener('mouseenter', show);
+      r.addEventListener('click', show);
+    });
+    chart.addEventListener('mouseleave', () => { tip.classList.add('hidden'); chart.querySelectorAll('.an-hit.on').forEach((o) => o.classList.remove('on')); });
+  }
+}
+function wireAnalytics() {
+  document.querySelectorAll('.an-range button').forEach((b) => b.addEventListener('click', () => {
+    anDays = +b.dataset.days;
+    document.querySelectorAll('.an-range button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+    loadAnalytics();
+  }));
 }

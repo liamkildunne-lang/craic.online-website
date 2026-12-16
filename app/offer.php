@@ -43,7 +43,7 @@ function offer_sig(string $pid): string
 
 function offer_link(string $pid): string
 {
-    return site_base() . '/for-pubs/?p=' . rawurlencode($pid) . '&k=' . offer_sig($pid);
+    return site_base() . '/for-pubs/?p=' . rawurlencode($pid) . '&k=' . offer_sig($pid) . '&utm_source=offer-email';
 }
 
 function offer_stop_link(string $pid): string
