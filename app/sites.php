@@ -308,6 +308,8 @@ function site_checkout(array $s, ?array $u): string
             'quantity' => 1,
             'price_data' => [
                 'currency' => 'gbp', 'unit_amount' => SITE_PRICE_PENCE, 'recurring' => ['interval' => 'month'],
+                // the advertised price is what the pub pays: any VAT Stripe works out comes out of it, not on top
+                'tax_behavior' => 'inclusive',
                 'product_data' => ['name' => 'Pub website: ' . mb_substr($pub['name'], 0, 80), 'description' => site_url($s['slug']),
                     // Stripe's "Website Hosting" tax code: needed when Managed Payments is on, harmless when it's off
                     'tax_code' => 'txcd_10701100'],
