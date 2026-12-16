@@ -127,6 +127,30 @@
           <a class="btn small" id="pb-csv" href="/api/admin/pubs?format=csv">Download as a spreadsheet</a>
         </div>
         <p class="muted small">Every pub on Craic Track with its contact details, owner, website and how selling it a website is going. <b>Prospects</b> are pubs with no website (their own or on craic.online) that have an email address, and haven't said no.</p>
+        <details class="offer-box" id="offer-box">
+          <summary>Website offer email</summary>
+          <p class="small muted" style="margin-top:0">An email offering a craic.online website, for pubs with no website. It goes to the pub's public business email only, never to anyone twice in 60 days, and never to a pub marked Not interested, Signed up or Do not contact. Every email has a one-click "don't email us again" link. It links to <a href="/for-pubs/" target="_blank" rel="noopener">the offer page</a>, where they can say they're interested. <b>Nothing is sent until you press Send and confirm.</b></p>
+          <form id="offer-form" novalidate>
+            <label for="of-subject">Subject</label>
+            <input id="of-subject" name="subject" maxlength="120">
+            <label for="of-body">The email</label>
+            <textarea id="of-body" name="body" maxlength="5000"></textarea>
+            <p class="small muted" style="margin:4px 0 10px">Filled in for each pub: <b>{pub}</b> its name, <b>{town}</b> its town, <b>{address}</b> the craic.online address it would get, <b>{link}</b> the offer page (needed). <b>**words**</b> are bold.</p>
+            <div class="form-actions">
+              <button class="btn small green" type="submit">Save</button>
+              <button class="btn small ghost" type="button" id="of-reset">Put back the original</button>
+              <a class="btn small ghost" id="of-preview" target="_blank" rel="noopener">Preview</a>
+              <button class="btn small ghost" type="button" id="of-test">Send me a test</button>
+            </div>
+            <p class="small muted" id="of-sample"></p>
+            <p class="msg hidden" id="of-msg"></p>
+          </form>
+          <div class="offer-stats" id="of-stats"></div>
+          <div class="form-actions" style="margin-bottom:12px">
+            <button class="btn small" type="button" id="of-send">Send to the pubs in this list…</button>
+            <button class="btn small ghost hidden" type="button" id="of-stop">Stop sending</button>
+          </div>
+        </details>
         <div class="pb-stats" id="pb-stats"></div>
         <form id="pb-filter" class="pb-filter" novalidate>
           <input name="q" type="search" placeholder="Search name, town, email…" aria-label="Search pubs">

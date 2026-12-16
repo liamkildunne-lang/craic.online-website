@@ -10,6 +10,7 @@ require __DIR__ . '/../../app/extras.php';
 require __DIR__ . '/../../app/news.php';
 require __DIR__ . '/../../app/sites.php';
 require __DIR__ . '/../../app/admin_pubs.php';
+require __DIR__ . '/../../app/offer.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -366,7 +367,7 @@ $parts = $path === '' ? [] : explode('/', $path);
 // Writes must come from our own pages: they send JSON with this header, which other sites can't add without CORS.
 // The exceptions: the unsubscribe link (email apps POST to it directly, and it's signed per person) and Stripe's
 // webhook (signed by Stripe with the secret saved on /setup-payments/).
-if ($method !== 'GET' && ($_SERVER['HTTP_X_CRAIC'] ?? '') !== '1' && !in_array($parts[0] ?? '', ['unsubscribe', 'stripe-webhook'], true)) fail('Bad request.', 400);
+if ($method !== 'GET' && ($_SERVER['HTTP_X_CRAIC'] ?? '') !== '1' && !in_array($parts[0] ?? '', ['unsubscribe', 'stripe-webhook', 'offer-stop'], true)) fail('Bad request.', 400);
 
 try {
     switch ($parts[0] ?? '') {
@@ -378,6 +379,14 @@ try {
             out(['user' => $u ? public_user($u) : null, 'emailReady' => mail_ready()]);
 
         /* ----- pub websites and card payments (app/sites.php) ----- */
+
+        /* ----- the website offer to pubs (app/offer.php) ----- */
+
+        case 'offer':
+            offer_route($method, $parts);
+
+        case 'offer-stop':
+            offer_stop($method);
 
         case 'stripe-webhook':
             if ($method !== 'POST') fail('Use POST.', 405);
@@ -1257,6 +1266,7 @@ try {
             if ($sub === 'news') admin_news($u, $method, $parts);
             if ($sub === 'sites') admin_sites($u, $method, $parts);
             if ($sub === 'pubs') admin_pubs($u, $method, $parts);
+            if ($sub === 'offer') admin_offer($u, $method, $parts);
             if ($sub === 'settings' && $method === 'GET') admin_settings();
             if ($sub === 'flags' && $method === 'GET') out(['pubs' => admin_flags()]);
             if ($sub === 'flags' && $method === 'POST') { admin_flag_decide($u, body()); out(['ok' => true]); }

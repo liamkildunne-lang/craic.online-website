@@ -390,6 +390,25 @@ function migrate(PDO $pdo): void
               updated_at INTEGER NOT NULL
             );
         "),
+        14 => fn() => $pdo->exec("
+            -- small site-wide settings saved from the admin page (like the website offer email)
+            CREATE TABLE IF NOT EXISTS settings (
+              key        TEXT PRIMARY KEY,
+              value      TEXT NOT NULL,
+              updated_at INTEGER NOT NULL
+            );
+            -- the website offer emailed to pubs: queued from the Pubs tab, sent a few a minute by cron
+            CREATE TABLE IF NOT EXISTS offer_sends (
+              id        INTEGER PRIMARY KEY AUTOINCREMENT,
+              pub_id    TEXT NOT NULL,
+              email     TEXT NOT NULL,
+              status    TEXT NOT NULL DEFAULT 'queued',
+              queued_at INTEGER NOT NULL,
+              sent_at   INTEGER
+            );
+            CREATE INDEX IF NOT EXISTS offer_sends_pub ON offer_sends(pub_id);
+            CREATE INDEX IF NOT EXISTS offer_sends_status ON offer_sends(status);
+        "),
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;

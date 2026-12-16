@@ -67,6 +67,7 @@ function start() {
   wireNews();
   wireSites();
   wirePubs();
+  wireOffer();
   loadReports();
 
   /* ----- sign-ups ----- */
@@ -432,6 +433,7 @@ async function loadPubs(keepPage = false) {
   const first = !pubsData;
   pubsData = d;
   $('pb-csv').href = '/api/admin/pubs?' + pubQuery({ format: 'csv' });
+  if (offerLoaded) offerSampleNote();
   if (first) {
     const f = $('pb-filter');
     f.country.innerHTML = '<option value="">All countries</option>' + Object.entries(d.countries).map(([c, v]) => `<option value="${esc(c)}">${esc(c)} (${v.n})</option>`).join('');
@@ -590,4 +592,68 @@ async function loadSettings() {
     } catch (err) { showMsg(msg, err.message); }
     e.target.value = '';
   });
+}
+
+/* ----- the website offer email (on the Pubs tab) ----- */
+let offerLoaded = false;
+const offerSample = () => pubsData?.pubs?.[0] || null;
+function offerSampleNote() {
+  const p = offerSample();
+  $('of-preview').href = p ? `/api/admin/offer/preview?pub=${encodeURIComponent(p.id)}` : '#';
+  $('of-sample').textContent = p ? `Preview and test use the first pub in the list below: ${p.name}.` : 'Preview and test use the first pub in the list below.';
+}
+function offerStats(c, d = {}) {
+  $('of-stats').innerHTML = `<span class="pill grey">Queued ${c.queued}</span><span class="pill green">Sent ${c.sent}</span>${c.failed ? `<span class="pill gold">Failed ${c.failed}</span>` : ''}${c.skipped ? `<span class="pill grey">Skipped ${c.skipped}</span>` : ''}`
+    + (d.emailReady === false ? ' <span class="small">Email isn\'t connected, so nothing can send.</span>' : '');
+  $('of-stop').classList.toggle('hidden', !c.queued);
+}
+async function loadOffer() {
+  if (offerLoaded) return offerSampleNote();
+  try {
+    const d = await api('admin/offer');
+    $('of-subject').value = d.offer.subject;
+    $('of-body').value = d.offer.body;
+    offerStats(d.counts, d);
+    offerLoaded = true;
+    offerSampleNote();
+  } catch (err) { showMsg($('of-msg'), err.message); }
+}
+function wireOffer() {
+  const msg = $('of-msg');
+  $('offer-box').addEventListener('toggle', (e) => { if (e.target.open) loadOffer(); });
+  $('offer-form').onsubmit = async (e) => {
+    e.preventDefault();
+    try { await api('admin/offer', { method: 'POST', body: { subject: $('of-subject').value, body: $('of-body').value } }); showMsg(msg, 'Saved.', true); }
+    catch (err) { showMsg(msg, err.message); }
+  };
+  $('of-reset').onclick = async () => {
+    if (!confirm('Put the email back to the original wording?')) return;
+    const d = await api('admin/offer', { method: 'POST', body: { reset: true } });
+    $('of-subject').value = d.offer.subject; $('of-body').value = d.offer.body; showMsg(msg, 'Back to the original.', true);
+  };
+  $('of-preview').addEventListener('click', (e) => { if (!offerSample()) { e.preventDefault(); showMsg(msg, 'Wait for the list to load, then try again.'); } });
+  $('of-test').onclick = async () => {
+    const p = offerSample();
+    if (!p) return showMsg(msg, 'Wait for the list to load, then try again.');
+    try { const r = await api('admin/offer/test', { method: 'POST', body: { pubId: p.id } }); showMsg(msg, `Test sent to ${r.sentTo}, as if to ${p.name}. Save first if you changed the wording.`, true); }
+    catch (err) { showMsg(msg, err.message); }
+  };
+  $('of-send').onclick = async () => {
+    const filter = Object.fromEntries(pubQuery());
+    try {
+      const dry = await api('admin/offer/send', { method: 'POST', body: { filter, dryRun: true } });
+      if (!dry.wouldSend) return showMsg(msg, `None of the ${dry.matching} pubs in this list can get the offer (no email, a website, said no, or emailed in the last 60 days).`);
+      const typed = prompt(`Send the website offer to ${dry.wouldSend} pub${dry.wouldSend === 1 ? '' : 's'}?\n\n${dry.matching} match the list; the rest have no email, have a website, said no, or were emailed in the last 60 days. They go out about 180 an hour, and each pub is marked Contacted.\n\nTo send, type the number of pubs: ${dry.wouldSend}`);
+      if (typed === null) return;
+      if (parseInt(typed, 10) !== dry.wouldSend) return showMsg(msg, 'The number didn\'t match, so nothing was sent.');
+      const r = await api('admin/offer/send', { method: 'POST', body: { filter, confirm: dry.wouldSend } });
+      offerStats(r.counts);
+      showMsg(msg, `Queued ${r.queued}. They'll go out over the next while; you can stop them below.`, true);
+    } catch (err) { showMsg(msg, err.message); }
+  };
+  $('of-stop').onclick = async () => {
+    if (!confirm('Stop sending? Emails already sent can\'t be taken back.')) return;
+    try { const r = await api('admin/offer/stop', { method: 'POST' }); offerStats(r.counts); showMsg(msg, `Stopped. ${r.stopped} weren't sent.`, true); }
+    catch (err) { showMsg(msg, err.message); }
+  };
 }

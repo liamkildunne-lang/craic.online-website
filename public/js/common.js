@@ -42,7 +42,13 @@ export function showMsg(el, text, ok = false) {
 // header: the same menu on every page, the menu button for phones, and "Sign in" / name.
 // Pages written with a short menu get the full one here; the admin page has its own (data-nav="admin").
 const NAV = [['/#apps', 'Apps'], ['/track/', 'Craic Track'], ['/craic-gaa-27/', 'Craic GAA 27'], ['/news/', 'News']];
-const nav = document.querySelector('.site-head .nav');
+let nav = document.querySelector('.site-head .nav');
+// Pages written with no menu at all (the setup pages) get one too.
+if (!nav && document.querySelector('.site-head .wrap')) {
+  nav = Object.assign(document.createElement('nav'), { className: 'nav' });
+  nav.innerHTML = '<a href="/account/" id="nav-auth">Account</a>';
+  document.querySelector('.site-head .wrap').append(nav);
+}
 if (nav && !nav.dataset.nav && !nav.querySelector('a[href="/news/"]')) {
   const auth = nav.querySelector('#nav-auth');
   nav.querySelectorAll('a:not(#nav-auth)').forEach((a) => a.remove());
@@ -88,5 +94,31 @@ if (authLink) {
   });
 }
 
+// The footer: the same on every page, written here so it only needs changing in one place.
+const foot = document.querySelector('footer.site-foot');
+if (foot && !foot.dataset.keep) {
+  const col = (title, links) => `<div class="foot-col"><h3>${title}</h3><ul>${links.map(([h, l]) => `<li><a href="${h}">${l}</a></li>`).join('')}</ul></div>`;
+  const adult = foot.textContent.includes('18+'); // Craic GAA 27's footer says it's 18+ only
+  foot.classList.add('mega');
+  foot.innerHTML = `
+    <div class="foot-glow" aria-hidden="true"></div>
+    <div class="wrap foot-top">
+      <div class="foot-brand">
+        <a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>
+        <p>Irish pubs, live music and the craic, wherever you are in the world.</p>
+        <p class="foot-live"><span class="pulse" aria-hidden="true"></span>8,000+ Irish pubs in 99 countries, rated by the people who drink in them</p>
+        <a class="btn foot-cta" href="/track/">Open Craic Track</a>
+      </div>
+      ${col('Craic Track', [['/track/', 'Find a pub'], ['/track/#gigs', 'What\'s on'], ['/prices/', 'Pint price league'], ['/crawl/', 'Plan a pub crawl'], ['/passport/', 'Pub passport'], ['/friends/', 'Friends']])}
+      ${col('For pubs', [['/for-pubs/', 'Get your pub online'], ['/account/', 'Claim your pub'], ['/my-pub/', 'Your pub\'s dashboard'], ['/for-pubs/#interested', 'Talk to us']])}
+      ${col('Craic Online', [['/news/', 'News'], ['/#apps', 'Our apps'], ['/craic-gaa-27/', 'Craic GAA 27'], ['mailto:support@craic.online', 'support@craic.online']])}
+    </div>
+    <div class="wrap foot-bottom">
+      <span>&copy; ${new Date().getFullYear()} Craic Online${adult ? ' · 18+ only' : ''}</span>
+      <span class="foot-legal"><a href="/privacy/">Privacy</a><a href="/privacy/#payments">Payments</a><a href="/account/">Your account</a></span>
+      <button type="button" class="foot-up" aria-label="Back to the top">Top</button>
+    </div>`;
+  foot.querySelector('.foot-up').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+}
 const year = document.getElementById('year');
 if (year) year.textContent = new Date().getFullYear();
