@@ -308,7 +308,9 @@ function site_checkout(array $s, ?array $u): string
             'quantity' => 1,
             'price_data' => [
                 'currency' => 'gbp', 'unit_amount' => SITE_PRICE_PENCE, 'recurring' => ['interval' => 'month'],
-                'product_data' => ['name' => 'Pub website: ' . mb_substr($pub['name'], 0, 80), 'description' => site_url($s['slug'])],
+                'product_data' => ['name' => 'Pub website: ' . mb_substr($pub['name'], 0, 80), 'description' => site_url($s['slug']),
+                    // Stripe's "Website Hosting" tax code: needed when Managed Payments is on, harmless when it's off
+                    'tax_code' => 'txcd_10701100'],
             ],
         ]],
         'success_url' => $back . '&paid=1',
