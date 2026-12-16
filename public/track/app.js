@@ -265,7 +265,8 @@ function setTab(tab) {
   $('p-pub').classList.toggle('hidden', tab !== 'pub');
   document.body.classList.toggle('show-map', tab === 'map');
   if (tab === 'map') document.documentElement.style.setProperty('--map-top', document.querySelector('.side-tabs').getBoundingClientRect().bottom + 'px');
-  if (tab === 'map') setTimeout(() => { map.invalidateSize(); if (!state.selected && !state.here) fitRegion(); }, 50);
+  // Fit the map to the area the first time it's shown; after that it stays where you left it (e.g. back from a pub).
+  if (tab === 'map') setTimeout(() => { map.invalidateSize(); if (!state.mapSeen && !state.selected && !state.here) fitRegion(); state.mapSeen = true; }, 50);
   if (tab === 'mine') renderMine();
   if (tab === 'gigs') renderGigs();
 }
@@ -280,10 +281,11 @@ let listScroll = 0;
 async function openPub(id, { push = true } = {}) {
   const p = state.byId.get(id);
   if (!p) return;
-  if (state.tab !== 'pub') { lastListTab = state.tab === 'map' ? 'pubs' : state.tab; listScroll = window.scrollY; }
+  // Remember where you came from (the map, the list, What's on...) so Back returns there.
+  if (state.tab !== 'pub') { lastListTab = state.tab; listScroll = window.scrollY; }
   state.selected = id;
   drawMarkers();
-  if (push) history.pushState({ id }, '', `/track/?pub=${encodeURIComponent(id)}`);
+  if (push) { history.pushState({ id }, '', `/track/?pub=${encodeURIComponent(id)}`); state.pushed = true; }
   document.title = `${p.name} · Craic Track`;
   setTab('pub');
   if (!mobile()) map.setView([p.lat, p.lon], Math.max(map.getZoom(), 15));
@@ -448,7 +450,12 @@ function renderPub(p, d) {
   </div>`;
 
   wireShare($('p-pub'));
-  $('back').onclick = () => { history.pushState(null, '', '/track/'); state.selected = null; drawMarkers(); document.title = 'Craic Track · Irish pubs, rated and tracked'; setTab(lastListTab); if (mobile()) window.scrollTo(0, listScroll); };
+  $('back').onclick = () => {
+    // Opened from inside the page: step back in the browser's history too, so its back button stays in step.
+    if (state.pushed && history.state?.id) { history.back(); return; }
+    history.replaceState(null, '', '/track/');
+    closePub();
+  };
 
   $('craic-btns')?.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-l]');
@@ -1045,10 +1052,18 @@ async function loadStats() {
   drawMarkers();
   renderList();
 }
+function closePub() {
+  state.selected = null;
+  state.pushed = false;
+  drawMarkers();
+  document.title = 'Craic Track · Irish pubs, rated and tracked';
+  setTab(lastListTab);
+  if (mobile() && lastListTab !== 'map') window.scrollTo(0, listScroll);
+}
 window.addEventListener('popstate', () => {
   const id = new URLSearchParams(location.search).get('pub');
   if (id) openPub(id, { push: false });
-  else { state.selected = null; drawMarkers(); setTab(lastListTab); if (mobile()) window.scrollTo(0, listScroll); }
+  else closePub();
 });
 
 (async () => {

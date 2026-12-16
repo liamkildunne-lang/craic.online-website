@@ -231,7 +231,9 @@ function news_shell(string $title, string $desc, string $url, ?string $image, st
         . '<link rel="alternate" type="application/rss+xml" title="Craic Online news" href="/api/news.rss">'
         . '</head><body><header class="site-head"><div class="wrap">'
         . '<a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>'
-        . '<nav class="nav"><a href="/news/">News</a><a href="/track/">Craic Track</a><a href="/account/" id="nav-auth">Account</a></nav></div></header>'
+        . '<button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false">☰</button>'
+        . '<nav class="nav"><a href="/#apps">Apps</a><a href="/track/">Craic Track</a><a href="/craic-gaa-27/">Craic GAA 27</a><a href="/news/" aria-current="page">News</a>'
+        . '<a class="btn" href="/account/" id="nav-auth">Sign in</a></nav></div></header>'
         . '<main class="wrap social news">' . $body . '</main>'
         . '<footer class="site-foot"><div class="wrap"><div>craic.online</div><div><a href="mailto:support@craic.online">support@craic.online</a> · <a href="/privacy/">Privacy</a></div></div></footer>'
         . '<script type="module" src="/js/common.js"></script><script type="module" src="/js/share.js"></script></body></html>';

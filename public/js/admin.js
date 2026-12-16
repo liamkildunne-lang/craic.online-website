@@ -23,13 +23,26 @@ if (!u) {
 } else {
   $('gate').remove();
   $('admin').classList.remove('hidden');
+  $('admin-menu').classList.remove('hidden');
   start();
 }
 
 function start() {
-  const tabs = document.querySelectorAll('.admin-tabs [data-tab]');
+  const tabs = document.querySelectorAll('#admin-menu [data-tab]');
+  // The section you're in shows in the heading and on the menu button; picking one closes the menu.
+  const where = (t) => {
+    const name = t.firstChild.textContent.trim();
+    $('admin-title').textContent = name;
+    $('admin-where').textContent = name;
+    document.title = `${name} · Admin · Craic Online`;
+  };
+  where(tabs[0]);
   for (const t of tabs) {
     t.addEventListener('click', () => {
+      where(t);
+      document.querySelector('.admin-nav').classList.remove('open');
+      document.querySelector('.menu-btn').setAttribute('aria-expanded', 'false');
+      window.scrollTo(0, 0);
       for (const o of tabs) {
         o.setAttribute('aria-selected', String(o === t));
         $('tab-' + o.dataset.tab).classList.toggle('hidden', o !== t);
@@ -44,9 +57,13 @@ function start() {
       history.replaceState(null, '', '#' + t.dataset.tab);
     });
   }
-  const fromHash = document.querySelector(`.admin-tabs [data-tab="${location.hash.slice(1).replace(/[^a-z]/g, '')}"]`);
+  const fromHash = document.querySelector(`#admin-menu [data-tab="${location.hash.slice(1).replace(/[^a-z]/g, '')}"]`);
   // After start() has set everything up, so any tab can be opened from the address (#pubs, #audit...).
   if (fromHash && location.hash.length > 1) setTimeout(() => fromHash.click(), 0);
+  window.addEventListener('hashchange', () => {
+    const t = document.querySelector(`#admin-menu [data-tab="${location.hash.slice(1).replace(/[^a-z]/g, '')}"]`);
+    if (t && t.getAttribute('aria-selected') !== 'true') t.click();
+  });
   wireNews();
   wireSites();
   wirePubs();
@@ -198,6 +215,7 @@ async function loadReports() {
   const waiting = d.pubs.filter((p) => p.status === 'hidden').length;
   $('r-count').textContent = waiting || d.pubs.filter((p) => !p.status).length || '';
   $('r-count').classList.toggle('hidden', !$('r-count').textContent);
+  $('r-dot').classList.toggle('hidden', !waiting);
   const label = { hidden: 'Off the map, waiting for you', removed: 'Removed' };
   el.innerHTML = d.pubs.length ? d.pubs.map((p) => `<div class="card report-card" data-pub="${esc(p.pubId)}">
       <div style="display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap">

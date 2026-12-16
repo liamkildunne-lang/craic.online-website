@@ -208,8 +208,6 @@ html.cms-wait [data-edit] { visibility: hidden; }
 
 /* admin page */
 .admin-page { padding-top: 28px; padding-bottom: 40px; }
-.admin-tabs { flex-wrap: wrap; max-width: 720px; }
-.admin-tabs .tab-link { align-self: center; padding: 0 10px; font-weight: 700; }
 .admin-page .stat-row { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); margin-bottom: 14px; }
 .admin-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
 .admin-tools input[type=search], .admin-tools select { width: auto; min-width: 220px; flex: 0 1 300px; margin: 0; }
@@ -384,3 +382,26 @@ button.pb-tile:hover { outline: 2px solid var(--green); }
 .st-grid .card { margin: 0; }
 .st-grid h2 { margin-top: 0; font-size: 1.2rem; }
 .st-wide { grid-column: 1 / -1; }
+
+/* Admin: the sections live in the header menu, on phones and computers alike */
+.admin-body .menu-btn { display: flex; align-items: center; gap: 8px; margin-left: auto; font: inherit; font-size: .95rem; font-weight: 700;
+  padding: 7px 14px; border-radius: 10px; box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); position: relative; }
+.admin-body .menu-btn span[aria-hidden] { font-size: 1.2rem; line-height: 1; }
+.menu-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--gold-2); position: absolute; top: 4px; right: 4px; }
+.admin-body .nav { display: none; position: absolute; top: 62px; right: max(20px, calc((100% - 1120px) / 2)); left: auto; width: 290px;
+  background: var(--green); flex-direction: column; align-items: stretch; gap: 2px; padding: 8px 10px 14px; border-radius: 0 0 14px 14px;
+  box-shadow: 0 12px 30px rgba(0,0,0,.25); max-height: calc(100vh - 72px); overflow: auto; }
+.admin-body .nav.open { display: flex; }
+.admin-menu { display: flex; flex-direction: column; gap: 2px; padding-bottom: 8px; margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,.15); }
+.admin-menu.hidden { display: none; }
+.admin-nav button[role=tab] { display: flex; align-items: center; gap: 8px; text-align: left; background: none; border: 0; color: #e9efe9; font: inherit;
+  font-weight: 600; font-size: .95rem; padding: 9px 12px; border-radius: 8px; cursor: pointer; }
+.admin-nav button[role=tab]:hover { background: rgba(255,255,255,.1); color: var(--white); }
+.admin-nav button[aria-selected=true] { background: rgba(255,255,255,.16); color: var(--white); box-shadow: inset 3px 0 0 var(--gold-2); }
+.admin-nav .nav-head { margin: 8px 12px 4px; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; color: var(--gold-2); }
+.admin-nav #nav-auth { margin-top: 6px; }
+.admin-sub { font-size: .55em; color: var(--muted); font-weight: 600; margin-left: 6px; }
+.admin-sub:empty { display: none; }
+@media (max-width: 760px) {
+  .admin-body .nav { left: 0; right: 0; width: auto; border-radius: 0 0 14px 14px; padding: 8px 20px 16px; }
+}

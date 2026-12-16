@@ -39,13 +39,35 @@ export function showMsg(el, text, ok = false) {
   el.classList.toggle('hidden', !text);
 }
 
-// header: mobile menu + "Sign in" / name
-const menuBtn = document.querySelector('.menu-btn');
-const nav = document.querySelector('.nav');
-menuBtn?.addEventListener('click', () => {
+// header: the same menu on every page, the menu button for phones, and "Sign in" / name.
+// Pages written with a short menu get the full one here; the admin page has its own (data-nav="admin").
+const NAV = [['/#apps', 'Apps'], ['/track/', 'Craic Track'], ['/craic-gaa-27/', 'Craic GAA 27'], ['/news/', 'News']];
+const nav = document.querySelector('.site-head .nav');
+if (nav && !nav.dataset.nav && !nav.querySelector('a[href="/news/"]')) {
+  const auth = nav.querySelector('#nav-auth');
+  nav.querySelectorAll('a:not(#nav-auth)').forEach((a) => a.remove());
+  for (const [href, label] of NAV) {
+    const a = Object.assign(document.createElement('a'), { href, textContent: label });
+    if (href !== '/#apps' && location.pathname.startsWith(href)) a.setAttribute('aria-current', 'page');
+    nav.insertBefore(a, auth);
+  }
+  if (auth) auth.classList.add('btn');
+}
+let menuBtn = document.querySelector('.site-head .menu-btn');
+if (nav && !menuBtn) {
+  menuBtn = Object.assign(document.createElement('button'), { className: 'menu-btn', type: 'button', textContent: '☰' });
+  menuBtn.setAttribute('aria-label', 'Menu');
+  menuBtn.setAttribute('aria-expanded', 'false');
+  nav.before(menuBtn);
+}
+const closeMenu = () => { nav?.classList.remove('open'); menuBtn?.setAttribute('aria-expanded', 'false'); };
+menuBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
   const open = nav.classList.toggle('open');
   menuBtn.setAttribute('aria-expanded', String(open));
 });
+document.addEventListener('click', (e) => { if (nav?.classList.contains('open') && !nav.contains(e.target)) closeMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav?.classList.contains('open')) { closeMenu(); menuBtn.focus(); } });
 
 /** A round avatar: the profile picture, or the person's initials. */
 export function avatarHtml(u, cls = '') {

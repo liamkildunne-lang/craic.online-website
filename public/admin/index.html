@@ -9,31 +9,41 @@
   <link rel="icon" href="/img/brand/craic-track-icon.png">
   <link rel="stylesheet" href="/css/site.css">
 </head>
-<body>
+<body class="admin-body">
   <header class="site-head">
     <div class="wrap">
       <a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>
-      <nav class="nav"><a href="/account/" id="nav-auth">Account</a></nav>
+      <button class="menu-btn admin-menu-btn" aria-label="Admin menu" aria-expanded="false"><span aria-hidden="true">☰</span> <span id="admin-where">Menu</span><span id="r-dot" class="menu-dot hidden" title="Pub reports waiting"></span></button>
+      <nav class="nav admin-nav" data-nav="admin" aria-label="Admin menu">
+        <div id="admin-menu" class="admin-menu hidden" role="tablist" aria-label="Admin sections">
+          <p class="nav-head">Admin</p>
+          <button role="tab" data-tab="users" aria-selected="true">Sign-ups</button>
+          <button role="tab" data-tab="pubs" aria-selected="false">Pubs</button>
+          <button role="tab" data-tab="sites" aria-selected="false">Pub websites</button>
+          <button role="tab" data-tab="reports" aria-selected="false">Pub reports <span id="r-count" class="pill hidden"></span></button>
+          <button role="tab" data-tab="emails" aria-selected="false">Send an email</button>
+          <button role="tab" data-tab="news" aria-selected="false">News</button>
+          <button role="tab" data-tab="pages" aria-selected="false">Edit pages</button>
+          <button role="tab" data-tab="audit" aria-selected="false">Audit log</button>
+          <button role="tab" data-tab="settings" aria-selected="false">Settings</button>
+          <a href="/setup-gigs/">Gigs &amp; bands</a>
+          <a href="/setup-payments/">Card payments</a>
+        </div>
+        <p class="nav-head">Back to the site</p>
+        <a href="/">Home</a>
+        <a href="/track/">Craic Track</a>
+        <a href="/news/">News</a>
+        <a href="/my-pub/">Your pub</a>
+        <a href="/account/" id="nav-auth">Account</a>
+      </nav>
     </div>
   </header>
 
   <main class="wrap admin-page">
-    <h1>Admin</h1>
+    <h1>Admin <span class="admin-sub" id="admin-title"></span></h1>
     <div id="gate"><p class="muted">Loading…</p></div>
 
     <div id="admin" class="hidden">
-      <div class="tabs admin-tabs" role="tablist">
-        <button role="tab" data-tab="users" aria-selected="true">Sign-ups</button>
-        <button role="tab" data-tab="pubs" aria-selected="false">Pubs</button>
-        <button role="tab" data-tab="emails" aria-selected="false">Send an email</button>
-        <button role="tab" data-tab="news" aria-selected="false">News</button>
-        <button role="tab" data-tab="sites" aria-selected="false">Pub websites</button>
-        <button role="tab" data-tab="reports" aria-selected="false">Pub reports <span id="r-count" class="pill hidden"></span></button>
-        <button role="tab" data-tab="audit" aria-selected="false">Audit log</button>
-        <button role="tab" data-tab="pages" aria-selected="false">Edit pages</button>
-        <button role="tab" data-tab="settings" aria-selected="false">Settings</button>
-        <a class="tab-link" href="/setup-gigs/">Gigs &amp; bands</a>
-      </div>
 
       <section id="tab-users" class="card">
         <div class="stat-row" id="u-totals"></div>
