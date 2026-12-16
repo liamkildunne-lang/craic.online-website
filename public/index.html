@@ -30,8 +30,14 @@
   </header>
 
   <main>
-    <section class="hero">
-      <div class="wrap">
+    <section class="hero hero-video">
+      <video class="hero-bg" autoplay muted loop playsinline preload="auto" poster="/video/craic-hero.jpg" aria-hidden="true" tabindex="-1">
+        <source src="/video/craic-hero-small.mp4" type="video/mp4" media="(max-width: 700px)">
+        <source src="/video/craic-hero.mp4" type="video/mp4">
+      </video>
+      <div class="hero-shade" aria-hidden="true"></div>
+      <button class="hero-pause" type="button" aria-label="Pause the video" aria-pressed="false"><span class="hp-icon" aria-hidden="true"></span></button>
+      <div class="wrap hero-in">
         <div class="eyebrow">Apps and games with a bit of craic</div>
         <h1 data-edit="home-1">Where's the craic tonight?</h1>
         <p class="lead" data-edit="home-2">Craic Online is home to <strong>Craic Track</strong>, the Irish pub tracker where you rate the pint and the craic, and <strong>Craic GAA 27</strong>, a 3D Gaelic football game that's coming soon.</p>
