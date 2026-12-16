@@ -1,7 +1,7 @@
 {
-  "latest": "0.4.1",
+  "latest": "0.14.0",
   "minimum": "0.1.0",
-  "message": "Test: this is how the update pop-up will look when a new version is out.",
-  "android": "https://craic.online/",
+  "message": "A new version of Craic Track is out, with new features and fixes.",
+  "android": null,
   "ios": null
 }
