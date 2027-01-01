@@ -26,9 +26,8 @@ async function load() {
     return;
   }
   const s = d.status || {};
-  const any = d.keys.ticketmaster || d.keys.skiddle;
   const by = s.bySource ? Object.entries(s.bySource).map(([k, n]) => `${SITES[k]?.name || k}: ${n}`).join(', ') : '';
-  const state = !any ? '' : d.pending ? '<p><b>Fetching gig dates…</b> This starts within 10 minutes and takes a few more. Reload the page to check.</p>'
+  const state = d.pending ? '<p><b>Fetching gig dates…</b> This starts within 10 minutes and takes a few more. Reload the page to check.</p>'
     : s.ok === false ? `<p class="msg err">Last try failed (${esc(when(s.at))}): ${esc(s.error)}</p>`
     : s.ok ? `<p><b>${s.gigs} gigs</b> from ${s.actsWithGigs} of ${d.acts} acts${by ? ` (${esc(by)})` : ''}. Last updated ${esc(when(s.at))}.</p>
       ${Object.values(s.errors || {}).map((e) => `<p class="msg err">${esc(e)}</p>`).join('')}
@@ -43,7 +42,7 @@ async function load() {
       <div class="form-actions"><button class="btn green" type="submit">Save ${esc(site.name)} key</button></div>
     </form>`).join('')}
     <p class="small muted">Keys are checked with the ticket site before they're saved, and only the server keeps them. Either one is enough; with both, gigs on both sites show both ticket links.</p>
-    ${any ? '<div class="form-actions"><button class="btn" type="button" id="refresh">Refresh gigs now</button></div>' : ''}`;
+    <div class="form-actions"><button class="btn" type="button" id="refresh">Refresh gigs now</button></div>`;
   for (const form of body.querySelectorAll('form[data-source]')) {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -163,7 +162,7 @@ addForm.addEventListener('submit', async (e) => {
   if (!style) return showMsg(addMsg, 'Pick a style.');
   try {
     await api('tours/acts/add', { method: 'POST', body: { name, style, ...picked } });
-    showMsg(addMsg, `${name} added. Their gigs show after the next refresh (within about 10 minutes, if a ticket site key is saved).`, true);
+    showMsg(addMsg, `${name} added. Their gigs show after the next refresh (within about 10 minutes).`, true);
     addForm.reset();
     $('b-results').innerHTML = '';
     picked = { ticketmaster: '', skiddle: '' };
@@ -171,4 +170,148 @@ addForm.addEventListener('submit', async (e) => {
   } catch (err) { showMsg(addMsg, err.message); }
 });
 
+/* ---------- Add gigs from a band's website ---------- */
+
+const tpForm = $('tp-form');
+const tpFound = $('tp-found');
+const tpMsg = tpForm.querySelector('.msg');
+let found = null;
+let byText = false;
+const gigDay = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+function pasteMode(on) {
+  byText = on;
+  $('tp-by-url').classList.toggle('hidden', on);
+  $('tp-by-text').classList.toggle('hidden', !on);
+  $('tp-switch').textContent = on ? 'Use the page address instead' : 'Paste the dates instead';
+}
+$('tp-switch').addEventListener('click', () => { pasteMode(!byText); $(byText ? 'tp-text' : 'tp-url').focus(); });
+
+const canSave = () => {
+  const n = found.gigs.filter((g) => g.on).length;
+  const b = $('tp-save');
+  b.textContent = n ? `Add ${plural(n, 'gig')}` : 'Add gigs';
+  b.disabled = !n;
+};
+
+function drawFound() {
+  const gigs = found.gigs;
+  const left = [[found.abroad, 'outside the UK and Ireland'], [found.past, 'already past'], [found.cancelled, 'cancelled']].filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(', ');
+  const styles = Object.entries(bands?.styles || {}).map(([k, v]) => `<option value="${k}"${k === found.style ? ' selected' : ''}>${esc(v)}</option>`).join('');
+  tpFound.innerHTML = `
+    <h3>${gigs.length ? `Found ${plural(gigs.length, 'gig')}` : 'No UK or Ireland gigs coming up'}</h3>
+    ${left ? `<p class="small muted">Left out: ${esc(left)}.</p>` : ''}
+    ${gigs.length ? `<p class="small muted">Check the venue and town are right, and untick any you don't want.</p>
+    <div class="two">
+      <div><label for="tp-act">Band</label><input id="tp-act" maxlength="80" autocomplete="off" list="tp-acts" value="${esc(found.act)}"><datalist id="tp-acts">${(bands?.acts || []).map((a) => `<option value="${esc(a.name)}">`).join('')}</datalist></div>
+      <div id="tp-style-box"><label for="tp-style">Style</label><select id="tp-style"><option value="">Choose…</option>${styles}</select></div>
+    </div>
+    <ul class="tp-list">${gigs.map((g, i) => `<li data-i="${i}" class="${g.on ? '' : 'off'}">
+      <label class="check"><input type="checkbox" data-on${g.on ? ' checked' : ''}><span><b>${esc(gigDay(g.date))}</b>${g.time ? ` · ${esc(g.time)}` : ''}${g.guessed ? ' <span class="pill" title="The page doesn\'t say which year">Check the year</span>' : ''}${g.status === 'postponed' ? ' <span class="pill">Postponed</span>' : ''}</span></label>
+      <div class="tp-fields">
+        <input data-k="venue" maxlength="120" aria-label="Venue, ${esc(gigDay(g.date))}" placeholder="Venue" value="${esc(g.venue)}">
+        <input data-k="city" maxlength="120" aria-label="Town, ${esc(gigDay(g.date))}" placeholder="Town" value="${esc(g.city)}">
+        <select data-k="country" aria-label="Country, ${esc(gigDay(g.date))}"><option value="">Where?</option><option value="IE"${g.country === 'IE' ? ' selected' : ''}>Ireland</option><option value="GB"${g.country === 'GB' ? ' selected' : ''}>UK</option></select>
+      </div>
+      <p class="small muted">On the page: ${esc(g.line)}</p></li>`).join('')}</ul>
+    ${found.url ? '<p class="small muted">We\'ll read this page again every night and add new UK and Ireland dates by ourselves.</p>' : ''}
+    <div class="form-actions"><button class="btn green" type="submit" id="tp-save"></button><button class="linkish small" type="button" id="tp-cancel">Cancel</button></div>` : ''}
+    <div class="msg hidden" role="status"></div>`;
+  tpFound.classList.remove('hidden');
+  if (!gigs.length) return;
+  // The style is only needed for a band that isn't on the list yet.
+  const styleBox = () => {
+    const a = bands?.acts.find((x) => x.name.toLowerCase() === $('tp-act').value.trim().toLowerCase());
+    $('tp-style-box').classList.toggle('hidden', !!a);
+  };
+  $('tp-act').addEventListener('input', styleBox);
+  $('tp-cancel').addEventListener('click', closeFound);
+  styleBox();
+  canSave();
+}
+function closeFound() { found = null; tpFound.innerHTML = ''; tpFound.classList.add('hidden'); }
+
+tpFound.addEventListener('change', (e) => {
+  const li = e.target.closest('li[data-i]');
+  if (!li) return;
+  const g = found.gigs[+li.dataset.i];
+  if ('on' in e.target.dataset) { g.on = e.target.checked; li.classList.toggle('off', !g.on); canSave(); }
+  else if (e.target.dataset.k) { g[e.target.dataset.k] = e.target.value.trim(); g.edited = true; }
+});
+
+async function findGigs(body) {
+  closeFound();
+  const btn = tpForm.querySelector('[type=submit]');
+  btn.disabled = true;
+  showMsg(tpMsg, 'Looking for gigs. This can take half a minute…', true);
+  try {
+    const r = await api('tours/pages/find', { method: 'POST', body });
+    if (r.problem) {
+      pasteMode(true);
+      showMsg(tpMsg, `${r.problem} Open the band's page, copy the dates, and paste them in the box above.`);
+      return;
+    }
+    tpMsg.classList.add('hidden');
+    found = r;
+    drawFound();
+    tpFound.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) { showMsg(tpMsg, err.message); }
+  finally { btn.disabled = false; }
+}
+tpForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = $(byText ? 'tp-text' : 'tp-url').value.trim();
+  if (!v) return showMsg(tpMsg, byText ? 'Paste the dates first.' : 'Paste the address of the band\'s tour page first.');
+  findGigs(byText ? { text: v } : { url: v });
+});
+tpFound.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = tpFound.querySelector('.msg');
+  const btn = $('tp-save');
+  btn.disabled = true;
+  showMsg(msg, 'Adding the gigs…', true);
+  try {
+    const r = await api('tours/pages/save', { method: 'POST', body: { name: $('tp-act').value.trim(), style: $('tp-style').value, url: found.url, gigs: found.gigs, years: found.years } });
+    closeFound();
+    tpForm.reset();
+    pasteMode(false);
+    showMsg(tpMsg, `${plural(r.gigs, 'gig')} added for ${r.act}. They're on Craic Track now, under Live music.`, true);
+    loadPages();
+    loadBands();
+  } catch (err) { showMsg(msg, err.message); btn.disabled = false; }
+});
+
+async function loadPages() {
+  let d;
+  try { d = await api('tours/pages'); } catch { $('tour-page').classList.add('hidden'); return; }
+  const on = d.pages.filter((p) => !p.off);
+  const good = on.filter((p) => p.gigs || p.unsure).sort((a, b) => b.gigs - a.gigs);
+  const none = on.filter((p) => p.url && !p.gigs && !p.unsure);
+  const noSite = on.filter((p) => !p.url && !p.gigs);
+  const total = on.reduce((n, p) => n + p.gigs, 0);
+  const row = (p) => `<li data-act="${esc(p.act)}" data-url="${esc(p.url)}">
+    <div><b>${esc(p.act)}</b> · ${plural(p.gigs, 'gig')}${/^https?:/.test(p.url) ? ` · <a class="small" href="${esc(p.url)}" target="_blank" rel="noopener">their page</a>` : ''}
+      ${p.unsure ? `<p class="small">${plural(p.unsure, 'more date')} we weren't sure of. <button class="linkish small" type="button" data-again>Check them</button></p>` : ''}
+      ${p.error ? `<p class="small muted">${esc(p.error)}</p>` : ''}</div>
+    <div class="tp-acts">${p.url && !p.unsure ? '<button class="linkish small" type="button" data-again>Look again</button>' : ''}<button class="linkish small danger" type="button" data-drop>Take off</button></div></li>`;
+  const list = (ps) => `<ul class="tp-saved">${ps.map(row).join('')}</ul>`;
+  $('tp-saved').innerHTML = !d.pages.length ? '<p><b>The first search starts within 10 minutes.</b> It goes through every band and takes about 15 minutes more.</p>'
+    : `<p><b>${plural(total, 'gig')}</b> found on the websites of ${plural(on.filter((p) => p.gigs).length, 'band')}.${d.left ? ` ${plural(d.left, 'band')} still to search.` : ''}</p>
+    ${good.length ? list(good) : ''}
+    ${none.length ? `<details><summary class="small">${plural(none.length, 'website')} with no UK or Ireland gigs we could read</summary>${list(none)}</details>` : ''}
+    ${noSite.length ? `<details><summary class="small">${plural(noSite.length, 'band')} we couldn't find a website for</summary><p class="small muted">${noSite.map((p) => esc(p.act)).join(', ')}</p></details>` : ''}`;
+}
+$('tp-saved').addEventListener('click', async (e) => {
+  const li = e.target.closest('li');
+  if (!li) return;
+  if (e.target.closest('[data-again]')) { pasteMode(false); $('tp-url').value = li.dataset.url; $('tp-by-hand').open = true; findGigs({ url: li.dataset.url, name: li.dataset.act }); }
+  if (e.target.closest('[data-drop]')) {
+    if (!confirm(`Take off the gigs from ${li.dataset.act}'s website? Any on Ticketmaster or Skiddle stay.`)) return;
+    try { await api('tours/pages/remove', { method: 'POST', body: { name: li.dataset.act } }); showMsg(tpMsg, `${li.dataset.act}'s website gigs taken off.`, true); loadPages(); loadBands(); }
+    catch (err) { showMsg(tpMsg, err.message); }
+  }
+});
+
+loadPages();
 loadBands();

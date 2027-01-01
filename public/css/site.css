@@ -274,6 +274,17 @@ html.cms-wait [data-edit] { visibility: hidden; }
 .lookup-row { margin-top: 6px; }
 .danger { color: var(--red); }
 .bands [data-remove] { white-space: nowrap; }
+.tour-page { margin-bottom: 0; }
+.tour-page textarea { width: 100%; }
+.tp-list, .tp-saved { list-style: none; margin: 14px 0 0; padding: 0; }
+.tp-list li, .tp-saved li { padding: 12px 0; border-top: 1px solid var(--cream-2); }
+.tp-list li.off .tp-fields, .tp-list li.off p { opacity: .5; }
+.tp-list p, .tp-saved p { margin: 6px 0 0; overflow-wrap: anywhere; }
+.tp-fields { display: grid; grid-template-columns: 2fr 1.3fr auto; gap: 8px; margin-top: 8px; }
+.tp-fields input, .tp-fields select { margin: 0; min-width: 0; }
+.tp-saved li { display: flex; justify-content: space-between; gap: 12px; }
+.tp-acts { display: flex; gap: 14px; white-space: nowrap; align-items: start; }
+@media (max-width: 560px) { .tp-fields { grid-template-columns: 1fr 1fr; } .tp-fields [data-k=venue] { grid-column: 1 / -1; } }
 
 /* Pub passport and friends */
 .social { padding-top: 28px; padding-bottom: 48px; max-width: 900px; }
