@@ -5,6 +5,7 @@ declare(strict_types=1);
 require __DIR__ . '/../../app/bootstrap.php';
 require __DIR__ . '/../../app/pubs.php';
 require __DIR__ . '/../../app/tours.php';
+require __DIR__ . '/../../app/tourpages.php';
 require __DIR__ . '/../../app/campaigns.php';
 require __DIR__ . '/../../app/social.php';
 require __DIR__ . '/../../app/extras.php';
@@ -1139,6 +1140,7 @@ try {
                 touch(tours_dir() . '/tours.refresh');
                 out(['ok' => true]);
             }
+            if ($sub === 'pages') pages_api($u, $method, (string)($parts[2] ?? '')); // gigs from a band's own tour page
             if ($sub === 'acts') {
                 // The bands to look for: list, look up on the ticket sites, add, change style, remove.
                 $list = tours_acts();
@@ -1194,7 +1196,7 @@ try {
                     $list['acts'][] = $new;
                     tours_save_acts($list['acts']);
                     audit('gigs-act-added', $u, $name, ['style' => $style] + array_intersect_key($new, ['tm' => 1, 'skiddle' => 1]));
-                    if (tours_any_key()) touch(tours_dir() . '/tours.refresh');
+                    touch(tours_dir() . '/tours.refresh');
                     out(['ok' => true]);
                 }
                 $i = $find($name);
@@ -1203,6 +1205,7 @@ try {
                     $gone = $list['acts'][$i]['name'];
                     array_splice($list['acts'], $i, 1);
                     tours_save_acts($list['acts']);
+                    if (isset(pages_all()[$gone])) { pages_change(function (array &$all) use ($gone) { unset($all[$gone]); }); tours_publish(); }
                     audit('gigs-act-removed', $u, $gone);
                     out(['ok' => true]);
                 }
@@ -1217,7 +1220,6 @@ try {
                 fail('Not found.', 404);
             }
             if ($sub === 'refresh' && $method === 'POST') {
-                if (!tours_any_key()) fail('Add a ticket site key first.');
                 touch(tours_dir() . '/tours.refresh');
                 audit('gigs-refresh', $u);
                 out(['ok' => true]);

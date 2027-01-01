@@ -20,10 +20,34 @@
     <div class="auth gigs-setup">
       <div class="card" id="gigs">
         <h2>Irish acts on tour</h2>
-        <p class="muted">Craic Track lists UK and Ireland gigs for a hand-picked list of Irish music acts, with a link to buy tickets. The dates come from Ticketmaster and Skiddle and refresh every night.</p>
+        <p class="muted">Craic Track lists UK and Ireland gigs for a hand-picked list of Irish music acts, with a link to buy tickets. The dates come from Ticketmaster, Skiddle and the bands' own websites, and refresh every night.</p>
         <div id="g-body"><p class="muted">Loading…</p></div>
         <div class="msg hidden" role="status"></div>
       </div>
+    </div>
+
+    <div class="card bands tour-page" id="tour-page">
+      <h2>Gigs from the bands' own websites</h2>
+      <p class="muted">Every night we search for the website of each band on the list below and read their UK and Ireland dates off it. Nothing for you to do: dates we're sure of go straight on the site.</p>
+      <div id="tp-saved"><p class="muted">Loading…</p></div>
+      <details id="tp-by-hand"><summary>Missing a band's gigs? Give us their page</summary>
+      <form id="tp-form" novalidate>
+        <div id="tp-by-url">
+          <label for="tp-url">Tour page address</label>
+          <input id="tp-url" name="url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="500" placeholder="e.g. christymoore.com/gigs">
+        </div>
+        <div id="tp-by-text" class="hidden">
+          <label for="tp-text">Dates copied from the page</label>
+          <textarea id="tp-text" name="text" rows="8" placeholder="Open the band's page, copy the list of dates and venues, and paste it here"></textarea>
+        </div>
+        <div class="form-actions">
+          <button class="btn green" type="submit">Find gigs</button>
+          <button class="linkish small" type="button" id="tp-switch">Paste the dates instead</button>
+        </div>
+        <div class="msg hidden" role="status"></div>
+      </form>
+      <form id="tp-found" class="hidden" novalidate></form>
+      </details>
     </div>
 
     <div class="card bands" id="bands">

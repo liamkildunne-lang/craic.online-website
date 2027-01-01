@@ -904,14 +904,14 @@ async function renderTours(el) {
         <div class="small">${esc(e.venue)}${e.city ? ', ' + esc(e.city) : ''}${e.time ? ' · ' + esc(timeLabel(e.time)) : ''}</div>
         ${e.title && tourNorm(e.title) !== tourNorm(e.act) ? `<div class="small muted">${esc(e.title)}</div>` : ''}
         <div class="gig-acts">
-          ${ticketLinks(e).map((t, i) => `<a class="btn ${i ? '' : 'green '}small" href="${esc(t.url)}" target="_blank" rel="noopener sponsored">${ticketLinks(e).length > 1 ? esc(t.source) : 'Tickets'} ↗</a>`).join('')}
+          ${ticketLinks(e).map((t, i) => `<a class="btn ${i ? '' : 'green '}small" href="${esc(t.url)}" target="_blank" rel="noopener sponsored">${ticketLinks(e).length > 1 || t.source === "Band's site" ? esc(t.source) : 'Tickets'} ↗</a>`).join('')}
           ${goingHtml('tour:' + e.id)}
           ${near ? `<button class="linkish small" data-pub="${esc(near[0].id)}">Pint nearby: ${esc(near[0].name)} (${near[1] < 1 ? Math.round(near[1] * 1000 / 50) * 50 + ' m' : near[1].toFixed(1) + ' km'})</button>` : ''}
         </div>
       </div></div>`;
   };
   el.innerHTML = `<div class="gigs-page">${MODE_TABS()}
-    <p class="small muted" style="margin:10px 0">Irish music acts playing the UK and Ireland, from trad and ballads to Irish rock and country &amp; Irish. Dates and tickets from Ticketmaster and Skiddle${t.updated ? `, updated ${new Date(t.updated * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''}.</p>
+    <p class="small muted" style="margin:10px 0">Irish music acts playing the UK and Ireland, from trad and ballads to Irish rock and country &amp; Irish. Dates and tickets from Ticketmaster, Skiddle and the bands' own websites${t.updated ? `, updated ${new Date(t.updated * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''}.</p>
     <input id="tq" type="search" placeholder="Search acts, towns or venues" value="${esc(state.tourQ)}" aria-label="Search gigs">
     <div class="filter-row" style="margin-top:8px">
       <select id="tw" aria-label="Where">${[['all', 'UK and Ireland'], ['IE', 'Republic of Ireland'], ['GB', 'UK'], ['near', 'Near me']].map(([k, l]) => `<option value="${k}"${k === state.tourWhere ? ' selected' : ''}>${l}</option>`).join('')}</select>

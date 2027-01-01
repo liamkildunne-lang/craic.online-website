@@ -5,7 +5,7 @@ declare(strict_types=1);
 // ticket APIs: Ticketmaster Discovery (developer.ticketmaster.com, 5,000 calls a day) and Skiddle
 // (skiddle.com/api/join.php). Either key is enough; with both, the same gig from each is merged into one
 // listing with both ticket links. deploy/fetch-tours.php runs this once a day from cron and writes
-// data/tours.json, which /api/tours serves.
+// data/tours.json, which /api/tours serves. Gigs from bands' own tour pages are added by app/tourpages.php.
 
 const TOURS_COUNTRIES = ['GB', 'IE'];
 const TOURS_SOURCES = ['ticketmaster' => 'Ticketmaster', 'skiddle' => 'Skiddle'];
@@ -296,8 +296,9 @@ function tours_fetch(?callable $log = null): array
     }
     if (count($errors) === count($keys)) throw new RuntimeException(implode(' ', $errors));
     usort($events, fn($a, $b) => [$a['date'], $a['time'] ?? '', $a['act']] <=> [$b['date'], $b['time'] ?? '', $b['act']]);
-    tours_write("$dir/tours.json", ['updated' => time(), 'styles' => $list['styles'], 'events' => $events]);
+    tours_write("$dir/tours-sites.json", ['updated' => time(), 'styles' => $list['styles'], 'events' => $events]);
     tours_write($cacheFile, $cache);
+    $events = tours_publish();
     $summary = ['ok' => true, 'at' => time(), 'gigs' => count($events), 'acts' => count($list['acts']),
         'actsWithGigs' => count(array_unique(array_column($events, 'act'))), 'bySource' => $found,
         'notFound' => $missing, 'errors' => $errors];
