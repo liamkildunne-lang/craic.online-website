@@ -18,27 +18,34 @@ const PAINTS = [
 ].map(([a, b, v]) => [rgb(a), rgb(b), v]);
 function rgb(h) { return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); }
 
-// Looked up once for every colour (5 bits each of red, green and blue): which paint, and how much ink.
-let paintOf, inkOf, pigment;
-function prepare() {
-  paintOf = new Uint8Array(32768);
-  inkOf = new Uint8Array(32768);
-  for (let i = 0; i < 32768; i++) {
-    const r = ((i >> 10) & 31) * 8.226, g = ((i >> 5) & 31) * 8.226, b = (i & 31) * 8.226;
-    let best = Infinity;
-    PAINTS.forEach(([c], k) => {
-      // hue matters more than lightness, so a darker pink is still a motorway
-      const dr = r - c[0], dg = g - c[1], db = b - c[2], l = (dr + dg + db) / 3;
-      const d = (dr - l) ** 2 + (dg - l) ** 2 + (db - l) ** 2 + 0.5 * l * l;
-      if (d < best) { best = d; paintOf[i] = k; }
-    });
-    const light = 0.3 * r + 0.59 * g + 0.11 * b;
-    // place names are a pale grey or violet on the ordinary map: ink them more strongly than coloured roads
-    const grey = Math.max(r, g, b) - Math.min(r, g, b) < 48;
-    inkOf[i] = Math.max(0, Math.min(1, grey ? (180 - light) / 62 : (168 - light) / 105)) * 255;
+/**
+ * What an ordinary map colour becomes: [red, green, blue, unevenness, ink]. The nearest paints are blended, not picked,
+ * because neighbouring tiles can hold slightly different versions of one colour and would otherwise show a seam.
+ */
+const mixed = new Map();
+function mix(r, g, b) {
+  const key = (r << 16) | (g << 8) | b;
+  let m = mixed.get(key);
+  if (m) return m;
+  const sum = [0, 0, 0, 0];
+  let total = 0;
+  for (const [c, paint, uneven] of PAINTS) {
+    // hue matters more than lightness, so a darker pink is still a motorway
+    const dr = r - c[0], dg = g - c[1], db = b - c[2], l = (dr + dg + db) / 3;
+    const w = 1 / ((dr - l) ** 2 + (dg - l) ** 2 + (db - l) ** 2 + 0.5 * l * l + 6) ** 2;
+    total += w;
+    for (let k = 0; k < 3; k++) sum[k] += paint[k] * w;
+    sum[3] += uneven * w;
   }
-  pigment = makePigment();
+  const light = 0.3 * r + 0.59 * g + 0.11 * b;
+  // place names are a pale grey or violet on the ordinary map: ink them more strongly than coloured roads
+  const grey = Math.max(r, g, b) - Math.min(r, g, b) < 48;
+  m = [...sum.map((v) => v / total), Math.max(0, Math.min(1, grey ? (180 - light) / 62 : (168 - light) / 105))];
+  if (mixed.size > 60000) mixed.clear();
+  mixed.set(key, m);
+  return m;
 }
+let pigment;
 /** Cloudy noise that repeats every tile, so washes carry on smoothly from one tile to the next. */
 function makePigment() {
   let seed = 90;
@@ -54,65 +61,72 @@ function makePigment() {
   }
   return out;
 }
-/** Averages each pixel with its neighbours, skipping the ones with no paint (weight 0). */
-function blur(src, weight, r) {
-  const tmp = new Float32Array(N * N * 4), out = new Float32Array(N * N * 3);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    let a = 0, b = 0, c = 0, w = 0;
-    for (let d = Math.max(0, x - r), e = Math.min(N - 1, x + r); d <= e; d++) { const i = y * N + d, k = weight[i]; a += src[i * 3] * k; b += src[i * 3 + 1] * k; c += src[i * 3 + 2] * k; w += k; }
-    const o = (y * N + x) * 4; tmp[o] = a; tmp[o + 1] = b; tmp[o + 2] = c; tmp[o + 3] = w;
-  }
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    let a = 0, b = 0, c = 0, w = 0;
-    for (let d = Math.max(0, y - r), e = Math.min(N - 1, y + r); d <= e; d++) { const i = (d * N + x) * 4; a += tmp[i]; b += tmp[i + 1]; c += tmp[i + 2]; w += tmp[i + 3]; }
-    const o = (y * N + x) * 3, k = w || 1; out[o] = a / k; out[o + 1] = b / k; out[o + 2] = c / k;
-  }
-  return out;
-}
-export function paintTile(ctx) {
-  if (!paintOf) prepare();
-  const img = ctx.getImageData(0, 0, N, N), px = img.data;
-  const wash = new Float32Array(N * N * 3), weight = new Float32Array(N * N), ink = new Uint8Array(N * N);
+const canvas = (n) => Object.assign(document.createElement('canvas'), { width: n, height: n });
+let small, big;
+/** Paints one 256px map tile onto ctx, whose canvas may be 1, 2 or 3 times that size for sharp phone screens. */
+export function paintTile(ctx, tile) {
+  pigment ||= makePigment();
+  small ||= canvas(N).getContext('2d', { willReadFrequently: true });
+  const size = ctx.canvas.width, sharp = size / N;
+  small.drawImage(tile, 0, 0, N, N);
+  const img = small.getImageData(0, 0, N, N), px = img.data;
+  const wash = new Float32Array(N * N * 3), ink = new Float32Array(N * N);
   for (let i = 0; i < N * N; i++) {
-    const k = ((px[i * 4] >> 3) << 10) | ((px[i * 4 + 1] >> 3) << 5) | (px[i * 4 + 2] >> 3);
-    const [, c, uneven] = PAINTS[paintOf[k]];
-    const p = pigment[i] * uneven * 1.5;
-    ink[i] = inkOf[k];
-    weight[i] = ink[i] > 25 ? 0.002 : 1; // lettering isn't paint: what's round it fills in underneath
-    wash[i * 3] = c[0] - p; wash[i * 3 + 1] = c[1] - p * 0.85; wash[i * 3 + 2] = c[2] - p * 0.7;
+    const m = mix(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]), p = pigment[i] * m[3] * 1.5;
+    ink[i] = m[4];
+    wash[i * 3] = m[0] - p; wash[i * 3 + 1] = m[1] - p * 0.85; wash[i * 3 + 2] = m[2] - p * 0.7;
   }
-  const soft = blur(wash, weight, 1), wide = blur(soft, new Float32Array(N * N).fill(1), 4);
-  for (let i = 0; i < N * N; i++) {
-    const a = (ink[i] / 255) * 0.88;
-    for (let c = 0; c < 3; c++) {
-      const v = soft[i * 3 + c];
-      // paint gathers and darkens where a wash stops
-      const edge = Math.min(0, v - wide[i * 3 + c]) * 0.55;
-      px[i * 4 + c] = (v + edge) * (1 - a) + (INK[c] * 0.72 + px[i * 4 + c] * 0.28) * a;
+  // First the washes. Lettering isn't paint, so what's round it fills in underneath.
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x;
+    let r = wash[i * 3], g = wash[i * 3 + 1], b = wash[i * 3 + 2];
+    if (ink[i] > 0.06) {
+      let w = 0.001; r *= w; g *= w; b *= w;
+      for (let v = Math.max(0, y - 2); v <= Math.min(N - 1, y + 2); v++) for (let u = Math.max(0, x - 2); u <= Math.min(N - 1, x + 2); u++) {
+        const k = v * N + u;
+        if (ink[k] <= 0.06) { r += wash[k * 3]; g += wash[k * 3 + 1]; b += wash[k * 3 + 2]; w++; }
+      }
+      r /= w; g /= w; b /= w;
     }
-    px[i * 4 + 3] = 255;
+    px[i * 4] = r; px[i * 4 + 1] = g; px[i * 4 + 2] = b; px[i * 4 + 3] = 255;
   }
-  ctx.putImageData(img, 0, 0);
+  small.putImageData(img, 0, 0);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(small.canvas, 0, 0, size, size);
+  // Then the ink, enlarged on its own and given a firm edge again, so names and lines stay crisp.
+  for (let i = 0; i < N * N; i++) { px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = ink[i] * 255; }
+  small.putImageData(img, 0, 0);
+  if (!big || big.canvas.width !== size) big = canvas(size).getContext('2d', { willReadFrequently: true });
+  big.imageSmoothingQuality = 'high';
+  big.drawImage(small.canvas, 0, 0, size, size);
+  const lines = big.getImageData(0, 0, size, size), d = lines.data;
+  const firm = [0, 1, 1.9, 2.6][sharp] || 1, from = sharp > 1 ? 0.2 : 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const a = Math.min(1, Math.max(0, (d[i] / 255 - from) * firm));
+    d[i] = INK[0]; d[i + 1] = INK[1]; d[i + 2] = INK[2]; d[i + 3] = a * 235;
+  }
+  big.putImageData(lines, 0, 0);
+  ctx.drawImage(big.canvas, 0, 0);
 }
 
 /** The map's background layer, for any Leaflet map: paintedMap({ attribution }).addTo(map) */
 export function paintedMap(options = {}) {
   const Painted = L.GridLayer.extend({
     createTile(at, done) {
-      const tile = document.createElement('canvas');
-      tile.width = tile.height = N;
+      const sharp = Math.min(3, Math.max(1, Math.ceil((window.devicePixelRatio || 1) - 0.25)));
+      const tile = canvas(N * sharp);
       const pic = new Image();
       pic.crossOrigin = 'anonymous';
       pic.onload = () => {
-        const ctx = tile.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(pic, 0, 0, N, N);
-        try { paintTile(ctx); } catch { /* this browser won't let us repaint it: leave the ordinary tile */ }
+        const ctx = tile.getContext('2d');
+        // if this browser won't let us repaint it, leave the ordinary tile
+        try { paintTile(ctx, pic); } catch { ctx.drawImage(pic, 0, 0, tile.width, tile.height); }
         done(null, tile);
       };
       pic.onerror = () => {
         // Not allowed to read this tile, or it didn't arrive: try once more as a plain picture, unpainted.
         const plain = new Image();
-        plain.onload = () => { tile.getContext('2d').drawImage(plain, 0, 0, N, N); done(null, tile); };
+        plain.onload = () => { tile.getContext('2d').drawImage(plain, 0, 0, tile.width, tile.height); done(null, tile); };
         plain.onerror = () => done(new Error('The map tile did not load'), tile);
         plain.src = pic.src;
       };

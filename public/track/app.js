@@ -113,6 +113,7 @@ const timeLabel = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Nu
 /* ---------- map ---------- */
 const map = L.map('map', { zoomControl: false }).setView(REGIONS[0].center, REGIONS[0].zoom);
 paintedMap({ attribution: `${OSM} · pubs also from <a href="https://overturemaps.org">Overture Maps</a>` }).addTo(map);
+map.attributionControl.setPrefix(false);
 L.control.zoom({ position: 'bottomleft' }).addTo(map);
 const markers = new Map();
 // Nearby pins merge into a numbered circle until you zoom in. The open pub stays its own pin.

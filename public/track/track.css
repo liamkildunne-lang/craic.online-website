@@ -258,3 +258,8 @@ ul.suggest { padding: 0; }
 .map-postcard .cap em { display: block; font-style: normal; color: #a04c1e; }
 .map-postcard .go { display: none; }
 @media (max-width: 820px) { .map-postcard .go { display: block; margin: 8px 0 1px; padding: 9px; text-align: center; font-weight: 700; background: var(--green); color: var(--white); border-radius: 6px; } }
+
+/* the map credit keeps to one line along the bottom, clear of the buttons */
+#map .leaflet-control-attribution { font-size: 10.5px; white-space: nowrap; }
+#map .leaflet-bottom.leaflet-left { bottom: 20px; }
+.near-btn { bottom: 32px; }
