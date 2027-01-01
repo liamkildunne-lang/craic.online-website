@@ -8,7 +8,7 @@ declare(strict_types=1);
 // and can give a page's address, or paste its dates, for a band it missed. All kept in data/tour-pages.json.
 
 const PAGE_SOURCE = "Band's site";
-const PAGE_READER = 2; // raise this when the reading gets better, and every band's page is read again
+const PAGE_READER = 3; // raise this when the reading gets better, and every band's page is read again
 const PAGE_MAX_BYTES = 4_000_000;
 const PAGE_MONTHS = ['jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4, 'may' => 5, 'jun' => 6, 'jul' => 7, 'aug' => 8, 'sep' => 9, 'oct' => 10, 'nov' => 11, 'dec' => 12];
 const PAGE_MON = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
@@ -393,6 +393,9 @@ function page_gig(array $lines, string $act, string $today, bool $us, array &$me
             return ' | ';
         }, $s);
         $s = preg_replace('/\b(mon|tues?|wed(nes)?|thu(rs?)?|fri|sat(ur)?|sun)(day)?\b\.?(?=\s*(\||$|,))|\b20\d\d\b/i', ' | ', $s);
+        // Prices: "€40", "From £27.50", and ones stuck on the venue with the sign lost ("Theatre Royal40").
+        $s = preg_replace('/(?:\bfrom\s*)?[€£$]\s*\d+(?:[.,]\d\d?)?(?:\s*[-–\/]\s*[€£$]?\s*\d+(?:[.,]\d\d?)?)?|\b\d+(?:[.,]\d\d)?\s*(?:€|euro?s?\b)/iu', ' | ', $s);
+        $s = preg_replace('/(?<=\pL{3})\d{2}(?:\.\d\d?)?(?=\s*(?:\||,|$))|(?<=hall|theatre|theater|church|centre|chapel|arts)\s+\d{2}(?:\.\d\d?)?(?=\s*(?:\||,|$))/iu', '', $s);
         $bits[] = $s;
     }
     if (!$date) return null;
@@ -486,7 +489,7 @@ function page_from_boxes(DOMXPath $x, string $base, string $act, string $today, 
 /** "VICAR STREET" => "Vicar Street", leaving initials like INEC and TF alone. */
 function page_case(string $s, bool $town = false): string
 {
-    if (!preg_match('/\p{Lu}{4}/u', $s) || preg_match('/\p{Ll}/u', $s) || (!$town && mb_strlen($s) < 5)) return $s;
+    if (!preg_match('/\p{Lu}{2}/u', $s) || preg_match('/\p{Ll}/u', $s) || (!$town && mb_strlen($s) < 5)) return $s;
     return preg_replace_callback('/[\pL\'’\d]+/u', fn($m) => preg_match('/^(INEC|TLT|TF|SEC|SSE|NCH|UCH|GAA|RDS|RNCM|ICC|NEC|MAC|UK|DC|[^AEIOUY]{2,4})$/', $m[0]) && $m[0] !== 'ST' ? $m[0]
         : mb_strtoupper(mb_substr($m[0], 0, 1)) . mb_strtolower(mb_substr($m[0], 1)), $s);
 }
@@ -676,7 +679,7 @@ function page_wikidata(array $params): array
         $ok = curl_getinfo($ch, CURLINFO_RESPONSE_CODE) === 200;
         curl_close($ch);
         if ($ok && is_array($d) && !isset($d['error'])) { usleep(500000); return $d; }
-        if (!$wait || $wait > 20) break;
+        if (!$wait || $wait > 60) break;
         sleep($wait + 2 * $try); // busy: wait as long as it asks
     }
     throw new RuntimeException('The website search isn\'t answering.');
