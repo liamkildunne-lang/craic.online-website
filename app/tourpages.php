@@ -675,7 +675,7 @@ function page_wikidata(array $params): array
         $ok = curl_getinfo($ch, CURLINFO_RESPONSE_CODE) === 200;
         curl_close($ch);
         if ($ok && is_array($d) && !isset($d['error'])) { usleep(500000); return $d; }
-        if (!$wait || $wait > 60) break;
+        if (!$wait || $wait > 20) break;
         sleep($wait + 2 * $try); // busy: wait as long as it asks
     }
     throw new RuntimeException('The website search isn\'t answering.');
@@ -753,6 +753,14 @@ function page_apply(array $g, array $page): ?array
     return $g;
 }
 
+/** Bands never read yet (new ones, or the last run was cut short or the search was busy), at most once an hour. */
+function pages_unfinished(): bool
+{
+    $tried = tours_dir() . '/tour-pages.now';
+    if (is_file($tried) && filemtime($tried) > time() - 3600) return false;
+    return (bool)array_diff(array_column(tours_acts()['acts'], 'name'), array_map('strval', array_keys(pages_all())));
+}
+
 /**
  * Reads every band's page, first searching for the website of any band without one. A page that can't be read, or
  * suddenly has nothing, keeps the gigs it had. Bands done in the last few hours are left alone.
@@ -762,9 +770,18 @@ function pages_refresh(?callable $log = null): void
     $log ??= fn() => null;
     $today = date('Y-m-d');
     $down = 0;
+    // Which band is being read, so if one ever brings the whole run down it's passed over next time.
+    $now = tours_dir() . '/tour-pages.now';
+    $stuck = is_file($now) ? trim((string)file_get_contents($now)) : '';
+    if ($stuck !== '') pages_change(function (array &$all) use ($stuck) {
+        $all[$stuck] = ['checked' => time(), 'error' => 'Their website couldn\'t be read last time.'] + ($all[$stuck] ?? ['url' => '', 'auto' => true, 'searched' => time(), 'gigs' => [], 'at' => microtime(true)]);
+    });
+    file_put_contents($now, '');
+    $seeded = array_filter(array_column(json_decode((string)file_get_contents(__DIR__ . '/irish-acts.json'), true)['acts'], 'site', 'name'));
     foreach (array_column(tours_acts()['acts'], 'name') as $act) {
         $page = pages_all()[$act] ?? null;
         if (!empty($page['off']) || ($page['checked'] ?? 0) > time() - 6 * 3600) continue;
+        file_put_contents($now, $act);
         $url = $page['url'] ?? '';
         $auto = $page ? !empty($page['auto']) : true;
         // A site we found that has stopped working: look for a new address once a month.
@@ -776,7 +793,7 @@ function pages_refresh(?callable $log = null): void
         try {
             if ($url === '') {
                 // Look for the website; ask again once a month if there wasn't one.
-                if ($down > 2 || ($page['searched'] ?? 0) > time() - 30 * 86400) continue;
+                if (($down > 2 && !isset($seeded[$act])) || ($page['searched'] ?? 0) > time() - 30 * 86400) continue;
                 try { $url = (string)page_search_site($act); } catch (RuntimeException $e) { $down++; $log("$act: " . $e->getMessage()); continue; }
                 $new['searched'] = time();
                 $auto = true;
@@ -799,6 +816,8 @@ function pages_refresh(?callable $log = null): void
                 }
             }
         } catch (RuntimeException $e) { $error = $e->getMessage(); }
+        // One odd page mustn't stop the rest of the bands.
+        catch (Throwable $e) { $gigs = null; $error = 'Something on their website couldn\'t be read.'; error_log("gigs: $act: " . $e->getMessage()); }
         pages_change(function (array &$all) use ($act, $page, $gigs, $memory, $error, $url, $auto, $new, $unsure) {
             if (($all[$act]['at'] ?? null) !== ($page['at'] ?? null) || !empty($all[$act]['off'])) return; // changed on the setup page meanwhile
             $was = $all[$act] ?? ['gigs' => [], 'at' => microtime(true)];
@@ -809,9 +828,11 @@ function pages_refresh(?callable $log = null): void
             }
             $all[$act] = $new + ['url' => $url, 'auto' => $auto, 'gigs' => $gigs ?? $was['gigs'], 'years' => $memory, 'unsure' => $unsure, 'checked' => time(), 'error' => $error] + $was;
         });
+        if ($gigs) tours_publish(); // show them as they're found: a full run takes a while
         $log("$act (own site " . ($url ?: 'not found') . '): ' . ($error ?? count($gigs ?? []) . " gigs, $unsure unsure"));
         sleep(1);
     }
+    file_put_contents($now, '');
 }
 
 /** What the ticket button says for a link on a band's page. */

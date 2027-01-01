@@ -19,6 +19,12 @@ if (in_array('--if-due', $argv, true)) {
     $due = is_file($flag) || !is_file("$dir/tour-pages.json") || $last < time() - 20 * 3600;
     // After a failure, wait an hour before trying again.
     if (!is_file($flag) && !(tours_status()['ok'] ?? true) && $last > time() - 3600) $due = false;
+    if (!$due && pages_unfinished()) {
+        // Carry on with bands whose websites haven't been read yet, without asking the ticket sites again.
+        pages_refresh(fn($line) => print("$line\n"));
+        tours_publish();
+        exit(0);
+    }
     if (!$due) exit(0);
 }
 @unlink($flag);
