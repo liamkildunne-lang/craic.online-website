@@ -228,7 +228,6 @@ ul.suggest { padding: 0; }
 .share-block .share-row { margin: 0; }
 
 /* the postcard look */
-.leaflet-tile-pane { filter: sepia(.28) saturate(.82) brightness(1.03); }
 .pub-pin { border-color: #fffdf8; box-shadow: 0 0 0 1.2px var(--ink), 0 1px 4px rgba(0,0,0,.35); }
 .pub-pin.hot { box-shadow: 0 0 0 1.2px var(--ink), 0 0 0 5px rgba(211,169,58,.6); }
 .pub-pin.honorary { background: #e08a3c; }

@@ -1,5 +1,6 @@
 // Admin page: who has signed up (with their marketing choice), and the audit log.
 import { api, me, esc, showMsg } from '/js/common.js';
+import { paintedMap } from '/js/paint-map.js';
 
 const $ = (id) => document.getElementById(id);
 const day = (t) => (t ? new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -586,7 +587,7 @@ function openPubForm(p = null) {
   let places = [];
 
   pubMap = L.map('pf-map').setView(p ? [p.lat, p.lon] : [53.6, -4.5], p ? 16 : 6);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(pubMap);
+  paintedMap().addTo(pubMap);
   let pin = null;
   const place = (at) => {
     if (pin) pin.setLatLng(at);

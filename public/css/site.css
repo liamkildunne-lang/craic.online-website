@@ -118,7 +118,7 @@ textarea { min-height: 120px; resize: vertical; }
 .gaa-hero { position: relative; color: var(--white); background: #08140f; padding: 0; }
 .gaa-hero .cover { position: absolute; inset: 0; background: center / cover no-repeat; opacity: .45; }
 .gaa-hero .wrap { position: relative; padding: 90px 0 100px; display: grid; grid-template-columns: auto 1fr; gap: 36px; align-items: center; }
-.gaa-hero .logo { width: 200px; filter: drop-shadow(0 8px 24px rgba(0,0,0,.6)); }
+.gaa-hero .logo { width: 200px; height: auto; filter: drop-shadow(0 8px 24px rgba(0,0,0,.6)); }
 @media (max-width: 760px) { .gaa-hero .wrap { grid-template-columns: 1fr; padding: 56px 0 64px; } .gaa-hero .logo { width: 140px; } }
 .age-strip { background: var(--red); color: var(--white); font-weight: 700; text-align: center; padding: 10px 16px; }
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
@@ -144,7 +144,7 @@ textarea { min-height: 120px; resize: vertical; }
 
 /* ----- icons, logo, avatars ----- */
 .i { width: 1.15em; height: 1.15em; vertical-align: -0.2em; flex: none; }
-.logo { width: 26px; height: 26px; color: var(--gold-2); }
+.logo { width: 27px; height: 36px; color: var(--gold-2); }
 .avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--cream-2); display: inline-grid; place-items: center; color: var(--green); font-weight: 800; flex: none; overflow: hidden; }
 .avatar.sm { width: 28px; height: 28px; font-size: .8rem; }
 .avatar.lg { width: 96px; height: 96px; font-size: 2rem; }
@@ -883,7 +883,9 @@ input, textarea, select { background-color: #fffefb; border-color: #cfc3ab; }
 }
 @media (prefers-reduced-motion: reduce) { .postcard, .dash-stat, a.blk-card { transition: none; } }
 /* the footer: dark green paint, brushed along the top */
-.site-foot.mega { background: #12342a; color: #c9d6cb; overflow: visible; margin-top: 46px; }
+.site-foot.mega { background: #12342a; color: #c9d6cb; overflow: visible; margin-top: 130px; }
+/* the painted cross stands on the footer's brushed edge */
+.foot-cross { position: absolute; z-index: 1; right: max(24px, calc((100% - 1120px) / 2 + 20px)); bottom: calc(100% + 4px); width: 116px; height: auto; }
 .site-foot.mega::before { top: -35px; height: 36px; background: #12342a; -webkit-mask: url(/img/paper/brush-top.webp) repeat-x 0 0 / 1024px 36px; mask: url(/img/paper/brush-top.webp) repeat-x 0 0 / 1024px 36px; }
 .foot-glow { display: none; }
 .foot-brand p, .site-foot.mega .foot-legal a, .site-foot.mega .foot-bottom { color: #b4c6b9; }

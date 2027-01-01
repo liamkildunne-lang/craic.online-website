@@ -1,6 +1,7 @@
 // Pub crawls: pick the Irish pubs, put them in the shortest walking order, save, and share the link.
 // /crawl/ plans a new one, /crawl/?start={pubId} starts from a pub, /crawl/?c={code} shows a saved one.
 import { api, me, esc } from '/js/common.js';
+import { paintedMap } from '/js/paint-map.js';
 import { shareHtml, wireShare } from '/js/share.js';
 import { loadPubList } from '/js/pubs.js';
 
@@ -31,7 +32,7 @@ const dayLabel = (d) => new Date(d + 'T12:00').toLocaleDateString('en-GB', { wee
 
 /* ---------- map ---------- */
 const map = L.map('crawl-map', { scrollWheelZoom: false }).setView([53.35, -6.26], 13);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
+paintedMap().addTo(map);
 const layer = L.layerGroup().addTo(map);
 function drawMap() {
   layer.clearLayers();

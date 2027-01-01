@@ -3,6 +3,7 @@ import { api, me, esc, avatarHtml } from '/js/common.js';
 import { loadCountries, currency, currencyCode, symbolFor, money } from '/js/currency.js';
 import { shareHtml, wireShare } from '/js/share.js';
 import { loadPubList, HONORARY } from '/js/pubs.js';
+import { paintedMap, OSM } from '/js/paint-map.js';
 const icon = (n) => `<svg class="i" aria-hidden="true"><use href="/img/icons.svg#${n}"/></svg>`;
 
 const MAX_CRAIC = 90;
@@ -111,10 +112,7 @@ const timeLabel = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Nu
 
 /* ---------- map ---------- */
 const map = L.map('map', { zoomControl: false }).setView(REGIONS[0].center, REGIONS[0].zoom);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19,
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · pubs also from <a href="https://overturemaps.org">Overture Maps</a>',
-}).addTo(map);
+paintedMap({ attribution: `${OSM} · pubs also from <a href="https://overturemaps.org">Overture Maps</a>` }).addTo(map);
 L.control.zoom({ position: 'bottomleft' }).addTo(map);
 const markers = new Map();
 // Nearby pins merge into a numbered circle until you zoom in. The open pub stays its own pin.

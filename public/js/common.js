@@ -101,10 +101,10 @@ if (foot && !foot.dataset.keep) {
   const adult = foot.textContent.includes('18+'); // Craic GAA 27's footer says it's 18+ only
   foot.classList.add('mega');
   foot.innerHTML = `
-    <div class="foot-glow" aria-hidden="true"></div>
+    <img class="foot-cross" src="/img/brand/celtic-cross.webp" width="720" height="966" alt="" loading="lazy">
     <div class="wrap foot-top">
       <div class="foot-brand">
-        <a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>
+        <a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg?v=2#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>
         <p>Irish pubs, live music and the craic, wherever you are in the world.</p>
         <p class="foot-live"><span class="pulse" aria-hidden="true"></span>8,000+ Irish pubs in 99 countries, rated by the people who drink in them</p>
         <a class="btn foot-cta" href="/track/">Open Craic Track</a>

@@ -475,9 +475,9 @@ function page_view(string $slug): bool
         . '<meta property="og:type" content="website"><meta property="og:site_name" content="Craic Online"><meta property="og:title" content="' . $e($p['title']) . '">'
         . ($desc !== '' ? '<meta property="og:description" content="' . $e($desc) . '">' : '') . '<meta property="og:url" content="' . $e($url) . '">'
         . ($img ? '<meta property="og:image" content="' . $e($base . media_url($img)) . '"><meta name="twitter:card" content="summary_large_image">' : '<meta name="twitter:card" content="summary">')
-        . '<meta name="theme-color" content="#0b3d2e"><link rel="icon" href="/img/brand/craic-track-icon.png"><link rel="stylesheet" href="/css/site.css"></head>'
+        . '<meta name="theme-color" content="#0b3d2e"><link rel="icon" href="/img/brand/craic-online-icon.png"><link rel="stylesheet" href="/css/site.css"></head>'
         . '<body class="built-page"><header class="site-head"><div class="wrap">'
-        . '<a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>'
+        . '<a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg?v=2#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>'
         . '<button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false">☰</button>'
         . '<nav class="nav"><a href="/#apps">Apps</a><a href="/track/">Craic Track</a><a href="/craic-gaa-27/">Craic GAA 27</a><a href="/news/">News</a>'
         . '<a class="btn" href="/account/" id="nav-auth">Sign in</a></nav></div></header><main>'
