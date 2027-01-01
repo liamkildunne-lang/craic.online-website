@@ -8,7 +8,7 @@ declare(strict_types=1);
 // and can give a page's address, or paste its dates, for a band it missed. All kept in data/tour-pages.json.
 
 const PAGE_SOURCE = "Band's site";
-const PAGE_READER = 3; // raise this when the reading gets better, and every band's page is read again
+const PAGE_READER = 4; // raise this when the reading gets better, and every band's page is read again
 const PAGE_MAX_BYTES = 4_000_000;
 const PAGE_MONTHS = ['jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4, 'may' => 5, 'jun' => 6, 'jul' => 7, 'aug' => 8, 'sep' => 9, 'oct' => 10, 'nov' => 11, 'dec' => 12];
 const PAGE_MON = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
@@ -205,6 +205,7 @@ function page_towns(): array
         $t = tours_norm($n);
         if (($towns[$t][0] ?? null) !== $c) $towns[$t] = [$c, null, null];
     }
+    $towns['newcastle'] = ['GB', 54.9714, -1.6132]; // the one on Tyne, not our pubs in Newcastle, Co. Down
     return $towns;
 }
 
@@ -226,6 +227,7 @@ function page_place(array $bits, string $act, ?bool $townFirst = null): array
     $me = $act !== '' ? '/(?<!\pL)' . preg_quote($act, '/') . '(?!\pL)(\s+(live\s+)?(in|at)\b)?/iu' : null;
     foreach ($bits as $bit) {
         foreach (preg_split('/\s*[|•·]\s*|\s{3,}/u', $me ? preg_replace($me, ' | ', $bit) : $bit) as $whole) {
+            if (preg_match('/^(.+?)\s+@\s+(.+)$/u', $whole, $m)) { $pieces[] = $m[1]; $whole = $m[2]; } // "Band @ Venue"
             $split = preg_split('/\s*[@–—\/]\s*|\s+-\s+|\s*,\s*|\s*[()]\s*|\s+at\s+(?=[A-Z])/u', $whole);
             // "Eden Court - Empire" is one venue; "Vicar Street, Dublin" is a venue and a town.
             $placey = fn($p) => isset($towns[tours_norm($p)]) || page_country($p) !== null || preg_match('/^(' . PAGE_STATES . ')$|^(with|plus|support|feat)\b/', $p) || preg_match('/^co(unty|\.)?\s/i', $p) || preg_match('/\d$/', $p);
@@ -395,16 +397,17 @@ function page_gig(array $lines, string $act, string $today, bool $us, array &$me
         $s = preg_replace('/\b(mon|tues?|wed(nes)?|thu(rs?)?|fri|sat(ur)?|sun)(day)?\b\.?(?=\s*(\||$|,))|\b20\d\d\b/i', ' | ', $s);
         // Prices: "€40", "From £27.50", and ones stuck on the venue with the sign lost ("Theatre Royal40").
         $s = preg_replace('/(?:\bfrom\s*)?[€£$]\s*\d+(?:[.,]\d\d?)?(?:\s*[-–\/]\s*[€£$]?\s*\d+(?:[.,]\d\d?)?)?|\b\d+(?:[.,]\d\d)?\s*(?:€|euro?s?\b)/iu', ' | ', $s);
-        $s = preg_replace('/(?<=\pL{3})\d{2}(?:\.\d\d?)?(?=\s*(?:\||,|$))|(?<=hall|theatre|theater|church|centre|chapel|arts)\s+\d{2}(?:\.\d\d?)?(?=\s*(?:\||,|$))/iu', '', $s);
+        $s = preg_replace('/(?<=\pL)\d{2}(?:\.\d\d?)?(?=\s*(?:\||,|$))|(?<=hall|theatre|theater|church|centre|chapel|arts)\s+\d{2}(?:\.\d\d?)?(?=\s*(?:\||,|$))/iu', '', $s);
         $bits[] = $s;
     }
     if (!$date) return null;
     [$day, $guessed] = page_full_date($date, $today, $memory);
     [$venue, $town, $country, $order] = $place = page_place($bits, $act, $townFirst);
     // The ticket link: a button that says tickets, else the first link that goes off somewhere.
+    $host = parse_url((string)($GLOBALS['PAGE_BASE'] ?? ''), PHP_URL_HOST);
     usort($links, fn($a, $b) => (int)(bool)preg_match('/ticket|book|buy/i', $b[1]) <=> (int)(bool)preg_match('/ticket|book|buy/i', $a[1]));
     return ['date' => $day, 'guessed' => $guessed, 'time' => $time, 'venue' => $venue, 'city' => $town, 'country' => $country, 'lat' => null, 'lon' => null,
-        'url' => $links[0][0] ?? '', 'line' => mb_substr($all, 0, 200), 'off' => (bool)preg_match('/\bcancell?ed\b/i', $all),
+        'url' => $links && (preg_match('/ticket|book|buy|event|info|detail/i', $links[0][1] . ' ' . $links[0][0]) || parse_url($links[0][0], PHP_URL_HOST) !== $host) ? $links[0][0] : '', 'line' => mb_substr($all, 0, 200), 'weekday' => $date[2] === null && $date[5], 'off' => (bool)preg_match('/\bcancell?ed\b/i', $all),
         'status' => preg_match('/\bpostponed\b/i', $all) ? 'postponed' : 'onsale', 'order' => $order, 'loose' => !empty($place[4])];
 }
 
@@ -445,6 +448,12 @@ function page_read_groups(array $groups, string $act, string $today, bool $us, a
     // Pages are consistent: go by whether most gigs we were sure of put the town before the venue.
     $votes = array_count_values(array_map(fn($g) => $g['order'] === null ? 'x' : ($g['order'] ? 'town' : 'venue'), $gigs));
     if (($votes['town'] ?? 0) !== ($votes['venue'] ?? 0)) $gigs = $read(($votes['town'] ?? 0) > ($votes['venue'] ?? 0));
+    // "Thu 4 Oct" with no year: an old news page is full of them, and each fits some year or other. If some only
+    // fit long ago or far ahead, the page is old, so none of them can be trusted.
+    $days = array_column(array_filter($gigs, fn($g) => $g['weekday']), 'date');
+    $odd = array_filter($days, fn($d) => $d < date('Y-m-d', strtotime("$today -90 days")) || $d > date('Y-m-d', strtotime("$today +330 days")));
+    foreach ($gigs as &$g) if ($g['weekday'] && ($g['date'] > date('Y-m-d', strtotime("$today +330 days")) || count($odd) > count($days) * 0.1)) $g['guessed'] = true;
+    unset($g);
     return $gigs;
 }
 
@@ -512,7 +521,8 @@ function page_tidy(array $gigs, string $act, string $today): array
         if (!preg_match('#^https?://#i', $g['url']) || strlen($g['url']) > 600) $g['url'] = '';
         $g['url'] = preg_replace('#^http://#i', 'https://', $g['url']);
         [$g['venue'], $g['city']] = [page_case($g['venue']), page_case($g['city'], true)];
-        unset($g['off'], $g['order']);
+        $g['venue'] = trim(preg_replace('/\s*\b(box office|(extra |second |new )?(show|date)s? added)\b\s*/i', ' ', $g['venue']));
+        unset($g['off'], $g['order'], $g['weekday']);
         $out['gigs'][] = ['id' => $id] + $g;
     }
     return $out;
@@ -529,6 +539,7 @@ function page_score(array $gigs): int
 /** Reads the gigs out of one page's HTML. */
 function page_read(string $html, string $base, string $act, string $today, array &$memory): array
 {
+    $GLOBALS['PAGE_BASE'] = $base; // so a gig's links can be told from ones to the band's other pages
     $x = page_dom($html);
     $best = page_structured($x, $base);
     // The page's own data only lists some gigs on some sites, so take whichever reading finds most.
@@ -570,6 +581,7 @@ function page_find(string $url, string $act, array &$memory): array
             elseif (!$gigs) $widget ??= page_widget($html2);
         }
     }
+    // A link on their own site is only a ticket link if it says so; otherwise the tour page is the better place to go.
     return ['url' => $url, 'act' => $act, 'named' => $named, 'widget' => $gigs ? null : $widget] + page_tidy($gigs, $act, $today);
 }
 
@@ -722,6 +734,7 @@ function page_sure(array $g): bool
     $known = !empty($g['placed']) || ($town && $town[0] === $g['country'] && empty($g['loose']));
     return !$g['guessed'] && $g['city'] !== '' && $known && in_array($g['country'], TOURS_COUNTRIES, true)
         && mb_strlen($g['venue']) > 2 && mb_strlen($g['venue']) <= 70 && str_word_count($g['venue']) <= 9
+        && preg_match('/^[\p{Lu}\d]/u', $g['venue']) && !preg_match('/https?|www\.|\bhere\b|\btb[ac]\b|\blink\b|\bshop\b|highlight|click|\.\s*$/i', $g['venue'])
         && !preg_match('/\b(album|single|ep|video|release[ds]?|announc\w+|on sale|presale|competition|livestream|radio|newsletter|posted|we|our|you)\b/i', $g['venue'])
         && !preg_match('/\b(new album|new single|out now|release date|competition|live ?stream|posted (on|by))\b/i', $g['line']);
 }
@@ -824,7 +837,7 @@ function pages_refresh(?callable $log = null): void
                 $nothing = !$r['gigs'] && !$r['past'] && !$r['abroad'];
                 if ($nothing) {
                     $error = $r['widget'] ? "Their dates sit inside a {$r['widget']} box, which can't be read." : 'No gig dates could be read on their website.';
-                    if (array_filter($page['gigs'] ?? [], fn($g) => $g['date'] >= $today)) $gigs = null; // keep what was there
+                    if ($current && array_filter($page['gigs'] ?? [], fn($g) => $g['date'] >= $today)) $gigs = null; // keep what was there
                 }
             }
         } catch (RuntimeException $e) { $error = $e->getMessage(); }
@@ -868,6 +881,8 @@ function tours_publish(): array
         $act = (string)$act;
         if (!isset($style[$act])) continue;
         foreach ($page['gigs'] as $g) {
+            // Far-off dates from before a better reader came along may be old ones misread: hold them till it's read again.
+            if (!page_current($page) && $g['date'] > date('Y-m-d', strtotime('+330 days'))) continue;
             $mine = $page['url'] ?? '';
             $ticket = $g['url'] !== '' && tours_norm($g['url']) !== tours_norm($mine) && parse_url($g['url'], PHP_URL_HOST) !== parse_url($mine, PHP_URL_HOST)
                 ? ['source' => page_ticket_name($g['url']), 'url' => $g['url']]
