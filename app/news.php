@@ -236,7 +236,7 @@ function news_page(string $path): void
 function news_shell(string $title, string $desc, string $url, ?string $image, string $body, bool $noindex = false): void
 {
     $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
-    $img = $image ?: rtrim((string)cfg('base_url'), '/') . '/img/brand/craic-track-icon.png';
+    $img = $image ?: rtrim((string)cfg('base_url'), '/') . '/img/brand/share.jpg';
     echo '<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<title>' . $h($title) . '</title>'
         . ($noindex ? '<meta name="robots" content="noindex">' : '')
@@ -245,10 +245,10 @@ function news_shell(string $title, string $desc, string $url, ?string $image, st
         . '<meta property="og:title" content="' . $h(preg_replace('/ · Craic Online$/', '', $title)) . '"><meta property="og:description" content="' . $h($desc) . '">'
         . '<meta property="og:url" content="' . $h($url) . '"><meta property="og:image" content="' . $h($img) . '">'
         . '<meta name="twitter:card" content="' . ($image ? 'summary_large_image' : 'summary') . '">'
-        . '<meta name="theme-color" content="#0b3d2e"><link rel="icon" href="/img/brand/craic-track-icon.png"><link rel="stylesheet" href="/css/site.css">'
+        . '<meta name="theme-color" content="#0b3d2e"><link rel="icon" href="/img/brand/craic-online-icon.png"><link rel="stylesheet" href="/css/site.css">'
         . '<link rel="alternate" type="application/rss+xml" title="Craic Online news" href="/api/news.rss">'
         . '</head><body><header class="site-head"><div class="wrap">'
-        . '<a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>'
+        . '<a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg?v=2#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>'
         . '<button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false">☰</button>'
         . '<nav class="nav"><a href="/#apps">Apps</a><a href="/track/">Craic Track</a><a href="/craic-gaa-27/">Craic GAA 27</a><a href="/news/" aria-current="page">News</a>'
         . '<a class="btn" href="/account/" id="nav-auth">Sign in</a></nav></div></header>'

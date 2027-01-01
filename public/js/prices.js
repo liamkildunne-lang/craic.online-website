@@ -1,5 +1,6 @@
 // The pint price league: average, cheapest and dearest pints by area and town, from people's price reports.
 import { api, esc } from '/js/common.js';
+import { loadPubList } from '/js/pubs.js';
 import { money } from '/js/currency.js';
 import { loadAreaNames } from '/js/areas.js';
 import { shareHtml, wireShare } from '/js/share.js';
@@ -16,7 +17,7 @@ const avg = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 async function load() {
   if (!pubs) {
-    const [list, n] = await Promise.all([fetch('/track/pubs.json').then((r) => r.json()), loadAreaNames()]);
+    const [list, n] = await Promise.all([loadPubList().then((l) => l.pubs), loadAreaNames()]);
     pubs = new Map(list.map((p) => [p.id, p]));
     names = n;
   }

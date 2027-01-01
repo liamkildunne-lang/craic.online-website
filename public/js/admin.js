@@ -1,5 +1,6 @@
 // Admin page: who has signed up (with their marketing choice), and the audit log.
 import { api, me, esc, showMsg } from '/js/common.js';
+import { paintedMap } from '/js/paint-map.js';
 
 const $ = (id) => document.getElementById(id);
 const day = (t) => (t ? new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -36,7 +37,7 @@ function start() {
   const LEDE = {
     home: 'How the site is doing today, and what still needs doing.',
     users: 'Everyone who has signed up, and who helps run the site.',
-    pubs: 'Every pub on the map: search, edit and find ones to offer a website to.',
+    pubs: 'Every pub on the map: add one, fix its details, and find ones to offer a website to.',
     sites: 'Pub websites at craic.online/pub-name, and who has paid.',
     reports: 'Pubs people have said are closed, wrong or not Irish.',
     emails: 'Send an email to everyone who said yes to hearing from you.',
@@ -500,11 +501,14 @@ async function loadPubs(keepPage = false) {
   if (first) {
     const f = $('pb-filter');
     f.country.innerHTML = '<option value="">All countries</option>' + Object.entries(d.countries).map(([c, v]) => `<option value="${esc(c)}">${esc(c)} (${v.n})</option>`).join('');
+    // "Edit this pub" on Craic Track comes here as /admin/?pub={id}#pubs
+    const want = new URLSearchParams(location.search).get('pub');
+    if (want) api('admin/pubs?' + new URLSearchParams({ id: want })).then((r) => { if (r.pubs[0]) openPubForm(r.pubs[0]); }).catch(() => {});
     f.outreach.innerHTML = '<option value="">Status: any</option><option value="none">Not contacted</option><option value="any">Contacted (any)</option>' + Object.entries(d.outreach).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
   }
   const st = d.stats;
   const tile = (n, label, set) => `<button type="button" class="pb-tile" data-set='${JSON.stringify(set)}'><b>${n.toLocaleString('en-GB')}</b><span>${label}</span></button>`;
-  $('pb-stats').innerHTML = tile(st.all, 'pubs', {}) + tile(st.noWebsite, 'no website', { website: 'no' }) + tile(st.email, 'with an email', { email: 'yes' })
+  $('pb-stats').innerHTML = tile(st.all, 'pubs', {}) + tile(st.honorary, 'may as well be Irish', { list: 'honorary' }) + tile(st.added, 'added by us', { list: 'added' }) + tile(st.noWebsite, 'no website', { website: 'no' }) + tile(st.email, 'with an email', { email: 'yes' })
     + tile(st.prospects, 'prospects', { prospects: '1' }) + tile(st.sites, 'craic.online sites', { site: 'yes' }) + tile(st.owners, 'with an owner', { owner: 'yes' }) + tile(st.contacted, 'contacted', { outreach: 'any', sort: 'outreach' });
   $('pb-count').innerHTML = `${d.total.toLocaleString('en-GB')} pub${d.total === 1 ? '' : 's'} match.` + (d.contacts.n ? '' : ' <b>No contact details imported yet</b>: add the contacts file on the Settings tab to see emails.');
   el.innerHTML = d.pubs.length ? `<div class="table-wrap"><table class="admin-table pb-table"><thead><tr><th>Pub</th><th>Contact</th><th>Website</th><th>Status</th></tr></thead><tbody>${d.pubs.map(pubRow).join('')}</tbody></table></div>` : '<p class="muted">No pubs match.</p>';
@@ -517,13 +521,15 @@ function pubRow(p) {
     : p.website ? `<a href="${esc(p.website)}" target="_blank" rel="noopener">${esc(shortUrl(p.website).slice(0, 40))}</a>`
       : `<span class="muted small">None</span><br><button class="linkish small" type="button" data-mksite="${esc(p.id)}">Make a craic.online site</button>`;
   return `<tr data-id="${esc(p.id)}">
-    <td><a href="/track/?pub=${encodeURIComponent(p.id)}" target="_blank" rel="noopener"><b>${esc(p.name)}</b></a>${p.hidden ? ' <span class="pill gold">Off the map</span>' : ''}
+    <td><a href="/track/?pub=${encodeURIComponent(p.id)}" target="_blank" rel="noopener"><b>${esc(p.name)}</b></a>${p.hidden ? ' <span class="pill gold">Off the map</span>' : ''}${p.added ? ' <span class="pill green">Added</span>' : ''}
       <div class="small muted">${esc([p.town, p.area, p.country].filter((x, i, a) => x && a.indexOf(x) === i).join(', '))}</div>
-      ${p.ratings ? `<div class="small muted">${p.ratings} rating${p.ratings === 1 ? '' : 's'}</div>` : ''}</td>
+      ${p.ratings ? `<div class="small muted">${p.ratings} rating${p.ratings === 1 ? '' : 's'}</div>` : ''}
+      <div class="pb-acts"><button class="btn small ghost-dark" type="button" data-details="${esc(p.id)}">Edit pub</button>
+      <button class="btn small honorary-btn" type="button" data-honorary="${esc(p.id)}" aria-pressed="${p.honorary}">May as well be Irish</button></div></td>
     <td class="small">${email}${owners}${p.phone ? `<div><a href="tel:${esc(p.phone.replace(/[^0-9+]/g, ''))}">${esc(p.phone)}</a></div>` : ''}
       ${p.facebook ? `<a href="${esc(p.facebook)}" target="_blank" rel="noopener">Facebook</a> ` : ''}${p.instagram ? `<a href="${esc(p.instagram)}" target="_blank" rel="noopener">Instagram</a>` : ''}
       ${!email && !owners && !p.phone && !p.facebook ? '<span class="muted">Nothing yet</span>' : ''}
-      <div><button class="linkish small" type="button" data-edit-pub="${esc(p.id)}">Change details</button></div></td>
+      <div><button class="linkish small" type="button" data-edit-pub="${esc(p.id)}">Change contact details</button></div></td>
     <td class="small">${web}</td>
     <td><select class="pb-status" data-status="${esc(p.id)}" aria-label="Status for ${esc(p.name)}"><option value="">Not contacted</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${p.outreach === k ? ' selected' : ''}>${v}</option>`).join('')}</select>
       <textarea class="pb-note" data-note="${esc(p.id)}" rows="1" maxlength="1000" placeholder="Note" aria-label="Note for ${esc(p.name)}">${esc(p.note || '')}</textarea>
@@ -541,8 +547,115 @@ function editPubForm(p) {
     <div class="form-actions"><button class="btn small green" type="submit">Save</button><button class="btn small ghost" type="button" data-close>Cancel</button></div>
     <p class="msg hidden"></p></form></td></tr>`;
 }
+/* ----- the pub form: name, town, area, pin on the map. Used to change a pub and to add one. ----- */
+let pubMap = null;
+function closePubForm() {
+  pubMap?.remove();
+  pubMap = null;
+  $('pb-form').classList.add('hidden');
+  $('pb-form').innerHTML = '';
+}
+function openPubForm(p = null) {
+  closePubForm();
+  const box = $('pb-form');
+  const v = p || { name: '', town: '', address: '', region: '', mapPhone: '', mapWebsite: '', honorary: false };
+  const input = (name, label, val, extra = '') => `<div><label for="pf-${name}">${label}</label><input id="pf-${name}" name="${name}" value="${esc(val || '')}" ${extra}></div>`;
+  box.innerHTML = `<form class="pub-form" novalidate>
+    <h3>${p ? `Edit ${esc(p.name)}` : 'Add a pub'}</h3>
+    <label for="pf-find">${p ? 'Moved, or in the wrong place? Search for the address' : 'Find it by name or address'}</label>
+    <div class="pf-find"><input id="pf-find" type="search" placeholder="e.g. Duffy's Bar, Chorlton" autocomplete="off"><button class="btn small green" type="button" data-find>Search</button></div>
+    <div class="pf-found" aria-live="polite"></div>
+    <div class="pf-map" id="pf-map"></div>
+    <p class="hint">Tap the map or drag the pin to put it exactly where the pub is.</p>
+    <div class="grid2">
+      ${input('name', 'Name', v.name, 'maxlength="100"')}
+      ${input('town', 'Town or area <span class="muted small">(shown under the name)</span>', v.town, 'maxlength="80" placeholder="e.g. Chorlton"')}
+      ${input('address', 'Full address', v.address, 'maxlength="200"')}
+      <div><label for="pf-region">Part of the map it's listed in</label><select id="pf-region" name="region">${p ? '' : '<option value="">Same as the nearest pub</option>'}${Object.entries(pubsData.areas).map(([k, l]) => `<option value="${esc(k)}"${k === v.region ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+      ${input('phone', 'Phone', v.mapPhone, 'type="tel"')}
+      ${input('website', 'Website', v.mapWebsite, 'inputmode="url"')}
+    </div>
+    <label class="check"><input type="checkbox" name="honorary"${v.honorary ? ' checked' : ''}> <span><b>May as well be Irish.</b> It isn't an Irish pub, but it belongs on the map.</span></label>
+    <div class="form-actions"><button class="btn green" type="submit">${p ? 'Save' : 'Add to the map'}</button><button class="btn ghost" type="button" data-cancel>Cancel</button>
+      ${p ? `<span class="spacer"></span>${p.edited ? '<button class="linkish small" type="button" data-reset>Put back the original details</button>' : ''}
+      ${p.added ? '<button class="linkish small danger" type="button" data-delete>Delete this pub</button>' : `<button class="linkish small ${p.hidden ? '' : 'danger'}" type="button" data-off>${p.hidden ? 'Put it back on the map' : 'Take it off the map'}</button>`}` : ''}</div>
+    <p class="msg hidden" role="status"></p></form>`;
+  box.classList.remove('hidden');
+  const form = box.querySelector('form');
+  const msg = form.querySelector('.msg');
+  const found = form.querySelector('.pf-found');
+  let places = [];
+
+  pubMap = L.map('pf-map').setView(p ? [p.lat, p.lon] : [53.6, -4.5], p ? 16 : 6);
+  paintedMap().addTo(pubMap);
+  let pin = null;
+  const place = (at) => {
+    if (pin) pin.setLatLng(at);
+    else pin = L.marker(at, { draggable: true, title: 'The pub', icon: L.divIcon({ className: '', html: '<div class="pub-pin big"></div>', iconSize: [26, 26], iconAnchor: [13, 13] }) }).addTo(pubMap);
+  };
+  if (p) place([p.lat, p.lon]);
+  pubMap.on('click', (e) => place(e.latlng));
+
+  const find = async () => {
+    const q = form.querySelector('#pf-find').value.trim();
+    if (q.length < 3) return;
+    found.innerHTML = '<p class="small muted">Searching…</p>';
+    try { places = (await api(`admin/pubs/find?q=${encodeURIComponent(q)}`)).places; } catch (err) { found.innerHTML = `<p class="small msg err">${esc(err.message)}</p>`; return; }
+    found.innerHTML = places.length ? `<div class="pick-list">${places.map((x, i) => `<button type="button" class="pick" data-place="${i}"><b>${esc(x.name || x.address)}</b><span class="small muted">${esc([x.name && x.address, x.country].filter(Boolean).join(', '))}</span></button>`).join('')}</div>`
+      : '<p class="small muted">Nothing found. Put the pin on the map by hand.</p>';
+  };
+  form.querySelector('#pf-find').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); find(); } });
+  form.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-find]')) find();
+    if (e.target.closest('[data-cancel]')) closePubForm();
+    const hit = e.target.closest('[data-place]');
+    if (hit) {
+      const x = places[+hit.dataset.place];
+      const el = form.elements;
+      place([x.lat, x.lon]);
+      pubMap.setView([x.lat, x.lon], 17);
+      if (!p && x.name) el.name.value = x.name;
+      if (x.address) el.address.value = x.address;
+      // The local name (Chorlton) says more than the city (Manchester).
+      if (x.near || x.town) el.town.value = x.near || x.town;
+      found.innerHTML = x.near && x.town ? `<p class="small">Town or area set to <b>${esc(x.near)}</b>. <button type="button" class="linkish" data-town="${esc(x.town)}">Use ${esc(x.town)} instead</button></p>` : '';
+    }
+    const t = e.target.closest('[data-town]');
+    if (t) { form.elements.town.value = t.dataset.town; found.innerHTML = ''; }
+    try {
+      if (e.target.closest('[data-delete]') && confirm(`Delete ${p.name}? It comes off the map and the list straight away.`)) { await api(`admin/pubs/${encodeURIComponent(p.id)}`, { method: 'DELETE' }); done(); }
+      if (e.target.closest('[data-reset]') && confirm(`Put back the original details for ${p.name}?`)) { await api(`admin/pubs/${encodeURIComponent(p.id)}/reset`, { method: 'POST', body: {} }); done(); }
+      if (e.target.closest('[data-off]') && (p.hidden || confirm(`Take ${p.name} off the map?`))) { await api('admin/flags', { method: 'POST', body: { pubId: p.id, action: p.hidden ? 'restore' : 'remove' } }); done(); }
+    } catch (err) { showMsg(msg, err.message); }
+  });
+  const done = () => { closePubForm(); loadPubs(true); };
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const el = form.elements;
+    const at = pin?.getLatLng().wrap();
+    const body = { name: el.name.value, town: el.town.value, address: el.address.value, region: el.region.value, phone: el.phone.value, website: el.website.value, honorary: el.honorary.checked, lat: at?.lat, lon: at?.lng };
+    const send = (extra = {}) => api(p ? `admin/pubs/${encodeURIComponent(p.id)}/details` : 'admin/pubs/add', { method: 'POST', body: { ...body, ...extra } });
+    const btn = form.querySelector('[type=submit]');
+    btn.disabled = true;
+    try {
+      let r;
+      try { r = await send(); } catch (err) {
+        if (err.status !== 409 || !confirm(`${err.message} Add this one as well?`)) throw err;
+        r = await send({ force: true });
+      }
+      closePubForm();
+      if (p) await loadPubs(true); else { $('pb-filter').reset(); $('pb-filter').q.value = r.pub.name; await loadPubs(); }
+      const row = $('pb-list').querySelector(`tr[data-id="${CSS.escape(r.pub.id)}"]`);
+      row?.classList.add('saved');
+      row?.scrollIntoView({ block: 'center' });
+      setTimeout(() => row?.classList.remove('saved'), 1500);
+    } catch (err) { showMsg(msg, err.message); btn.disabled = false; }
+  });
+  box.scrollIntoView({ block: 'start' });
+}
 function wirePubs() {
   const f = $('pb-filter');
+  $('pb-add').addEventListener('click', () => { if (pubsData) openPubForm(); });
   f.addEventListener('input', debounce(() => loadPubs()));
   f.addEventListener('submit', (e) => { e.preventDefault(); loadPubs(); });
   f.country.addEventListener('change', () => {
@@ -569,6 +682,17 @@ function wirePubs() {
     if (e.target.dataset.note) saveOutreach(e.target.dataset.note);
   });
   list.addEventListener('click', async (e) => {
+    const det = e.target.closest('[data-details]');
+    if (det) openPubForm(pubsData.pubs.find((x) => x.id === det.dataset.details));
+    const hon = e.target.closest('[data-honorary]');
+    if (hon) {
+      hon.disabled = true;
+      try {
+        const { pub } = await api(`admin/pubs/${encodeURIComponent(hon.dataset.honorary)}/honorary`, { method: 'POST', body: { on: hon.getAttribute('aria-pressed') !== 'true' } });
+        pubsData.pubs[pubsData.pubs.findIndex((x) => x.id === pub.id)] = pub;
+        hon.closest('tr').outerHTML = pubRow(pub);
+      } catch (err) { alert(err.message); hon.disabled = false; }
+    }
     const ed = e.target.closest('[data-edit-pub]');
     if (ed) {
       const p = pubsData.pubs.find((x) => x.id === ed.dataset.editPub);

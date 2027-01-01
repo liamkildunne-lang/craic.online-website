@@ -570,7 +570,7 @@ function site_resting(array $s, ?array $pub): void
     $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
     $name = $pub['name'] ?? 'This pub';
     echo '<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-        . '<title>' . $h($name) . '</title><meta name="robots" content="noindex"><link rel="icon" href="/img/brand/craic-track-icon.png">'
+        . '<title>' . $h($name) . '</title><meta name="robots" content="noindex"><link rel="icon" href="/img/brand/craic-online-icon.png">'
         . '<link rel="stylesheet" href="/css/pubsite.css"></head><body class="ps theme-green"><main class="ps-rest">'
         . '<h1>' . $h($name) . '</h1><p>This website isn\'t up at the moment.</p>'
         . ($pub && isset(pub_ids()[$s['pub_id']]) ? '<p><a class="ps-btn" href="/track/?pub=' . $h(rawurlencode($s['pub_id'])) . '">See ' . $h($name) . ' on Craic Track</a></p>' : '')
@@ -601,7 +601,7 @@ function site_html(array $s, array $pub, bool $editor): string
     $phone = $s['phone'] ?: ($pub['phone'] ?? null);
     $maps = 'https://www.google.com/maps/dir/?api=1&destination=' . rawurlencode($pub['lat'] . ',' . $pub['lon']);
     $desc = $s['headline'] ?: ($s['about'] ? mb_substr(trim((string)preg_replace('/\s+/', ' ', preg_replace('/[#*>\[\]()]/', '', $s['about']))), 0, 180) : "$name, $town: what's on, opening hours and how to find us.");
-    $img = $heroFile ? site_base() . '/api/photos/' . $heroFile : site_base() . '/img/brand/craic-track-icon.png';
+    $img = $heroFile ? site_base() . '/api/photos/' . $heroFile : site_base() . '/img/brand/share.jpg';
     $dayName = fn($d) => date('D j M', strtotime($d . 'T12:00'));
     $ext = ' target="_blank" rel="noopener"';
 
@@ -673,7 +673,7 @@ function site_html(array $s, array $pub, bool $editor): string
         . '<meta property="og:type" content="website"><meta property="og:site_name" content="' . $h($name) . '"><meta property="og:title" content="' . $h($name) . '">'
         . '<meta property="og:description" content="' . $h($desc) . '"><meta property="og:url" content="' . $h($url) . '"><meta property="og:image" content="' . $h($img) . '">'
         . '<meta name="twitter:card" content="' . ($heroFile ? 'summary_large_image' : 'summary') . '"><meta name="theme-color" content="' . $c1 . '">'
-        . '<link rel="icon" href="/img/brand/craic-track-icon.png"><link rel="stylesheet" href="/vendor/leaflet/leaflet.css"><link rel="stylesheet" href="/css/pubsite.css">'
+        . '<link rel="icon" href="/img/brand/craic-online-icon.png"><link rel="stylesheet" href="/vendor/leaflet/leaflet.css"><link rel="stylesheet" href="/css/pubsite.css">'
         . '<script type="application/ld+json">' . json_encode(array_filter($ld, fn($v) => $v !== null), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>'
         . '</head><body class="ps" style="--ps-main:' . $c1 . ';--ps-gold:' . $c2 . '">' . $banner
         . '<header class="ps-hero' . ($heroFile ? ' has-photo' : '') . '"' . ($heroFile ? ' style="background-image:url(/api/photos/' . $h($heroFile) . ')"' : '') . '><div class="ps-hero-in">'

@@ -56,7 +56,8 @@ function admin_pub_rows(): array
     $ratings = q('SELECT pub_id, COUNT(*) n FROM ratings GROUP BY pub_id')->fetchAll(PDO::FETCH_KEY_PAIR);
     $hidden = hidden_pubs();
     $rows = [];
-    foreach (json_decode((string)file_get_contents(__DIR__ . '/../public/track/pubs.json'), true) as $p) {
+    $cache = pub_cache();
+    foreach ($cache['live'] as $p) {
         $c = $contacts[$p['id']] ?? null;
         // An empty string the admin saved means "checked: there isn't one", so the map's value doesn't come back.
         $pick = fn($field, $fallback) => $c !== null && $c[$field] !== null ? ($c[$field] === '' ? null : $c[$field]) : ($fallback ?: null);
@@ -72,6 +73,8 @@ function admin_pub_rows(): array
             'site' => $s ? ['id' => (int)$s['id'], 'url' => site_url($s['slug']), 'visible' => site_visible($s), 'status' => $s['status']] : null,
             'outreach' => $o['status'] ?? null, 'note' => $o['note'] ?? null, 'outreachAt' => $o ? (int)$o['updated_at'] : null,
             'ratings' => (int)($ratings[$p['id']] ?? 0), 'hidden' => isset($hidden[$p['id']]),
+            'lat' => $p['lat'], 'lon' => $p['lon'], 'mapPhone' => $p['phone'] ?? null, 'mapWebsite' => $p['website'] ?? null,
+            'honorary' => !empty($p['honorary']), 'added' => isset($cache['added'][$p['id']]), 'edited' => isset($cache['edits'][$p['id']]),
             'checked' => !str_starts_with((string)($p['note'] ?? ''), 'Listed as an Irish pub in'),
         ];
     }
@@ -93,6 +96,9 @@ function admin_pub_filter(array $rows, array $f): array
     $no = fn($k) => ($f[$k] ?? '') === 'no';
     $out = [];
     foreach ($rows as $r) {
+        if (($f['id'] ?? '') !== '' && $r['id'] !== $f['id']) continue;
+        $list = $f['list'] ?? '';
+        if (in_array($list, ['honorary', 'added', 'edited', 'hidden'], true) && !$r[$list]) continue;
         if ($words) {
             $hay = mb_strtolower($r['name'] . ' ' . $r['town'] . ' ' . $r['address'] . ' ' . $r['area'] . ' ' . $r['email']);
             foreach ($words as $w) if (!str_contains($hay, $w)) continue 2;
@@ -125,6 +131,7 @@ function admin_pub_filter(array $rows, array $f): array
 function admin_pubs(array $u, string $method, array $parts): void
 {
     $pid = (string)($parts[2] ?? '');
+    admin_pub_details($u, $method, $pid, (string)($parts[3] ?? ''));
     if ($method === 'GET' && $pid === '') {
         $rows = admin_pub_rows();
         $list = admin_pub_filter($rows, $_GET);
@@ -161,6 +168,8 @@ function admin_pubs(array $u, string $method, array $parts): void
             'pubs' => array_slice($list, ($page - 1) * $per, $per), 'total' => count($list), 'page' => $page, 'pages' => max(1, (int)ceil(count($list) / $per)),
             'stats' => [
                 'all' => count($rows),
+                'honorary' => $count(fn($r) => $r['honorary']),
+                'added' => $count(fn($r) => $r['added']),
                 'website' => $count(fn($r) => $r['website']),
                 'email' => $count(fn($r) => $r['email'] || $r['owners']),
                 'noWebsite' => $count(fn($r) => !$r['website']),
@@ -169,6 +178,7 @@ function admin_pubs(array $u, string $method, array $parts): void
                 'owners' => $count(fn($r) => $r['owners']),
                 'contacted' => $count(fn($r) => $r['outreach']),
             ],
+            'areas' => HOME_AREAS + array_map(fn($a) => $a['label'] . (!empty($a['country']) ? ', ' . $a['country'] : ''), abroad_areas()),
             'countries' => $countries, 'outreach' => OUTREACH,
             'contacts' => q('SELECT COUNT(*) n, MAX(updated_at) at FROM pub_contacts WHERE source <> ?', ['admin'])->fetch(),
         ]);

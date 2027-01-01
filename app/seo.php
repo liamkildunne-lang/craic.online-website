@@ -99,7 +99,7 @@ function seo_render(string $path, string $html): string
         // Tells Google who runs the site and which social accounts are ours (Admin -> Settings -> Social links).
         $same = function_exists('site_settings') ? array_values(array_filter(site_settings()['social'])) : [];
         $ld = ['@context' => 'https://schema.org', '@type' => 'Organization', 'name' => 'Craic Online', 'url' => $base . '/',
-            'logo' => $base . '/img/brand/craic-track-icon.png', 'email' => (string)cfg('support_email', 'support@craic.online')];
+            'logo' => $base . '/img/brand/craic-online-icon.png', 'email' => (string)cfg('support_email', 'support@craic.online')];
         if ($same) $ld['sameAs'] = $same;
         $tags[] = '<script type="application/ld+json">' . json_encode($ld, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>';
     }
