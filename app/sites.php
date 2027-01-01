@@ -25,7 +25,7 @@ const SITE_FIELDS = ['headline' => 120, 'about' => 5000, 'hours' => 600, 'phone'
 const SITE_RESERVED = ['api', 'news', 'admin', 'pay', 'site-editor', 'setup-payments', 'stripe', 'www', 'mail', 'email', 'support',
     'help', 'about', 'contact', 'login', 'signin', 'signup', 'register', 'app', 'apps', 'terms', 'privacy', 'robots', 'sitemap',
     'favicon', 'static', 'assets', 'billing', 'account', 'track', 'pubs', 'pub', 'blog', 'shop', 'store', 'craic', 'craic-track', 'for-pubs', 'video', 'img', 'css', 'js', 'vendor', 'seo', 'analytics', 'hit',
-    'prices', 'crawl', 'passport', 'friends', 'my-pub', 'craic-gaa-27', 'setup-gigs', 'setup-mail', 'uploads', 'media', 'pages', 'site-links'];
+    'prices', 'crawl', 'passport', 'friends', 'my-pub', 'craic-gaa-27', 'setup-gigs', 'setup-mail', 'postcards', 'setup-postcards', 'uploads', 'media', 'pages', 'site-links'];
 
 /* ---------- helpers ---------- */
 
@@ -245,7 +245,9 @@ function stripe_webhook(): void
         return null;
     };
 
-    if ($type === 'checkout.session.completed' && ($o['mode'] ?? '') === 'subscription') {
+    if ($type === 'checkout.session.completed' && ($o['metadata']['kind'] ?? '') === 'postcards') {
+        postcards_paid($o);
+    } elseif ($type === 'checkout.session.completed' && ($o['mode'] ?? '') === 'subscription') {
         $siteId = (int)($o['metadata']['site_id'] ?? $o['client_reference_id'] ?? 0);
         if ($siteId && ($s = q('SELECT * FROM pub_sites WHERE id = ?', [$siteId])->fetch())) {
             $email = $o['customer_details']['email'] ?? null;

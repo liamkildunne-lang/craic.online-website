@@ -14,6 +14,7 @@ const SEO_PAGES = [
     '/prices/' => ['prices/index.html', 'Pint price league'],
     '/crawl/' => ['crawl/index.html', 'Pub crawl planner'],
     '/for-pubs/' => ['for-pubs/index.html', 'For pubs (website offer)'],
+    '/postcards/' => ['postcards/index.html', 'Postcard shop'],
     '/privacy/' => ['privacy/index.html', 'Privacy'],
 ];
 const SEO_TITLE_MAX = 90;

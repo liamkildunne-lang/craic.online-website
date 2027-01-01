@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Postcard shop · Craic Online</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0b3d2e">
+  <link rel="icon" href="/img/brand/craic-online-icon.png">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <header class="site-head">
+    <div class="wrap">
+      <a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg?v=2#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>
+      <nav class="nav"><a href="/account/" id="nav-auth">Account</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap pc-admin">
+    <h1>Postcard shop</h1>
+    <div id="gate"><p class="muted">Loading…</p></div>
+    <div id="shop" class="hidden">
+      <div id="s-state"></div>
+      <section class="card">
+        <h2>Orders</h2>
+        <div id="s-orders"></div>
+        <p class="small muted">To give someone their money back, refund the payment in Stripe first, then press Mark refunded here. Refunded sets go back into your stock.</p>
+      </section>
+      <form class="card" id="f-shop" novalidate>
+        <h2>What you're selling</h2>
+        <div class="grid2">
+          <div><label for="s-price">Price of a set (£)</label><input id="s-price" name="price" inputmode="decimal" autocomplete="off" placeholder="e.g. 9.00"></div>
+          <div><label for="s-postage">UK postage (£)</label><input id="s-postage" name="postage" inputmode="decimal" autocomplete="off" placeholder="e.g. 1.50"></div>
+        </div>
+        <p class="hint">Postage is charged once per order, however many sets are in it.</p>
+        <label for="s-stock">Sets left to sell</label>
+        <input id="s-stock" name="stock" inputmode="numeric" autocomplete="off">
+        <p class="hint">Goes down by itself when a set sells here. Change it if you sell some elsewhere.</p>
+        <label for="s-about">What's in the set</label>
+        <textarea id="s-about" name="about" rows="2" maxlength="300"></textarea>
+        <label for="s-dispatch">When it's posted</label>
+        <input id="s-dispatch" name="dispatch" maxlength="200">
+        <label for="s-seller">Seller's name and address</label>
+        <textarea id="s-seller" name="seller" rows="3" maxlength="300"></textarea>
+        <p class="hint">Shown on the shop page and in order emails. UK rules say online shops must give a name and postal address. It's public, so think about a business address if you don't want to show your home.</p>
+        <label class="check"><input type="checkbox" name="open"> Shop open: people can buy</label>
+        <div class="form-actions"><button class="btn green" type="submit">Save</button><a class="btn ghost" href="/postcards/">See the shop page</a></div>
+        <p class="msg hidden" role="status"></p>
+      </form>
+      <section class="card">
+        <h2>People waiting to hear</h2>
+        <div id="s-interest"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap">
+      <div>craic.online</div>
+      <div><a href="mailto:support@craic.online">support@craic.online</a> · <a href="/privacy/">Privacy</a></div>
+    </div>
+  </footer>
+
+  <script type="module" src="/js/common.js"></script>
+  <script type="module" src="/js/setup-postcards.js"></script>
+</body>
+</html>

@@ -15,6 +15,7 @@ The website for Craic Online:
 - The map is Leaflet (in `public/vendor/`) with OpenStreetMap tiles.
 - The pub list (`public/track/pubs.json`) is copied from the `irish-pub` app's `src/data/pubs.json`. Copy it again when pubs are added there.
 - Admins change, add and delete pubs on **Admin → Pubs**. Those changes are kept in the database (`pub_changes`) and laid over `pubs.json`, by `app/pubs.php` on the server and `public/js/pubs.js` in the browser, so copying in a newer file doesn't lose them.
+- **Postcard shop** (`/postcards/`): sells the seven postcards as a set through Stripe Checkout (`app/postcards.php`). Price, postage, stock, opening and orders are on `/setup-postcards/` (admins only).
 - The postcard pictures are in `public/img/postcards/`; `public/track/postcards.json` says which pub each one belongs to.
 
 ```

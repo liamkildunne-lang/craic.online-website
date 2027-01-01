@@ -41,7 +41,7 @@ export function showMsg(el, text, ok = false) {
 
 // header: the same menu on every page, the menu button for phones, and "Sign in" / name.
 // Pages written with a short menu get the full one here; the admin page has its own (data-nav="admin").
-const NAV = [['/#apps', 'Apps'], ['/track/', 'Craic Track'], ['/craic-gaa-27/', 'Craic GAA 27'], ['/news/', 'News']];
+const NAV = [['/#apps', 'Apps'], ['/track/', 'Craic Track'], ['/craic-gaa-27/', 'Craic GAA 27'], ['/postcards/', 'Postcards'], ['/news/', 'News']];
 let nav = document.querySelector('.site-head .nav');
 // Pages written with no menu at all (the setup pages) get one too.
 if (!nav && document.querySelector('.site-head .wrap')) {
@@ -111,7 +111,7 @@ if (foot && !foot.dataset.keep) {
       </div>
       ${col('Craic Track', [['/track/', 'Find a pub'], ['/track/#gigs', 'What\'s on'], ['/prices/', 'Pint price league'], ['/crawl/', 'Plan a pub crawl'], ['/passport/', 'Pub passport'], ['/friends/', 'Friends']])}
       ${col('For pubs', [['/for-pubs/', 'Get your pub online'], ['/account/', 'Claim your pub'], ['/my-pub/', 'Your pub\'s dashboard'], ['/for-pubs/#interested', 'Talk to us']])}
-      ${col('Craic Online', [['/news/', 'News'], ['/#apps', 'Our apps'], ['/craic-gaa-27/', 'Craic GAA 27'], ['mailto:support@craic.online', 'support@craic.online']])}
+      ${col('Craic Online', [['/postcards/', 'Postcards'], ['/news/', 'News'], ['/#apps', 'Our apps'], ['/craic-gaa-27/', 'Craic GAA 27'], ['mailto:support@craic.online', 'support@craic.online']])}
     </div>
     <div class="wrap foot-bottom">
       <span>&copy; ${new Date().getFullYear()} Craic Online${adult ? ' · 18+ only' : ''}</span>

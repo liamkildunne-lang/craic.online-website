@@ -913,3 +913,36 @@ input, textarea, select { background-color: #fffefb; border-color: #cfc3ab; }
 .pf-map { height: 320px; border: var(--line); border-radius: 9px; margin-top: 12px; z-index: 0; }
 .pf-found p { margin: 8px 0 0; }
 .pub-pin.big { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #fff; background: var(--brick); box-shadow: 0 0 0 1.5px var(--ink), 0 2px 6px rgba(0,0,0,.4); }
+
+/* The postcard shop */
+.pc-more { margin: 30px 0 0; text-align: center; }
+.pc-top-in { display: grid; grid-template-columns: 1.15fr 1fr; gap: 56px; align-items: center; }
+.pc-stack { display: grid; }
+.pc-stack .postcard { grid-area: 1 / 1; align-self: center; }
+.pc-stack .postcard:nth-child(1) { transform: rotate(-7deg) translate(-2%, -7%); }
+.pc-stack .postcard:nth-child(2) { transform: rotate(5deg) translate(2%, 6%); }
+.pc-stack .postcard:nth-child(3) { transform: rotate(-1deg); }
+.pc-buy h2 { margin-bottom: .3em; }
+.pc-price { font-size: 1.1rem; margin-bottom: .4em; }
+.pc-price b { font-family: var(--display); font-size: 2.2rem; }
+.pc-buy select { max-width: 110px; }
+.pc-total { margin: 14px 0; }
+.pc-all { display: flex; flex-wrap: wrap; justify-content: center; gap: 30px 24px; }
+.pc-all figure { margin: 0; width: calc((100% - 72px) / 4); }
+.pc-all figure:nth-child(-n+3) { width: calc((100% - 48px) / 3); }
+.pc-all figcaption { font-family: var(--hand); font-size: 1.2rem; text-align: center; margin-top: 8px; }
+.pc-info { max-width: 760px; padding-top: 0; }
+.pc-admin { max-width: 760px; padding: 48px 0 40px; display: grid; gap: 20px; }
+.pc-admin #shop { display: grid; gap: 22px; }
+.pc-admin > *, .pc-admin #shop > * { min-width: 0; }
+.pc-order { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--cream-2); }
+.pc-order address { white-space: pre-line; font-style: normal; margin: 6px 0; }
+@media (max-width: 760px) {
+  .pc-top-in { grid-template-columns: 1fr; gap: 44px; }
+  .pc-stack { padding: 14px 10px 0; }
+  .pc-all figure, .pc-all figure:nth-child(-n+3) { width: 100%; }
+}
+.pc-buy form { margin-bottom: 14px; }
+.pc-buy > :last-child { margin-bottom: 0; }
+.nav a { white-space: nowrap; }
+@media (min-width: 761px) and (max-width: 920px) { .site-head .wrap { gap: 8px; } .nav:not(.admin-nav) { gap: 0; } .nav:not(.admin-nav) a { padding-inline: 8px; font-size: .88rem; } }

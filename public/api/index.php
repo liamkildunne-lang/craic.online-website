@@ -15,6 +15,7 @@ require __DIR__ . '/../../app/offer.php';
 require __DIR__ . '/../../app/seo.php';
 require __DIR__ . '/../../app/analytics.php';
 require __DIR__ . '/../../app/cms.php';
+require __DIR__ . '/../../app/postcards.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -384,6 +385,11 @@ try {
             fail('Not found.', 404);
         case 'offer-stop':
             offer_stop($method);
+
+        /* ----- the postcard shop (app/postcards.php) ----- */
+
+        case 'postcards':
+            postcards_route($method, $parts);
 
         case 'stripe-webhook':
             if ($method !== 'POST') fail('Use POST.', 405);
@@ -1271,6 +1277,7 @@ try {
             if ($sub === 'users' && ($parts[3] ?? '') === 'role' && $method === 'POST') admin_set_role($u, (int)($parts[2] ?? 0), body());
             if ($sub === 'news') admin_news($u, $method, $parts);
             if ($sub === 'sites') admin_sites($u, $method, $parts);
+            if ($sub === 'postcards') admin_postcards($u, $method, $parts);
             if ($sub === 'pubs') admin_pubs($u, $method, $parts);
             if ($sub === 'offer') admin_offer($u, $method, $parts);
             if ($sub === 'settings' && $method === 'GET') admin_settings();

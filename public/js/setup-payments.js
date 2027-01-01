@@ -9,7 +9,7 @@ const day = (t) => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeri
 function state(d) {
   $('pay-state').innerHTML = d.connected
     ? `<p class="msg ok">Connected${d.account ? ` to <b>${esc(d.account)}</b>` : ''} in <b>${d.mode === 'live' ? 'live mode: real payments' : 'test mode: no real money'}</b>, with the key ending ${esc(d.keyEnds)}${d.since ? ` (since ${day(d.since)})` : ''}. To switch between test and live, paste the other key.</p>`
-    : '<p class="msg">Not connected yet: pubs can\'t pay until it is.</p>';
+    : '<p class="msg">Not connected yet: nobody can pay until it is.</p>';
   $('p-off').classList.toggle('hidden', !d.connected);
 }
 
@@ -39,7 +39,7 @@ form.addEventListener('submit', async (e) => {
     const d = await api('payments-setup', { method: 'POST', body: { key } });
     form.elements.key.value = '';
     state(d);
-    showMsg(msg, 'Connected. Pubs can now pay for their websites.', true);
+    showMsg(msg, 'Connected. Card payments are ready.', true);
   } catch (err) {
     showMsg(msg, err.message);
   }
