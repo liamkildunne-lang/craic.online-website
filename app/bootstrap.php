@@ -461,6 +461,22 @@ function migrate(PDO $pdo): void
               updated_at INTEGER NOT NULL
             );
         "),
+        // what admins change on the pub list, and the pubs they add; the list itself stays in public/track/pubs.json
+        17 => function () use ($pdo) {
+            $pdo->exec("
+                CREATE TABLE IF NOT EXISTS pub_changes (
+                  pub_id     TEXT PRIMARY KEY,
+                  added      INTEGER NOT NULL DEFAULT 0,
+                  data       TEXT NOT NULL,
+                  removed_at INTEGER,
+                  updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                  updated_at INTEGER NOT NULL
+                );
+            ");
+            // Listed under the city, but really in Chorlton, Didsbury and Heaton Moor
+            $st = $pdo->prepare('INSERT OR IGNORE INTO pub_changes (pub_id, data, updated_at) VALUES (?, ?, ?)');
+            foreach (['n1572973781' => 'Chorlton', 'n13342727735' => 'Didsbury', 'w231833076' => 'Heaton Moor'] as $id => $town) $st->execute([$id, json_encode(['town' => $town]), time()]);
+        },
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;

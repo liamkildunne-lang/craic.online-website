@@ -30,20 +30,22 @@
   </header>
 
   <main>
-    <section class="hero hero-video">
-      <video class="hero-bg" autoplay muted loop playsinline preload="auto" poster="/video/craic-hero.jpg" aria-hidden="true" tabindex="-1">
-        <source src="/video/craic-hero-small.mp4" type="video/mp4" media="(max-width: 700px)">
-        <source src="/video/craic-hero.mp4" type="video/mp4">
-      </video>
-      <div class="hero-shade" aria-hidden="true"></div>
-      <button class="hero-pause" type="button" aria-label="Pause the video" aria-pressed="false"><span class="hp-icon" aria-hidden="true"></span></button>
+    <section class="hero hero-film">
       <div class="wrap hero-in">
-        <div class="eyebrow">Apps and games with a bit of craic</div>
-        <h1 data-edit="home-1">Where's the craic tonight?</h1>
-        <p class="lead" data-edit="home-2">Craic Online is home to <strong>Craic Track</strong>, the Irish pub tracker where you rate the pint and the craic, and <strong>Craic GAA 27</strong>, a 3D Gaelic football game that's coming soon.</p>
-        <div class="actions">
-          <a class="btn" href="/track/" data-edit="home-3">Open Craic Track</a>
-          <a class="btn ghost" href="/craic-gaa-27/" data-edit="home-4">See Craic GAA 27</a>
+        <div class="film">
+          <video class="hero-bg" autoplay muted loop playsinline preload="metadata" poster="/video/pint-hero.jpg" aria-hidden="true" tabindex="-1">
+            <source src="/video/pint-hero-small.mp4" type="video/mp4" media="(max-width: 700px)">
+            <source src="/video/pint-hero.mp4" type="video/mp4">
+          </video>
+          <button class="hero-pause" type="button" aria-label="Pause the video" aria-pressed="false"><span class="hp-icon" aria-hidden="true"></span></button>
+        </div>
+        <div>
+          <h1 data-edit="home-1">Where's the craic tonight?</h1>
+          <p class="lead" data-edit="home-2">Craic Online is home to <strong>Craic Track</strong>, the Irish pub tracker where you rate the pint and the craic, and <strong>Craic GAA 27</strong>, a 3D Gaelic football game that's coming soon.</p>
+          <div class="actions">
+            <a class="btn green" href="/track/" data-edit="home-3">Open Craic Track</a>
+            <a class="btn ghost" href="/craic-gaa-27/" data-edit="home-4">See Craic GAA 27</a>
+          </div>
         </div>
       </div>
     </section>
@@ -57,13 +59,9 @@
         </div>
         <div class="apps">
           <article class="app-card">
-            <div class="art track-art">
+            <div class="art card-art">
+              <img src="/img/postcards/osheas-manchester.webp" alt="A watercolour of the queue outside O'Sheas in Manchester on St Patrick's Day" loading="lazy">
               <span class="badge live" data-edit="home-7">Live now</span>
-              <div>
-                <strong>Craic Bar</strong>
-                <div class="meter"><i></i></div>
-                <div>The craic was 90!</div>
-              </div>
             </div>
             <div class="body">
               <div class="badges"><span class="badge live" data-edit="home-8">Web · Android app on the way</span></div>
@@ -104,6 +102,24 @@
               </div>
             </div>
           </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="postcards">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 data-edit="home-41">Postcards from the pub</h2>
+          <p data-edit="home-42">A few of our locals around Manchester. Pick one to see its score and what's on.</p>
+        </div>
+        <div class="postcards">
+          <a class="postcard" href="/track/?pub=w136999888"><img src="/img/postcards/oconnells-manchester-small.webp" width="720" height="480" alt="Watercolour postcard of O'Connell's, Manchester" loading="lazy"></a>
+          <a class="postcard" href="/track/?pub=m-kennedy-s-irish-bar-wa141rz"><img src="/img/postcards/kennedys-altrincham-small.webp" width="720" height="480" alt="Watercolour postcard of Kennedy's, Altrincham" loading="lazy"></a>
+          <a class="postcard" href="/track/?pub=n1572973781"><img src="/img/postcards/duffys-chorlton-small.webp" width="720" height="480" alt="Watercolour postcard of Duffy's Bar, Chorlton" loading="lazy"></a>
+          <a class="postcard" href="/track/?pub=n1325785049"><img src="/img/postcards/osheas-manchester-small.webp" width="720" height="480" alt="Watercolour postcard of O'Sheas, Manchester" loading="lazy"></a>
+          <a class="postcard" href="/track/?pub=w231833076"><img src="/img/postcards/cassidys-heaton-moor-small.webp" width="720" height="480" alt="Watercolour postcard of Cassidys, Heaton Moor" loading="lazy"></a>
+          <a class="postcard" href="/track/?pub=n13342727735"><img src="/img/postcards/kennedys-didsbury-small.webp" width="720" height="480" alt="Watercolour postcard of Kennedy's, Didsbury" loading="lazy"></a>
+          <a class="postcard" href="/track/?pub=m-banshee-sk11ty"><img src="/img/postcards/banshee-stockport-small.webp" width="720" height="480" alt="Watercolour postcard of The Banshee, Stockport" loading="lazy"></a>
         </div>
       </div>
     </section>

@@ -2,6 +2,7 @@
 // /crawl/ plans a new one, /crawl/?start={pubId} starts from a pub, /crawl/?c={code} shows a saved one.
 import { api, me, esc } from '/js/common.js';
 import { shareHtml, wireShare } from '/js/share.js';
+import { loadPubList } from '/js/pubs.js';
 
 const $ = (id) => document.getElementById(id);
 const el = $('crawl');
@@ -188,7 +189,7 @@ async function renderMine() {
 }
 
 (async () => {
-  [pubs, user] = await Promise.all([fetch('/track/pubs.json').then((r) => r.json()), me()]);
+  [pubs, user] = await Promise.all([loadPubList().then((l) => l.pubs), me()]);
   byId = new Map(pubs.map((p) => [p.id, p]));
   const code = params.get('c');
   if (code) await open(code);

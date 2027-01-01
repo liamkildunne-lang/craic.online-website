@@ -14,6 +14,8 @@ The website for Craic Online:
 - Email goes out over SMTP using a built-in client in `app/mailer.php`. Settings are in `app/config.php`, copied from `config.sample.php` and git-ignored.
 - The map is Leaflet (in `public/vendor/`) with OpenStreetMap tiles.
 - The pub list (`public/track/pubs.json`) is copied from the `irish-pub` app's `src/data/pubs.json`. Copy it again when pubs are added there.
+- Admins change, add and delete pubs on **Admin → Pubs**. Those changes are kept in the database (`pub_changes`) and laid over `pubs.json`, by `app/pubs.php` on the server and `public/js/pubs.js` in the browser, so copying in a newer file doesn't lose them.
+- The postcard pictures are in `public/img/postcards/`; `public/track/postcards.json` says which pub each one belongs to.
 
 ```
 app/          PHP code, config and database schema (not web-visible)

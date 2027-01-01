@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#0b3d2e">
   <link rel="icon" href="/img/brand/craic-track-icon.png">
   <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
 </head>
 <body class="admin-body">
   <header class="site-head">
@@ -135,8 +136,10 @@
       <section id="tab-pubs" class="card hidden">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
           <h2 style="margin:0">Pubs</h2>
-          <a class="btn small" id="pb-csv" href="/api/admin/pubs?format=csv">Download as a spreadsheet</a>
+          <div class="row-btns"><button class="btn small green" type="button" id="pb-add">Add a pub</button>
+          <a class="btn small" id="pb-csv" href="/api/admin/pubs?format=csv">Download as a spreadsheet</a></div>
         </div>
+        <div id="pb-form" class="hidden"></div>
         <p class="muted small">Every pub on Craic Track with its contact details, owner, website and how selling it a website is going. <b>Prospects</b> are pubs with no website (their own or on craic.online) that have an email address, and haven't said no.</p>
         <details class="offer-box" id="offer-box">
           <summary>Website offer email</summary>
@@ -173,6 +176,7 @@
           <select name="site" aria-label="craic.online site"><option value="">craic.online site: any</option><option value="yes">Has one</option><option value="no">Hasn't</option></select>
           <select name="owner" aria-label="Owner"><option value="">Owner: any</option><option value="yes">Owner on Craic Track</option><option value="no">No owner yet</option></select>
           <select name="outreach" aria-label="Status"><option value="">Status: any</option><option value="none">Not contacted</option></select>
+          <select name="list" aria-label="Which pubs"><option value="">All pubs</option><option value="honorary">May as well be Irish</option><option value="added">Added by us</option><option value="edited">Changed by us</option><option value="hidden">Off the map</option></select>
           <select name="sort" aria-label="Sort"><option value="name">A to Z</option><option value="area">By area</option><option value="ratings">Most rated</option><option value="outreach">Last contacted</option></select>
           <label class="check"><input type="checkbox" name="prospects" value="1"> Prospects only</label>
         </form>
@@ -285,6 +289,7 @@
   </footer>
 
   <script type="module" src="/js/common.js"></script>
+  <script src="/vendor/leaflet/leaflet.js"></script>
   <script type="module" src="/js/admin.js"></script>
   <dialog id="pick-dlg" class="pick-dlg" aria-labelledby="pick-h">
     <div class="pick-top"><h2 id="pick-h">Choose a picture</h2>

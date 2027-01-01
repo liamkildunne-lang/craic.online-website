@@ -1,6 +1,7 @@
 // Account page: sign in, create account, password reset, and the signed-in profile
 // (picture, details, pub claims, security, delete).
 import { api, me, esc, showMsg, avatarHtml, AREAS, areaLabel } from '/js/common.js';
+import { loadPubList } from '/js/pubs.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -72,7 +73,7 @@ function wire(form, handler) {
 
 /* ---------- pub search (sign-up and "claim a pub") ---------- */
 let pubsPromise = null;
-const pubs = () => (pubsPromise ||= fetch('/track/pubs.json').then((r) => r.json()));
+const pubs = () => (pubsPromise ||= loadPubList().then((l) => l.pubs));
 
 function pubPicker(form) {
   const input = form.querySelector('.pub-search');

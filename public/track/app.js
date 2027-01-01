@@ -2,6 +2,7 @@
 import { api, me, esc, avatarHtml } from '/js/common.js';
 import { loadCountries, currency, currencyCode, symbolFor, money } from '/js/currency.js';
 import { shareHtml, wireShare } from '/js/share.js';
+import { loadPubList, HONORARY } from '/js/pubs.js';
 const icon = (n) => `<svg class="i" aria-hidden="true"><use href="/img/icons.svg#${n}"/></svg>`;
 
 const MAX_CRAIC = 90;
@@ -48,6 +49,7 @@ const SHOW = [
   ['sport', 'Shows the sport'],
   ['photos', 'Has photos'],
   ['rated', 'Rated by people'],
+  ['honorary', HONORARY],
   ['been', "Pubs I've been to"],
   ['todo', "Pubs I haven't been to"],
 ];
@@ -63,7 +65,7 @@ const state = {
   pubs: [], byId: new Map(), stats: {}, user: null,
   region: 'all', q: '', sort: 'top', show: 'all', drink: '', here: null, selected: null, tab: 'pubs',
   drinks: [], gigs: null, gigKind: 'allmusic', gigArea: 'all', gigMode: 'tour', tours: null, tourStyle: 'all', tourWhere: 'all', tourQ: '', tourLimit: 120,
-  hidden: new Set(), weeklyKind: 'trad', weeklyArea: 'all', weekly: {}, match: null, matchSport: 'all', matchArea: 'all',
+  postcards: {}, hidden: new Set(), weeklyKind: 'trad', weeklyArea: 'all', weekly: {}, match: null, matchSport: 'all', matchArea: 'all',
 };
 const mobile = () => matchMedia('(max-width: 820px)').matches;
 
@@ -90,6 +92,7 @@ function matches(p) {
     sport: (s.sports || []).length > 0 || (s.weekly || []).some(([k]) => k === 'sport'),
     photos: (s.photos ?? 0) > 0,
     rated: (s.ratings ?? 0) > 0,
+    honorary: !!p.honorary,
     been: been(p),
     todo: !been(p),
   }[state.show];
@@ -122,7 +125,7 @@ const cluster = L.markerClusterGroup({
 const solo = L.layerGroup().addTo(map);
 
 function pinIcon(p) {
-  const cls = ['pub-pin', been(p) && 'been', (craicOf(p) ?? 0) >= 75 && 'hot', state.selected === p.id && 'sel'].filter(Boolean).join(' ');
+  const cls = ['pub-pin', p.honorary && 'honorary', been(p) && 'been', (craicOf(p) ?? 0) >= 75 && 'hot', state.selected === p.id && 'sel'].filter(Boolean).join(' ');
   return L.divIcon({ className: '', html: `<div class="${cls}"></div>`, iconSize: [18, 18], iconAnchor: [9, 9] });
 }
 function drawMarkers() {
@@ -172,7 +175,7 @@ function renderList() {
     return `<li tabindex="0" data-id="${esc(p.id)}">
       ${state.stats[p.id]?.cover ? `<div class="pin photo"><img src="${esc(state.stats[p.id].cover)}" alt="" loading="lazy">${been(p) ? `<span class="tick">${icon('check')}</span>` : ''}</div>`
         : `<div class="pin ${been(p) ? 'been' : ''}">${been(p) ? icon('check') : icon('pint')}</div>`}
-      <div class="main"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.town || p.address)}${dist}</div>${musicOn(p) ? `<div class="tag">${icon('music')} ${musicOn(p) === today() ? 'Live music tonight' : 'Live music ' + esc(dayLabel(musicOn(p)).replace(/^Tomorrow$/, 'tomorrow'))}</div>` : ''}</div>
+      <div class="main"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.town || p.address)}${dist}</div>${p.honorary ? `<div class="tag honorary">${HONORARY}</div>` : ''}${musicOn(p) ? `<div class="tag">${icon('music')} ${musicOn(p) === today() ? 'Live music tonight' : 'Live music ' + esc(dayLabel(musicOn(p)).replace(/^Tomorrow$/, 'tomorrow'))}</div>` : ''}</div>
       <div class="score">${esc(pctLabel(p))}${c != null ? `<span class="c">Craic ${c}/90</span>` : ''}</div>
     </li>`;
   }).join('') || '<li class="muted">No pubs match. Try another search or area.</li>';
@@ -319,6 +322,8 @@ function top(p, cover = null, canManage = false, site = null) {
     <h2>${esc(p.name)}</h2>
     <div class="addr">${esc(p.address || p.town)}</div>
   </div>
+  ${p.honorary ? `<div class="honorary-note"><b>${HONORARY}</b><span>Not an Irish pub, but you'd never complain.</span></div>` : ''}
+  ${state.postcards[p.id] ? `<a class="postcard pub-postcard" href="/img/postcards/${state.postcards[p.id]}.webp" target="_blank" rel="noopener"><img src="/img/postcards/${state.postcards[p.id]}-small.webp" width="720" height="480" alt="Watercolour postcard of ${esc(p.name)}"></a>` : ''}
   <div class="block links">${links}</div>${share}`;
 }
 function renderPub(p, d) {
@@ -333,6 +338,8 @@ function renderPub(p, d) {
   $('p-pub').innerHTML = `${top(p, d.cover, d.canManage, d.site)}
   ${d.status ? `<div class="block status-note"><b>${d.status === 'removed' ? 'Taken off the map.' : 'Being checked.'}</b> ${d.status === 'removed' ? 'This pub was reported as closed or not an Irish pub, and that was checked. Your own visits and ratings are kept.' : 'A few people have said this pub has closed or isn\'t an Irish pub, so it\'s off the map until it\'s checked.'}</div>` : ''}
   ${d.iOwn || (u && u.admin) ? `<a class="owner-stats" href="/my-pub/?id=${encodeURIComponent(p.id)}">${d.iOwn ? 'Your pub' : 'Admin'}: see how it's doing (views, rank, reviews) →</a>` : ''}
+  ${u && u.admin ? `<div class="block admin-row"><a class="btn small ghost-dark" href="/admin/?pub=${encodeURIComponent(p.id)}#pubs">Edit this pub</a>
+    <button class="btn small honorary-btn" id="honorary" type="button" aria-pressed="${!!p.honorary}">${HONORARY}</button></div>` : ''}
   <div class="block">
     <div class="pct">${d.pct == null ? '–' : d.pct + '%'}</div>
     <div class="muted small">${d.pct == null ? 'Not rated yet. Be the first!' : `overall · from ${d.ratings} rating${d.ratings === 1 ? '' : 's'}`}</div>
@@ -442,13 +449,23 @@ function renderPub(p, d) {
   <div class="block is-right">
     <h3>Is this right?</h3>
     ${d.myFlag ? `<p class="small" style="margin:0">You said: <b>${esc((FLAGS.find(([k]) => k === d.myFlag) || [, d.myFlag])[1])}</b>. Thanks, it'll be checked. <button class="linkish small" id="unflag">Take it back</button></p>`
-      : u && u.verified ? `<p class="small muted" style="margin:0 0 8px">Closed down, or not really an Irish pub? Tell us. When 3 people say so, it comes off the map until it's checked.</p>
-      <form id="flag-form"><div class="filter-row">${FLAGS.map(([k, l]) => `<label class="check-inline"><input type="radio" name="reason" value="${k}" required> ${l}</label>`).join('')}</div>
+      : u && u.verified ? `<p class="small muted" style="margin:0 0 8px">${p.honorary ? 'Closed down, or something wrong?' : 'Closed down, or not really an Irish pub?'} Tell us. When 3 people say so, it comes off the map until it's checked.</p>
+      <form id="flag-form"><div class="filter-row">${FLAGS.filter(([k]) => !(p.honorary && k === 'not-irish')).map(([k, l]) => `<label class="check-inline"><input type="radio" name="reason" value="${k}" required> ${l}</label>`).join('')}</div>
       <input name="note" maxlength="300" placeholder="What's wrong? (needed for 'something else')" style="margin-top:6px">
       <div class="form-actions"><button class="btn small ghost-dark" type="submit">Send</button><span class="small" id="flag-out"></span></div></form>`
       : signin('report a closed or wrong pub')}
   </div>`;
 
+  $('honorary')?.addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    try {
+      const { pub } = await api(`admin/pubs/${encodeURIComponent(p.id)}/honorary`, { method: 'POST', body: { on: !p.honorary } });
+      p.honorary = pub.honorary;
+      drawMarkers();
+      renderList();
+      renderPub(p, d);
+    } catch (err) { alert(err.message); e.target.disabled = false; }
+  });
   wireShare($('p-pub'));
   $('back').onclick = () => {
     // Opened from inside the page: step back in the browser's history too, so its back button stays in step.
@@ -1067,15 +1084,17 @@ window.addEventListener('popstate', () => {
 });
 
 (async () => {
-  const [pubs, user, drinks, retired, countries] = await Promise.all([fetch('/track/pubs.json').then((r) => r.json()), me(), fetch('/track/drinks.json').then((r) => r.json()),
-    fetch('/track/retired.json').then((r) => r.json()).catch(() => []), loadCountries()]);
+  const [{ pubs, gone }, user, drinks, retired, countries, postcards] = await Promise.all([loadPubList(), me(), fetch('/track/drinks.json').then((r) => r.json()),
+    fetch('/track/retired.json').then((r) => r.json()).catch(() => []), loadCountries(),
+    fetch('/track/postcards.json').then((r) => r.json()).catch(() => ({}))]);
+  state.postcards = postcards;
   // The rest of the world: one area per country (per state in the US) with pubs on the list.
   for (const c of countries) {
     ABROAD.set(c.key, c);
     REGIONS.push({ key: c.key, label: c.country ? `${c.label}, ${c.country === 'United States' ? 'USA' : c.country}` : c.label, center: c.center, zoom: c.zoom });
   }
   // Pubs taken off the list: not on the map or in the list, but your earlier visits and ratings still show.
-  for (const p of retired) state.byId.set(p.id, { ...p, retired: true });
+  for (const p of [...retired, ...gone]) state.byId.set(p.id, { ...p, retired: true });
   state.pubs = pubs;
   state.user = user;
   state.drinks = drinks;

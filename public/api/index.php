@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 // The JSON API behind sign-in and Craic Track. Every request to /api/... comes through here.
 require __DIR__ . '/../../app/bootstrap.php';
+require __DIR__ . '/../../app/pubs.php';
 require __DIR__ . '/../../app/tours.php';
 require __DIR__ . '/../../app/campaigns.php';
 require __DIR__ . '/../../app/social.php';
@@ -138,19 +139,6 @@ function notify_claim(int $claimId): void
         email_html("Pub claim: $pub", "{$c['name']} ({$c['email']}) says they're the " . strtolower(ROLES[$c['role']] ?? $c['role']) . " of $pub. Phone: " . ($c['phone'] ?: '-') . ". Message: " . ($c['message'] ?: '-') . ". Check it, e.g. by ringing the pub, then approve or reject. Reject: $no", 'Approve claim', $ok),
         $c['email']);
 }
-function pubs_by_id(): array
-{
-    static $by = null;
-    if ($by === null) {
-        $by = [];
-        // Pubs taken off the list still have names for emails about them.
-        foreach (['retired', 'pubs'] as $f) {
-            $list = json_decode((string)@file_get_contents(__DIR__ . "/../track/$f.json"), true);
-            foreach (is_array($list) ? $list : [] as $p) $by[$p['id']] = $p;
-        }
-    }
-    return $by;
-}
 function is_owner(int $uid, string $pid): bool
 {
     return (bool)q("SELECT 1 FROM claims WHERE user_id = ? AND pub_id = ? AND status = 'approved'", [$uid, $pid])->fetch();
@@ -176,16 +164,6 @@ function price_range(string $pid): array
         'ISK' => [100, 4000], 'CZK' => [10, 300], 'PLN' => [1, 80], 'HUF' => [100, 6000], 'RON' => [1, 80], 'RSD' => [50, 1500],
         'MKD' => [20, 800], 'ALL' => [50, 1500], 'BAM' => [1, 30], 'MDL' => [5, 300], 'UAH' => [10, 500],
     ][$cur] ?? [1, 20];
-}
-function pub_ids(): array
-{
-    static $ids = null;
-    if ($ids === null) {
-        $pubs = json_decode(file_get_contents(__DIR__ . '/../track/pubs.json'), true);
-        $ids = [];
-        foreach ($pubs as $p) $ids[$p['id']] = true;
-    }
-    return $ids;
 }
 function check_pub(string $id): void
 {
@@ -766,6 +744,10 @@ try {
             out(['ok' => true]);
 
         /* ----- Craic Track ----- */
+
+        // what admins changed or added on the pub list (the rest is the file /track/pubs.json)
+        case 'pub-changes':
+            out(pub_changes_out());
 
         case 'pubs':
             $u = current_user();

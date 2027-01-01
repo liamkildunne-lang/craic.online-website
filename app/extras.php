@@ -30,7 +30,8 @@ function hidden_pubs(): array
 function pub_flag_count(string $pid): int
 {
     $since = (int)(q("SELECT at FROM pub_status WHERE pub_id = ? AND status = 'kept'", [$pid])->fetchColumn() ?: 0);
-    return (int)q("SELECT COUNT(*) FROM pub_flags WHERE pub_id = ? AND reason IN ('closed', 'not-irish') AND at > ?", [$pid, $since])->fetchColumn();
+    $reasons = is_honorary($pid) ? "'closed'" : "'closed', 'not-irish'";
+    return (int)q("SELECT COUNT(*) FROM pub_flags WHERE pub_id = ? AND reason IN ($reasons) AND at > ?", [$pid, $since])->fetchColumn();
 }
 
 function flag_pub(array $u, string $pid, array $b): array
@@ -41,6 +42,7 @@ function flag_pub(array $u, string $pid, array $b): array
         return ['ok' => true, 'flag' => null];
     }
     if (!isset(FLAG_REASONS[$reason])) fail('Pick what\'s wrong.');
+    if ($reason === 'not-irish' && is_honorary($pid)) fail('We know. It may as well be.');
     $note = clean_text($b['note'] ?? '', 300, 'note');
     if ($reason === 'wrong' && !$note) fail('Say what\'s wrong, so it can be fixed.');
     if (rate_limited('flag:' . $u['id'], 20, 86400)) fail('That\'s a lot of reports for one day. Try again tomorrow.', 429);
