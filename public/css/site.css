@@ -115,17 +115,20 @@ textarea { min-height: 120px; resize: vertical; }
 .site-foot a { color: var(--gold-2); }
 
 /* ----- GAA 27 page ----- */
-.gaa-hero { position: relative; color: var(--white); background: #08140f; padding: 0; }
-.gaa-hero .cover { position: absolute; inset: 0; background: center / cover no-repeat; opacity: .45; }
-.gaa-hero .wrap { position: relative; padding: 90px 0 100px; display: grid; grid-template-columns: auto 1fr; gap: 36px; align-items: center; }
-.gaa-hero .logo { width: 200px; height: auto; filter: drop-shadow(0 8px 24px rgba(0,0,0,.6)); }
-@media (max-width: 760px) { .gaa-hero .wrap { grid-template-columns: 1fr; padding: 56px 0 64px; } .gaa-hero .logo { width: 140px; } }
+.gaa-hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 36px; align-items: center; }
+.gaa-hero .logo { display: block; width: 100%; max-width: 440px; height: auto; margin: 0 0 18px -6px; }
+.gaa-hero .lead { font-size: 1.15rem; max-width: 38rem; }
+.gaa-hero .scene { width: 100%; height: auto; filter: brightness(1.06); mix-blend-mode: multiply; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#gallery { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 22px; }
+#gallery img { height: auto; }
+@media (max-width: 860px) { .gaa-hero .wrap { grid-template-columns: 1fr; gap: 18px; } .gaa-hero .scene { order: -1; } }
 .age-strip { background: var(--red); color: var(--white); font-weight: 700; text-align: center; padding: 10px 16px; }
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
-.gallery figure { margin: 0; background: var(--stout); border-radius: 12px; overflow: hidden; cursor: zoom-in; }
+.gallery figure { margin: 0; background: var(--white); border: 1px solid #d8ccb4; padding: 7px 7px 0; box-shadow: 0 1px 2px rgba(43,37,32,.16), 0 8px 18px rgba(43,37,32,.12); overflow: hidden; cursor: zoom-in; }
 .gallery img { width: 100%; aspect-ratio: 844 / 390; object-fit: cover; transition: transform .25s; }
 .gallery figure:hover img { transform: scale(1.03); }
-.gallery figcaption { color: #e9e0d0; padding: 10px 14px; font-size: .9rem; }
+.gallery figcaption { padding: 8px 6px 11px; font-family: var(--hand); font-size: 1.12rem; line-height: 1.25; }
 .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.9); display: grid; place-items: center; z-index: 3000; padding: 20px; cursor: zoom-out; }
 .lightbox img { max-height: 86vh; border-radius: 8px; }
 .lightbox p { color: #eee; text-align: center; margin-top: 10px; }
@@ -851,7 +854,7 @@ h1, h2 { font-weight: 800; }
 h1, h2, h3, .pct, b { font-variant-numeric: lining-nums; }
 .nav a.btn, .nav a.btn:hover { color: var(--stout); }
 .eyebrow, .admin-crumb { font-family: var(--hand); font-size: 1.2rem; font-weight: 400; letter-spacing: .01em; text-transform: none; color: var(--green-2); }
-.fp-hero .eyebrow, .gaa-hero .eyebrow { color: var(--gold-2); }
+.fp-hero .eyebrow { color: var(--gold-2); }
 /* the header is a pub's fascia: bottle green with a gold line */
 .site-head { background: var(--green); border-bottom: 2px solid var(--ink); box-shadow: inset 0 -5px 0 var(--green), inset 0 -6px 0 var(--gold); }
 .brand { font-weight: 800; }
