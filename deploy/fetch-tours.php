@@ -17,8 +17,8 @@ if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) exit(0); // already running
 if (in_array('--if-due', $argv, true)) {
     $last = (int)(tours_status()['at'] ?? 0);
     $due = is_file($flag) || !is_file("$dir/tour-pages.json") || $last < time() - 20 * 3600;
-    // After a failure, wait an hour before trying again.
-    if (!is_file($flag) && !(tours_status()['ok'] ?? true) && $last > time() - 3600) $due = false;
+    // After a failure, try again an hour later rather than the next day.
+    if (!is_file($flag) && !(tours_status()['ok'] ?? true)) $due = $last < time() - 3600;
     if (!$due && pages_unfinished()) {
         // Carry on with bands whose websites haven't been read yet, without asking the ticket sites again.
         pages_refresh(fn($line) => print("$line\n"));
