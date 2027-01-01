@@ -33,7 +33,9 @@ function prepare() {
       if (d < best) { best = d; paintOf[i] = k; }
     });
     const light = 0.3 * r + 0.59 * g + 0.11 * b;
-    inkOf[i] = Math.max(0, Math.min(1, (168 - light) / 105)) * 255;
+    // place names are a pale grey or violet on the ordinary map: ink them more strongly than coloured roads
+    const grey = Math.max(r, g, b) - Math.min(r, g, b) < 48;
+    inkOf[i] = Math.max(0, Math.min(1, grey ? (180 - light) / 62 : (168 - light) / 105)) * 255;
   }
   pigment = makePigment();
 }
