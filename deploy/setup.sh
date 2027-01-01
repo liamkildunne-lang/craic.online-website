@@ -12,7 +12,7 @@ QUICK=${1:-}   # --quick: skip installing packages (used by autoupdate.sh)
 if [ "$(id -u)" -ne 0 ]; then echo "Run this as root (or with sudo)."; exit 1; fi
 if [ ! -f "$SITE/public/index.html" ]; then echo "Clone the repo to $SITE first (see DEPLOY.md)."; exit 1; fi
 
-PKGS="nginx php8.3-fpm php8.3-sqlite3 php8.3-mbstring php8.3-cli php8.3-gd php8.3-curl certbot python3-certbot-nginx ufw git unattended-upgrades fail2ban sqlite3 curl"
+PKGS="nginx php8.3-fpm php8.3-sqlite3 php8.3-mbstring php8.3-cli php8.3-gd php8.3-curl php8.3-xml certbot python3-certbot-nginx ufw git unattended-upgrades fail2ban sqlite3 curl"
 export DEBIAN_FRONTEND=noninteractive
 PHP_RESTART=
 if [ "$QUICK" != "--quick" ]; then

@@ -8,6 +8,7 @@ declare(strict_types=1);
 // and can give a page's address, or paste its dates, for a band it missed. All kept in data/tour-pages.json.
 
 const PAGE_SOURCE = "Band's site";
+const PAGE_READER = 2; // raise this when the reading gets better, and every band's page is read again
 const PAGE_MAX_BYTES = 4_000_000;
 const PAGE_MONTHS = ['jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4, 'may' => 5, 'jun' => 6, 'jul' => 7, 'aug' => 8, 'sep' => 9, 'oct' => 10, 'nov' => 11, 'dec' => 12];
 const PAGE_MON = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
@@ -756,9 +757,15 @@ function page_apply(array $g, array $page): ?array
 /** Bands never read yet (new ones, or the last run was cut short or the search was busy), at most once an hour. */
 function pages_unfinished(): bool
 {
-    $tried = tours_dir() . '/tour-pages.now';
+    if (!class_exists('DOMDocument')) return false; // needs the php-xml package: deploy/setup.sh installs it
+    $tried = tours_dir() . '/tour-pages-' . PAGE_READER . '.now';
     if (is_file($tried) && filemtime($tried) > time() - 3600) return false;
-    return (bool)array_diff(array_column(tours_acts()['acts'], 'name'), array_map('strval', array_keys(pages_all())));
+    return (bool)array_diff(array_column(tours_acts()['acts'], 'name'), array_map('strval', array_keys(array_filter(pages_all(), 'page_current'))));
+}
+/** Read by this version of the reader, or not to be read at all. */
+function page_current(array $page): bool
+{
+    return !empty($page['off']) || ($page['reader'] ?? 1) === PAGE_READER;
 }
 
 /**
@@ -770,17 +777,19 @@ function pages_refresh(?callable $log = null): void
     $log ??= fn() => null;
     $today = date('Y-m-d');
     $down = 0;
+    if (!class_exists('DOMDocument')) { $log('PHP\'s xml package isn\'t installed, so the bands\' pages can\'t be read.'); return; }
     // Which band is being read, so if one ever brings the whole run down it's passed over next time.
-    $now = tours_dir() . '/tour-pages.now';
+    $now = tours_dir() . '/tour-pages-' . PAGE_READER . '.now';
     $stuck = is_file($now) ? trim((string)file_get_contents($now)) : '';
     if ($stuck !== '') pages_change(function (array &$all) use ($stuck) {
-        $all[$stuck] = ['checked' => time(), 'error' => 'Their website couldn\'t be read last time.'] + ($all[$stuck] ?? ['url' => '', 'auto' => true, 'searched' => time(), 'gigs' => [], 'at' => microtime(true)]);
+        $all[$stuck] = ['reader' => PAGE_READER, 'checked' => time(), 'error' => 'Their website couldn\'t be read last time.'] + ($all[$stuck] ?? ['url' => '', 'auto' => true, 'searched' => time(), 'gigs' => [], 'at' => microtime(true)]);
     });
     file_put_contents($now, '');
     $seeded = array_filter(array_column(json_decode((string)file_get_contents(__DIR__ . '/irish-acts.json'), true)['acts'], 'site', 'name'));
     foreach (array_column(tours_acts()['acts'], 'name') as $act) {
         $page = pages_all()[$act] ?? null;
-        if (!empty($page['off']) || ($page['checked'] ?? 0) > time() - 6 * 3600) continue;
+        $current = $page && page_current($page);
+        if (!empty($page['off']) || ($current && ($page['checked'] ?? 0) > time() - 6 * 3600)) continue;
         file_put_contents($now, $act);
         $url = $page['url'] ?? '';
         $auto = $page ? !empty($page['auto']) : true;
@@ -793,7 +802,7 @@ function pages_refresh(?callable $log = null): void
         try {
             if ($url === '') {
                 // Look for the website; ask again once a month if there wasn't one.
-                if (($down > 2 && !isset($seeded[$act])) || ($page['searched'] ?? 0) > time() - 30 * 86400) continue;
+                if (($down > 2 && !isset($seeded[$act])) || ($current && ($page['searched'] ?? 0) > time() - 30 * 86400)) continue;
                 try { $url = (string)page_search_site($act); } catch (RuntimeException $e) { $down++; $log("$act: " . $e->getMessage()); continue; }
                 $new['searched'] = time();
                 $auto = true;
@@ -826,7 +835,7 @@ function pages_refresh(?callable $log = null): void
                 $ids = array_column($gigs, 'id');
                 foreach ($was['gigs'] as $g) if (!empty($g['pasted']) && !in_array($g['id'], $ids, true)) $gigs[] = $g;
             }
-            $all[$act] = $new + ['url' => $url, 'auto' => $auto, 'gigs' => $gigs ?? $was['gigs'], 'years' => $memory, 'unsure' => $unsure, 'checked' => time(), 'error' => $error] + $was;
+            $all[$act] = $new + ['reader' => PAGE_READER, 'url' => $url, 'auto' => $auto, 'gigs' => $gigs ?? $was['gigs'], 'years' => $memory, 'unsure' => $unsure, 'checked' => time(), 'error' => $error] + $was;
         });
         if ($gigs) tours_publish(); // show them as they're found: a full run takes a while
         $log("$act (own site " . ($url ?: 'not found') . '): ' . ($error ?? count($gigs ?? []) . " gigs, $unsure unsure"));
@@ -991,7 +1000,7 @@ function pages_api(array $u, string $method, string $do): void
             if ($url === '') $gigs = array_map(fn($g) => $g + ['pasted' => true], $gigs);
             // Ones ticked by hand stay up. A site we found ourselves goes on being read the careful way.
             $yes = array_values(array_unique([...($old['yes'] ?? []), ...array_column($gigs, 'id')]));
-            $all[$name] = ['url' => $url, 'auto' => $url === '' || (!empty($old['auto']) && ($old['url'] ?? '') === $url), 'yes' => $yes, 'unsure' => 0, 'searched' => $old['searched'] ?? null, 'gigs' => $gigs, 'skip' => array_values(array_unique([...array_diff($old['skip'] ?? [], array_column($gigs, 'id')), ...$skip])),
+            $all[$name] = ['reader' => PAGE_READER, 'url' => $url, 'auto' => $url === '' || (!empty($old['auto']) && ($old['url'] ?? '') === $url), 'yes' => $yes, 'unsure' => 0, 'searched' => $old['searched'] ?? null, 'gigs' => $gigs, 'skip' => array_values(array_unique([...array_diff($old['skip'] ?? [], array_column($gigs, 'id')), ...$skip])),
                 'fix' => $fix + ($old['fix'] ?? []), 'years' => $years, 'at' => microtime(true), 'checked' => time(), 'error' => null];
         });
         tours_publish();
