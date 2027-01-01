@@ -381,7 +381,8 @@ function page_gig(array $lines, string $act, string $today, bool $us, array &$me
     $links = [];
     $all = implode(' · ', array_column($lines, 0));
     foreach ($lines as [$s, $url]) {
-        if ($url) $links[] = [$url, $s];
+        // maps, clips and social pages aren't where you buy a ticket
+        if ($url && !preg_match('#google\.[a-z.]+/maps|maps\.(google|apple)|goo\.gl/maps|soundclip|\.(mp3|jpe?g|png|webp)\b|(youtube|spotify|facebook|instagram)\.com#i', $url)) $links[] = [$url, $s];
         if (preg_match('/^(presale|on sale|tickets (go )?on sale)\b/i', $s)) continue;
         // blank the dates out back to front; the first one is the gig's
         $found = page_dates($s, $us);
