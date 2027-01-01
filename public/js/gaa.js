@@ -22,7 +22,7 @@ document.getElementById('gallery').addEventListener('click', (e) => {
   const img = fig.querySelector('img');
   const box = document.createElement('div');
   box.className = 'lightbox';
-  box.innerHTML = `<div><img src="${img.src}" alt=""><p></p></div>`;
+  box.innerHTML = `<div><img src="${img.dataset.full || img.src}" alt=""><p></p></div>`;
   box.querySelector('img').alt = img.alt;
   box.querySelector('p').textContent = fig.querySelector('figcaption').textContent;
   const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
