@@ -679,7 +679,7 @@ function page_wikidata(array $params): array
         $ok = curl_getinfo($ch, CURLINFO_RESPONSE_CODE) === 200;
         curl_close($ch);
         if ($ok && is_array($d) && !isset($d['error'])) { usleep(500000); return $d; }
-        if (!$wait || $wait > 20) break;
+        if (!$wait || $wait > 60) break;
         sleep($wait + 2 * $try); // busy: wait as long as it asks
     }
     throw new RuntimeException('The website search isn\'t answering.');
