@@ -477,6 +477,33 @@ function migrate(PDO $pdo): void
             $st = $pdo->prepare('INSERT OR IGNORE INTO pub_changes (pub_id, data, updated_at) VALUES (?, ?, ?)');
             foreach (['n1572973781' => 'Chorlton', 'n13342727735' => 'Didsbury', 'w231833076' => 'Heaton Moor'] as $id => $town) $st->execute([$id, json_encode(['town' => $town]), time()]);
         },
+        // the postcard shop (app/postcards.php): money in pence, 'key' lets a buyer who backs out of paying free their sets
+        18 => fn() => $pdo->exec("
+            CREATE TABLE IF NOT EXISTS postcard_orders (
+              id             INTEGER PRIMARY KEY AUTOINCREMENT,
+              key            TEXT NOT NULL,
+              qty            INTEGER NOT NULL,
+              price          INTEGER NOT NULL,
+              postage        INTEGER NOT NULL,
+              total          INTEGER,
+              status         TEXT NOT NULL,
+              live           INTEGER NOT NULL DEFAULT 0,
+              email          TEXT,
+              name           TEXT,
+              address        TEXT,
+              stripe_session TEXT,
+              stripe_payment TEXT,
+              created_at     INTEGER NOT NULL,
+              paid_at        INTEGER,
+              posted_at      INTEGER
+            );
+            CREATE INDEX IF NOT EXISTS postcard_orders_status ON postcard_orders(status, created_at);
+            -- people who asked to be told when there are postcards to buy
+            CREATE TABLE IF NOT EXISTS postcard_interest (
+              email TEXT PRIMARY KEY,
+              at    INTEGER NOT NULL
+            );
+        "),
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;
