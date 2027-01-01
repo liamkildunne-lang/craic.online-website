@@ -132,7 +132,7 @@ function drawMarkers() {
     let m = markers.get(p.id);
     if (!m) {
       m = L.marker([p.lat, p.lon], { title: p.name });
-      m.on('click', () => openPub(p.id));
+      m.on('click', () => tapPub(p));
       markers.set(p.id, m);
     }
     m.setIcon(pinIcon(p));
@@ -143,6 +143,22 @@ function drawMarkers() {
   cluster.addLayers(grouped);
   solo.clearLayers();
   for (const m of alone) solo.addLayer(m);
+}
+
+/** Tapping a pub on the map brings up its postcard. Beside the map its page opens too; on a phone the card links to it. */
+function tapPub(p) {
+  if (!mobile()) openPub(p.id, { move: false });
+  const art = state.postcards[p.id], photo = state.stats[p.id]?.cover;
+  const el = document.createElement('div');
+  el.innerHTML = `<button class="postcard map-postcard" aria-label="Open ${esc(p.name)}">
+    ${art ? `<img src="/img/postcards/${art}-small.webp" width="720" height="480" alt="Watercolour postcard of ${esc(p.name)}">`
+      : photo ? `<img src="${esc(photo)}" alt="">`
+        : `<span class="no-art"><img src="/img/brand/celtic-cross.webp" alt=""><b>${esc(p.name)}</b></span>`}
+    <span class="cap"><b>${esc(p.name)}</b><span>${esc([p.town, pctLabel(p)].filter(Boolean).join(' · '))}</span>${p.honorary ? `<em>${HONORARY}</em>` : ''}</span>
+    <span class="go">See the pub</span></button>`;
+  el.firstChild.onclick = () => { map.closePopup(); openPub(p.id); };
+  L.popup({ className: 'postcard-pop', minWidth: 250, maxWidth: 250, offset: [0, -6], autoPanPaddingTopLeft: [12, mobile() ? 64 : 12], autoPanPaddingBottomRight: [12, 12] })
+    .setLatLng([p.lat, p.lon]).setContent(el).openOn(map);
 }
 
 function fitRegion() {
@@ -279,17 +295,18 @@ document.querySelector('.side-tabs').addEventListener('click', (e) => {
 /* ---------- pub page ---------- */
 let lastListTab = 'pubs';
 let listScroll = 0;
-async function openPub(id, { push = true } = {}) {
+async function openPub(id, { push = true, move = true } = {}) {
   const p = state.byId.get(id);
   if (!p) return;
   // Remember where you came from (the map, the list, What's on...) so Back returns there.
   if (state.tab !== 'pub') { lastListTab = state.tab; listScroll = window.scrollY; }
   state.selected = id;
+  map.closePopup();
   drawMarkers();
   if (push) { history.pushState({ id }, '', `/track/?pub=${encodeURIComponent(id)}`); state.pushed = true; }
   document.title = `${p.name} · Craic Track`;
   setTab('pub');
-  if (!mobile()) map.setView([p.lat, p.lon], Math.max(map.getZoom(), 15));
+  if (!mobile() && move) map.setView([p.lat, p.lon], Math.max(map.getZoom(), 15));
   const el = $('p-pub');
   el.scrollTop = 0;
   if (mobile()) window.scrollTo(0, 0);

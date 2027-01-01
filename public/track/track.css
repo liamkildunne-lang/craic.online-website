@@ -241,3 +241,20 @@ ul.suggest { padding: 0; }
 .honorary-note { display: flex; flex-wrap: wrap; gap: 0 10px; padding: 10px 18px; background: #fbeadb; color: #6e3212; font-size: .92rem; }
 .honorary-note b { font-family: var(--hand); font-weight: 400; font-size: 1.2rem; line-height: 1.25; }
 .detail .admin-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* the postcard that comes up when you tap a pub on the map */
+.postcard-pop .leaflet-popup-content-wrapper { background: none; box-shadow: none; border-radius: 0; padding: 0; }
+.postcard-pop .leaflet-popup-content { margin: 0; font: inherit; }
+.postcard-pop .leaflet-popup-tip { background: var(--white); }
+.postcard-pop a.leaflet-popup-close-button { top: 10px; right: 10px; z-index: 1; width: 32px; height: 32px; font-size: 20px; line-height: 30px; border-radius: 50%; background: rgba(255,253,248,.92); color: var(--ink); }
+.map-postcard { width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.map-postcard > img { display: block; }
+.map-postcard .no-art { display: flex; align-items: center; justify-content: center; gap: 12px; aspect-ratio: 3 / 2; padding: 12px 20px; background: url(/img/paper/wash-sky.webp) center / 118% 112% no-repeat; }
+.map-postcard .no-art img { width: 58px; height: auto; aspect-ratio: auto; flex: none; }
+.map-postcard .no-art b { font-family: var(--display); font-size: 1.15rem; line-height: 1.2; color: var(--green); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.map-postcard .cap { display: block; padding: 8px 4px 2px; font-size: .88rem; color: var(--muted); }
+.map-postcard .cap b { display: block; font-family: var(--hand); font-weight: 400; font-size: 1.3rem; line-height: 1.15; color: var(--ink); }
+.map-postcard .no-art + .cap b { display: none; }
+.map-postcard .cap em { display: block; font-style: normal; color: #a04c1e; }
+.map-postcard .go { display: none; }
+@media (max-width: 820px) { .map-postcard .go { display: block; margin: 8px 0 1px; padding: 9px; text-align: center; font-weight: 700; background: var(--green); color: var(--white); border-radius: 6px; } }
