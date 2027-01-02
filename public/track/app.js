@@ -885,13 +885,21 @@ async function renderTours(el) {
     try { state.tours = await api('tours'); } catch (err) { el.innerHTML = `<div class="gigs-page">${MODE_TABS()}<div class="msg err">${esc(err.message)}</div></div>`; return; }
   }
   const t = state.tours;
-  const words = state.tourQ.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = state.tourQ.toLowerCase().replace(/[.,]/g, ' ').split(/\s+/).filter(Boolean);
+  const places = t.places || [];
+  const placeName = Object.fromEntries(places.map((p) => [p.key, p.kind === 'county' ? `Co. ${p.name}` : p.name]));
+  // Typing finds the city or county a gig is in too, e.g. "Kerry" finds Killarney.
+  const areaWords = (e) => (e.in || []).map((k) => (k.startsWith('co-') ? `co county ${placeName[k]}` : placeName[k])).join(' ');
   let list = t.events.filter((e) => (state.tourStyle === 'all' || e.style === state.tourStyle)
-    && (state.tourWhere === 'all' || state.tourWhere === 'near' || e.country === state.tourWhere)
-    && words.every((w) => `${e.act} ${e.title} ${e.venue} ${e.city}`.toLowerCase().includes(w)));
+    && (state.tourWhere === 'all' || state.tourWhere === 'near' || e.country === state.tourWhere || e.in?.includes(state.tourWhere))
+    && words.every((w) => `${e.act} ${e.title} ${e.venue} ${e.city} ${areaWords(e)}`.toLowerCase().includes(w)));
   // Near me: within about 60 km, nearest first.
   if (state.tourWhere === 'near' && state.here) list = list.filter((e) => e.lat != null && km(state.here, e) < 60);
   const shown = list.slice(0, state.tourLimit);
+  const count = {};
+  for (const e of t.events) if (state.tourStyle === 'all' || e.style === state.tourStyle) for (const k of [e.country, ...(e.in || [])]) count[k] = (count[k] || 0) + 1;
+  const opt = (k, l) => `<option value="${k}"${k === state.tourWhere ? ' selected' : ''}>${esc(l)}${count[k] ? ` (${count[k]})` : ''}</option>`;
+  const group = (kind, label) => `<optgroup label="${label}">${places.filter((p) => p.kind === kind).map((p) => opt(p.key, placeName[p.key])).join('')}</optgroup>`;
   const months = [];
   for (const e of shown) { const m = e.date.slice(0, 7); if (!months.length || months[months.length - 1][0] !== m) months.push([m, []]); months[months.length - 1][1].push(e); }
   const card = (e) => {
@@ -907,18 +915,19 @@ async function renderTours(el) {
           ${ticketLinks(e).map((t, i) => `<a class="btn ${i ? '' : 'green '}small" href="${esc(t.url)}" target="_blank" rel="noopener sponsored">${ticketLinks(e).length > 1 || t.source === "Band's site" ? esc(t.source) : 'Tickets'} ↗</a>`).join('')}
           ${goingHtml('tour:' + e.id)}
           ${near ? `<button class="linkish small" data-pub="${esc(near[0].id)}">Pint nearby: ${esc(near[0].name)} (${near[1] < 1 ? Math.round(near[1] * 1000 / 50) * 50 + ' m' : near[1].toFixed(1) + ' km'})</button>` : ''}
+          ${state.user?.admin ? `<button class="linkish small" data-fix-gig="${esc(e.id)}" data-act="${esc(e.act)}">Wrong link?</button>` : ''}
         </div>
       </div></div>`;
   };
   el.innerHTML = `<div class="gigs-page">${MODE_TABS()}
     <p class="small muted" style="margin:10px 0">Irish music acts playing the UK and Ireland, from trad and ballads to Irish rock and country &amp; Irish. Dates and tickets from Ticketmaster, Skiddle and the bands' own websites${t.updated ? `, updated ${new Date(t.updated * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''}.</p>
-    <input id="tq" type="search" placeholder="Search acts, towns or venues" value="${esc(state.tourQ)}" aria-label="Search gigs">
+    <input id="tq" type="search" placeholder="Search acts, towns, counties or venues" value="${esc(state.tourQ)}" aria-label="Search gigs">
     <div class="filter-row" style="margin-top:8px">
-      <select id="tw" aria-label="Where">${[['all', 'UK and Ireland'], ['IE', 'Republic of Ireland'], ['GB', 'UK'], ['near', 'Near me']].map(([k, l]) => `<option value="${k}"${k === state.tourWhere ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <select id="tw" aria-label="Where"${state.tourWhere === 'all' ? '' : ' class="on"'}>${[['all', 'UK and Ireland'], ['near', 'Near me'], ['IE', 'Republic of Ireland'], ['GB', 'UK']].map(([k, l]) => opt(k, l)).join('')}${places.length ? group('city', 'UK cities') + group('county', 'Irish counties') : ''}</select>
       <select id="ts" aria-label="Style"><option value="all">All styles</option>${Object.entries(t.styles || {}).map(([k, l]) => `<option value="${k}"${k === state.tourStyle ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
     </div>
     ${months.length ? months.map(([m, es]) => `<h4 class="day">${esc(monthLabel(m + '-01'))}</h4><div class="gigs">${es.map(card).join('')}</div>`).join('')
-      : `<div class="empty"><p><b>${t.events.length ? 'No gigs match.' : 'Gig dates are on their way.'}</b></p><p class="small muted">${t.events.length ? 'Try another area or style.' : 'They\'re added once a day.'}</p></div>`}
+      : `<div class="empty"><p><b>${!t.events.length ? 'Gig dates are on their way.' : placeName[state.tourWhere] && !count[state.tourWhere] ? `No gigs in ${esc(placeName[state.tourWhere])} just now.` : 'No gigs match.'}</b></p><p class="small muted">${t.events.length ? 'Try another area or style.' : 'They\'re added once a day.'}</p></div>`}
     ${list.length > shown.length ? `<p style="text-align:center"><button class="btn" id="tmore">Show more (${list.length - shown.length})</button></p>` : ''}
   </div>`;
   const q = $('tq');
@@ -931,6 +940,48 @@ async function renderTours(el) {
   };
   $('tmore')?.addEventListener('click', () => { state.tourLimit += 200; renderTours(el); });
   for (const b of el.querySelectorAll('[data-pub]')) b.onclick = () => openPub(b.dataset.pub);
+  for (const b of el.querySelectorAll('[data-fix-gig]')) b.onclick = () => fixGig(t.events.find((e) => e.id === b.dataset.fixGig && e.act === b.dataset.act), () => { state.tours = null; return renderTours(el); });
+}
+// Admin only: put a gig's ticket link right (the server opens the new one and checks the gig is on it), or take the gig off.
+function fixGig(e, after) {
+  if (!e) return;
+  const now = ticketLinks(e);
+  dlg.className = 'dlg form';
+  dlg.innerHTML = `<form novalidate>
+    <h3>Change the ticket link</h3>
+    <p class="small"><b>${esc(e.act)}</b>, ${esc(shortDay(e.date))}, ${esc(e.venue)}${e.city ? ', ' + esc(e.city) : ''}</p>
+    ${now.map((l) => `<p class="small muted fix-now">Now: <a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.url)}</a></p>`).join('')}
+    <label for="fg-url">The right link</label>
+    <input id="fg-url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="600" placeholder="Paste the ticket page's address">
+    <p class="small muted">We open it and check this gig is on it before changing anything.</p>
+    <div class="msg hidden" role="status"></div>
+    <div class="form-actions"><button class="btn green" type="submit">Check and change</button><button class="btn hidden" type="button" data-anyway>Use it anyway</button><button class="linkish" type="button" data-close>Cancel</button></div>
+    <p class="fix-off"><button class="linkish small" type="button" data-hide>This gig is wrong, take it off</button></p>
+  </form>`;
+  const form = dlg.querySelector('form'), out = dlg.querySelector('.msg'), input = $('fg-url'), anyway = dlg.querySelector('[data-anyway]');
+  const send = async (more, busy, done) => {
+    const btns = form.querySelectorAll('button:not([data-close])');
+    for (const b of btns) b.disabled = true;
+    anyway.classList.add('hidden');
+    showOut(out, busy, true);
+    try {
+      const r = await api('tours/gig', { method: 'POST', body: { id: e.id, act: e.act, ...more } });
+      if (r.ok) { dlg.close(); toast(done(r)); await after(); return; }
+      showOut(out, r.say);
+      anyway.classList.remove('hidden');
+    } catch (err) { showOut(out, err.message); }
+    for (const b of btns) b.disabled = false;
+  };
+  const change = (force) => {
+    const url = input.value.trim();
+    if (!url) return showOut(out, 'Paste the right link first.');
+    send({ url, anyway: force }, 'Checking the link…', (r) => (force ? 'Link changed.' : `Link changed. ${r.say}`));
+  };
+  input.oninput = () => anyway.classList.add('hidden');
+  form.onsubmit = (ev) => { ev.preventDefault(); change(false); };
+  anyway.onclick = () => change(true);
+  dlg.querySelector('[data-hide]').onclick = () => { if (confirm('Take this gig off the list?')) send({ hide: true }, 'Taking it off…', () => 'Gig taken off.'); };
+  dlg.showModal();
 }
 // Ticket links: one per site that sells the gig (older data had a single url).
 const ticketLinks = (e) => (e.tickets?.length ? e.tickets : e.url ? [{ source: 'Ticketmaster', url: e.url }] : []).filter((t) => /^https:\/\//.test(t.url));

@@ -6,6 +6,8 @@ require __DIR__ . '/../../app/bootstrap.php';
 require __DIR__ . '/../../app/pubs.php';
 require __DIR__ . '/../../app/tours.php';
 require __DIR__ . '/../../app/tourpages.php';
+require __DIR__ . '/../../app/giglinks.php';
+require __DIR__ . '/../../app/places.php';
 require __DIR__ . '/../../app/campaigns.php';
 require __DIR__ . '/../../app/social.php';
 require __DIR__ . '/../../app/extras.php';
@@ -1114,9 +1116,10 @@ try {
                 foreach ($d['events'] ?? [] as $e) {
                     if ($e['date'] < $today || !isset($style[$e['act']])) continue;
                     $e['style'] = $style[$e['act']];
+                    $e['in'] = gig_in($e); // the city or county, to search by
                     $events[] = $e;
                 }
-                out(['updated' => $d['updated'] ?? null, 'styles' => $list['styles'], 'events' => $events]);
+                out(['updated' => $d['updated'] ?? null, 'styles' => $list['styles'], 'places' => gig_places(), 'events' => gig_fixes_apply(gig_links_apply($events))]);
             }
             $u = need_user();
             if (!is_admin($u)) fail('Only the admin account can set up gigs.', 403);
@@ -1140,6 +1143,7 @@ try {
                 touch(tours_dir() . '/tours.refresh');
                 out(['ok' => true]);
             }
+            if ($sub === 'gig') gig_fix_api($u, $method); // put one gig's link right, or take it off
             if ($sub === 'pages') pages_api($u, $method, (string)($parts[2] ?? '')); // gigs from a band's own tour page
             if ($sub === 'acts') {
                 // The bands to look for: list, look up on the ticket sites, add, change style, remove.

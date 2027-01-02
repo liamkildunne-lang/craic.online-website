@@ -8,6 +8,7 @@ if (PHP_SAPI !== 'cli') exit(1);
 require __DIR__ . '/../app/bootstrap.php';
 require __DIR__ . '/../app/tours.php';
 require __DIR__ . '/../app/tourpages.php';
+require __DIR__ . '/../app/giglinks.php';
 
 $dir = tours_dir();
 $flag = "$dir/tours.refresh";
@@ -23,6 +24,7 @@ if (in_array('--if-due', $argv, true)) {
         // Carry on with bands whose websites haven't been read yet, without asking the ticket sites again.
         pages_refresh(fn($line) => print("$line\n"));
         tours_publish();
+        gig_links_refresh(fn($line) => print("$line\n"));
         exit(0);
     }
     if (!$due) exit(0);
@@ -36,10 +38,12 @@ try {
     if (!tours_any_key()) {
         tours_write("$dir/tours-status.json", ['ok' => true, 'at' => time(), 'gigs' => count($events), 'acts' => count(tours_acts()['acts']), 'actsWithGigs' => count(array_unique(array_column($events, 'act')))]);
         echo 'Done: ' . count($events) . " gigs.\n";
+        gig_links_refresh(fn($line) => print("$line\n"));
         exit(0);
     }
     $s = tours_fetch(fn($line) => print("$line\n"));
     echo "Done: {$s['gigs']} gigs from {$s['actsWithGigs']} acts.\n";
+    gig_links_refresh(fn($line) => print("$line\n"));
 } catch (Throwable $e) {
     tours_write("$dir/tours-status.json", ['ok' => false, 'at' => time(), 'error' => $e->getMessage()] + array_intersect_key(tours_status(), ['gigs' => 1]));
     fwrite(STDERR, $e->getMessage() . "\n");

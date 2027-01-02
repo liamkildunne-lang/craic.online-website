@@ -286,8 +286,10 @@ html.cms-wait [data-edit] { visibility: hidden; }
 .tp-fields { display: grid; grid-template-columns: 2fr 1.3fr auto; gap: 8px; margin-top: 8px; }
 .tp-fields input, .tp-fields select { margin: 0; min-width: 0; }
 .tp-saved li { display: flex; justify-content: space-between; gap: 12px; }
+.tl-main { flex: 1 1 240px; min-width: 0; }
+.tl-form { margin-top: 8px; }
 .tp-acts { display: flex; gap: 14px; white-space: nowrap; align-items: start; }
-@media (max-width: 560px) { .tp-fields { grid-template-columns: 1fr 1fr; } .tp-fields [data-k=venue] { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .tp-saved li { flex-wrap: wrap; } .tp-acts { flex-wrap: wrap; } .tp-fields { grid-template-columns: 1fr 1fr; } .tp-fields [data-k=venue] { grid-column: 1 / -1; } }
 
 /* Pub passport and friends */
 .social { padding-top: 28px; padding-bottom: 48px; max-width: 900px; }

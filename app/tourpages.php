@@ -8,7 +8,7 @@ declare(strict_types=1);
 // and can give a page's address, or paste its dates, for a band it missed. All kept in data/tour-pages.json.
 
 const PAGE_SOURCE = "Band's site";
-const PAGE_READER = 4; // raise this when the reading gets better, and every band's page is read again
+const PAGE_READER = 5; // raise this when the reading gets better, and every band's page is read again
 const PAGE_MAX_BYTES = 4_000_000;
 const PAGE_MONTHS = ['jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4, 'may' => 5, 'jun' => 6, 'jul' => 7, 'aug' => 8, 'sep' => 9, 'oct' => 10, 'nov' => 11, 'dec' => 12];
 const PAGE_MON = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
@@ -831,8 +831,7 @@ function pages_refresh(?callable $log = null): void
                 $all = [];
                 foreach ($r['gigs'] as $g) if ($g = page_apply($g, $page ?? [])) $all[] = $g;
                 $all = page_locate($all, 120);
-                $ok = $auto ? fn($g) => page_sure($g) || isset($page['fix'][$g['id']]) || in_array($g['id'], $page['yes'] ?? [], true)
-                    : fn($g) => $g['venue'] !== '' && $g['city'] !== '' && in_array($g['country'], TOURS_COUNTRIES, true);
+                $ok = fn($g) => page_sure($g) || isset($page['fix'][$g['id']]) || in_array($g['id'], $page['yes'] ?? [], true);
                 $gigs = array_values(array_filter($all, $ok));
                 $unsure = count(array_filter($all, fn($g) => $g['country'] !== '')) - count($gigs);
                 $nothing = !$r['gigs'] && !$r['past'] && !$r['abroad'];
@@ -908,6 +907,124 @@ function tours_publish(): array
     return $events;
 }
 
+/* ---------- links the admin has put right, and gigs they've taken off ---------- */
+
+/** Kept by band, day and town, so a fix holds when the lists are read again: data/tour-fixes.json. */
+function gig_fix_key(array $e): string
+{
+    return tours_norm((string)$e['act']) . '|' . $e['date'] . '|' . tours_norm((string)$e['city']);
+}
+function gig_fixes(): array
+{
+    $f = tours_dir() . '/tour-fixes.json';
+    return is_file($f) ? (json_decode((string)file_get_contents($f), true) ?: []) : [];
+}
+function gig_fixes_change(callable $fn): void
+{
+    $lock = fopen(tours_dir() . '/tour-fixes.lock', 'c');
+    if (!$lock || !flock($lock, LOCK_EX)) throw new RuntimeException('Couldn\'t save on the server.');
+    $all = array_filter(gig_fixes(), fn($x) => $x['date'] >= date('Y-m-d', strtotime('-7 days')));
+    $fn($all);
+    tours_write(tours_dir() . '/tour-fixes.json', $all);
+    flock($lock, LOCK_UN);
+    fclose($lock);
+}
+function gig_fixes_apply(array $events): array
+{
+    $fixes = gig_fixes();
+    $out = [];
+    foreach ($events as $e) {
+        $x = $fixes[gig_fix_key($e)] ?? null;
+        if (!empty($x['hide'])) continue;
+        if (!empty($x['url'])) { $e['tickets'] = [['source' => page_ticket_name($x['url']), 'url' => $x['url']]]; $e['url'] = $x['url']; unset($e['vague']); }
+        if (!empty($x['time'])) $e['time'] ??= $x['time'];
+        $out[] = $e;
+    }
+    return $out;
+}
+
+/** Opens a link and looks for the gig on it: ['ok' => bool, 'say' => what we found, 'time' => start time if it gives one]. */
+function gig_check_link(string $url, array $e): array
+{
+    try { [$at, $html] = page_get($url); }
+    catch (RuntimeException $x) { return ['ok' => false, 'say' => rtrim($x->getMessage(), '.') . ', so we couldn\'t check it.']; }
+    $x = page_dom($html);
+    foreach (iterator_to_array($x->query('//script[not(@type="application/ld+json")]|//style')) as $n) $n->parentNode->removeChild($n);
+    $text = preg_replace('/[\s\x{00A0}]+/u', ' ', $x->evaluate('string(//title)') . ' | ' . implode(' | ', array_column(page_lines($x->query('//body')->item(0) ?? $x->document, $at), 0)) . ' | ' . $x->evaluate('string(//script[@type="application/ld+json"])'));
+    $norm = ' ' . tours_norm($text) . ' ';
+    $act = str_contains($norm, ' ' . tours_norm($e['act']) . ' ');
+    $day = false;
+    $days = [];
+    foreach (page_dates($text, page_us_dates($text)) as [, , $y, $mon, $d]) {
+        if ($y !== null && $y !== (int)substr($e['date'], 0, 4)) continue;
+        $this_ = sprintf('%02d-%02d', $mon, $d);
+        if ($this_ === substr($e['date'], 5)) $day = true;
+        elseif ($y !== null && sprintf('%04d-%s', $y, $this_) >= date('Y-m-d')) $days[sprintf('%04d-%s', $y, $this_)] = 1;
+    }
+    $when = date('j F', strtotime($e['date']));
+    if ($act && $day) {
+        $memory = [];
+        $time = null;
+        foreach (page_read($html, $at, $e['act'], date('Y-m-d'), $memory) as $g) if ($g['date'] === $e['date']) $time ??= $g['time'];
+        return ['ok' => true, 'say' => "That page has {$e['act']} on $when.", 'time' => $time];
+    }
+    if ($act) {
+        ksort($days);
+        return ['ok' => false, 'say' => "That page mentions {$e['act']}, but not $when." . ($days ? ' The dates on it are ' . implode(', ', array_map(fn($d) => date('j M', strtotime($d)), array_slice(array_keys($days), 0, 3))) . (count($days) > 3 ? ' and more' : '') . '.' : '')];
+    }
+    return ['ok' => false, 'say' => "That page doesn't mention {$e['act']}."];
+}
+
+/** POST /api/tours/gig (admin): {id, url} changes a gig's ticket link, {id, hide} takes it off. GET lists the changes; {key, undo} undoes one. */
+function gig_fix_api(array $u, string $method): void
+{
+    if ($method === 'GET') {
+        $out = [];
+        foreach (gig_fixes() as $k => $x) if ($x['date'] >= date('Y-m-d')) $out[] = ['key' => $k] + $x;
+        usort($out, fn($a, $b) => strcmp($a['date'], $b['date']));
+        // Gigs whose link doesn't open the show itself, for the admin to put right.
+        $d = json_decode((string)@file_get_contents(tours_dir() . '/tours.json'), true) ?: [];
+        $on = array_column(tours_acts()['acts'], 'name');
+        $check = [];
+        foreach (gig_fixes_apply(gig_links_apply($d['events'] ?? [])) as $e) {
+            if ($e['date'] < date('Y-m-d') || !in_array($e['act'], $on, true) || (empty($e['vague']) && $e['url'] !== '')) continue;
+            $check[] = ['id' => $e['id'], 'act' => $e['act'], 'date' => $e['date'], 'venue' => $e['venue'], 'city' => $e['city'], 'url' => $e['url'], 'why' => $e['vague'] ?? 'none'];
+        }
+        out(['fixes' => $out, 'check' => $check]);
+    }
+    if ($method !== 'POST') fail('Use POST.', 405);
+    $b = body();
+    if (!empty($b['undo'])) {
+        $key = (string)($b['key'] ?? '');
+        if (!isset(gig_fixes()[$key])) fail('That change isn\'t there any more.');
+        gig_fixes_change(function (array &$all) use ($key) { unset($all[$key]); });
+        audit('gig-fix-undone', $u, $key);
+        out(['ok' => true]);
+    }
+    $d = json_decode((string)@file_get_contents(tours_dir() . '/tours.json'), true) ?: [];
+    $e = null;
+    foreach ($d['events'] ?? [] as $x) if ((string)$x['id'] === (string)($b['id'] ?? '') && (string)$x['act'] === (string)($b['act'] ?? $x['act'])) { $e = $x; break; }
+    if (!$e) fail('That gig isn\'t on the list any more. Reload the page.', 404);
+    $fix = ['act' => $e['act'], 'date' => $e['date'], 'venue' => $e['venue'], 'city' => $e['city'], 'at' => time()];
+    if (!empty($b['hide'])) {
+        gig_fixes_change(function (array &$all) use ($e, $fix) { $all[gig_fix_key($e)] = ['hide' => true] + $fix; });
+        audit('gig-taken-off', $u, $e['act'], ['date' => $e['date'], 'venue' => $e['venue']]);
+        out(['ok' => true]);
+    }
+    $url = trim((string)($b['url'] ?? ''));
+    if ($url === '') fail('Paste the right link first.');
+    if (!preg_match('#^[a-z][a-z0-9+.-]*:#i', $url)) $url = 'https://' . $url;
+    $url = preg_replace('#^http://#i', 'https://', $url);
+    if (!preg_match('#^https://[^\s"<>]{4,600}$#', $url)) fail('That doesn\'t look like a web address.');
+    if (rate_limited('giglink:' . $u['id'], 60, 3600)) fail('Lots of links: wait a few minutes.', 429);
+    try { page_host($url); } catch (RuntimeException $x) { fail($x->getMessage()); }
+    $r = gig_check_link($url, $e);
+    if (!$r['ok'] && empty($b['anyway'])) out(['ok' => false, 'say' => $r['say']]);
+    gig_fixes_change(function (array &$all) use ($e, $fix, $url, $r) { $all[gig_fix_key($e)] = ['url' => $url, 'time' => $r['time'] ?? null, 'checked' => $r['ok']] + $fix; });
+    audit('gig-link-changed', $u, $e['act'], ['date' => $e['date'], 'was' => $e['url'] ?? '', 'now' => $url]);
+    out(['ok' => true, 'say' => $r['say'], 'url' => $url]);
+}
+
 /* ---------- the setup page's requests: /api/tours/pages/... (admin only, checked by the caller) ---------- */
 
 function pages_api(array $u, string $method, string $do): void
@@ -944,7 +1061,7 @@ function pages_api(array $u, string $method, string $do): void
             if (!$r['gigs'] && !$r['past'] && !$r['abroad']) fail('No dates in that. Copy the part of the page with the dates and venues and paste it again.');
         } else {
             try { $r = page_find(mb_substr($url, 0, 500), $name, $memory); }
-            catch (RuntimeException $e) { out(['gigs' => [], 'problem' => $e->getMessage(), 'act' => $name]); }
+            catch (RuntimeException $e) { out(['gigs' => [], 'problem' => $e->getMessage(), 'act' => $name, 'url' => (preg_match('#^https?://#i', $url) ? '' : 'https://') . mb_substr($url, 0, 500)]); }
         }
         $r['gigs'] = page_locate($r['gigs'], 20);
         $abroad = count($r['gigs']);
