@@ -593,7 +593,7 @@ function site_html(array $s, array $pub, bool $editor): string
     $photos = q('SELECT file, caption FROM photos WHERE pub_id = ? ORDER BY created_at DESC LIMIT 12', [$pid])->fetchAll();
     $events = q('SELECT e.*, p.file FROM events e LEFT JOIN photos p ON p.id = e.photo_id WHERE e.pub_id = ? AND e.day >= ? ORDER BY e.day, e.time LIMIT 12', [$pid, date('Y-m-d')])->fetchAll();
     $regulars = q('SELECT * FROM regulars WHERE pub_id = ? AND checked_at >= ? ORDER BY dow, time IS NULL, time', [$pid, fresh_since()])->fetchAll();
-    $sports = q('SELECT sport FROM pub_sports WHERE pub_id = ? ORDER BY sport', [$pid])->fetchAll(PDO::FETCH_COLUMN);
+    $sports = array_column(pub_sports($pid, 0), 'sport');
     $drinks = q('SELECT drink FROM pub_drinks WHERE pub_id = ? ORDER BY drink', [$pid])->fetchAll(PDO::FETCH_COLUMN);
     $agg = q('SELECT COUNT(*) n, AVG(pint) pint, AVG(atmosphere) atm, AVG(food_staff) fs, AVG(craic) cr FROM ratings WHERE pub_id = ?', [$pid])->fetch();
     $nRatings = (int)$agg['n'];

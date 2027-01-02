@@ -2,7 +2,8 @@
 declare(strict_types=1);
 
 // Craic Live, the music part of the site: tour gigs, gigs in the pubs and weekly sessions in one list (GET /api/music), following a
-// band by email (/api/follows), and trad sessions found on pubs' own websites for the admin to approve (/api/session-finds).
+// band by email (/api/follows), weekly music found on pubs' own websites for the admin to approve (/api/session-finds),
+// and the sport and food those websites mention (pub_site_facts).
 
 /** Every upcoming tour gig, with its place keys and best links: what GET /api/tours gives out. */
 function tours_public(): array
@@ -315,49 +316,92 @@ function follow_email(array $user, array $gigs): bool
     return send_mail($user['email'], $subject, $text, $html, null, ["List-Unsubscribe: <$stop>", 'List-Unsubscribe-Post: List-Unsubscribe=One-Click']);
 }
 
-/* ---------- trad sessions on pubs' websites ---------- */
+/* ---------- weekly live music, sport and food on pubs' websites ---------- */
 
 const SESSION_AGAIN_DAYS = 30;
 const SESSION_BOT = 'craic.online sessions (+https://craic.online)';
 
-/** UK and Ireland pubs with a website of their own: [id => address]. */
+/** Is the pub in the UK or Ireland? */
+function pub_is_home(array $p): bool
+{
+    return in_array(area_country((string)($p['region'] ?? ''))[0], ['Ireland', 'Northern Ireland', 'England', 'Scotland', 'Wales'], true);
+}
+
+/** Pubs with a website of their own, the UK and Ireland first: [id => address]. */
 function session_pubs(): array
 {
     $own = q("SELECT pub_id, website FROM pub_contacts WHERE website IS NOT NULL")->fetchAll(PDO::FETCH_KEY_PAIR);
     $hidden = hidden_pubs();
-    $out = [];
+    $near = $far = [];
     foreach (live_pubs() as $id => $p) {
-        $url = (string)($own[$id] ?? $p['website'] ?? '');
-        if ($url === '' || isset($hidden[$id]) || preg_match('#//([\w-]+\.)*(facebook|instagram|twitter|x|tripadvisor|google|youtube|linktr)\.#i', $url)) continue;
+        $url = trim((string)($own[$id] ?? $p['website'] ?? ''));
+        if ($url === '' || isset($hidden[$id])) continue;
         if (!preg_match('#^https?://#i', $url)) $url = "https://$url";
-        $country = area_country((string)($p['region'] ?? ''))[0];
-        if (in_array($country, ['Ireland', 'Northern Ireland', 'England', 'Scotland', 'Wales'], true)) $out[$id] = $url;
+        if (!site_is_own($url)) continue;
+        if (pub_is_home($p)) $near[$id] = $url;
+        else $far[$id] = $url;
     }
-    return $out;
+    return $near + $far;
 }
 
-/** Trad sessions in a page's lines: [[day 0-6, time or null, the words], ...]. Needs "trad" or "Irish" music and a weekly day together. */
-function session_read(array $lines): array
+/** Not Facebook, a listings site or CAMRA: an address that could be the pub's own. */
+function site_is_own(string $url): bool
+{
+    return !preg_match(ABOUT_NOT_OWN, $url) && !preg_match('#//([\w-]+\.)*camra\.org\.uk#i', $url);
+}
+
+/** "www.kennedysirishbar.co.uk/x" as people would say it: kennedysirishbar.co.uk */
+function site_name(string $url): string
+{
+    return preg_replace('/^www\./', '', strtolower((string)parse_url($url, PHP_URL_HOST)));
+}
+
+const MUSIC_TRAD = '/\b(trad(itional)?(?!\s+(sunday|roast|food|fare|pub|breakfast))|irish)\b[^.|]{0,30}\b(sessions?|music)\b|\bseisi(ú|u)n\b|\btrad\b[^.|]{0,20}\b(nights?|every)\b|\bsessions?\b[^.|]{0,20}\btrad\b/iu';
+const MUSIC_LIVE = '/\blive\s+(\w+\s+(and|&)\s+)?(music|bands?|acts?|entertainment|musicians?|singers?|acoustic|performances?)\b|\blive\s+\w+\s+(music|bands?)\b|\bmusic\s+(sessions?|nights?)\b|\bbands?\s+(play|on)\b/iu';
+
+/**
+ * Weekly music in a page's lines: [[day 0-6, time or null, the words], ...]. Kind 'trad' needs "trad" or "Irish" music and a weekly
+ * day together; 'music' is any other live music, and has to say it's every week ("every Friday", "Fridays", "Friday to Sunday").
+ */
+function session_read(array $lines, string $kind = 'trad'): array
 {
     $names = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
     $day = '(mon|tues|wednes|thurs|fri|satur|sun)day';
-    $what = '/\b(trad(itional)?(?!\s+(sunday|roast|food|fare|pub|breakfast))|irish)\b[^.|]{0,30}\b(sessions?|music)\b|\bseisi(ú|u)n\b|\btrad\b[^.|]{0,20}\b(nights?|every)\b|\bsessions?\b[^.|]{0,20}\btrad\b/iu';
+    $live = $kind === 'music';
+    $what = $live ? MUSIC_LIVE : MUSIC_TRAD;
+    // "7 days a week" is usually when they're open or showing sport, so it only counts for a session.
+    $always = '/\b(every night|nightly|(7|seven) ' . ($live ? 'nights' : '(nights|days)') . ')\b/i';
+    $weekend = '/\b(every|each|at( the)?|over the|all) weekends?\b|\bweekends\b/i';
+    $range = "/\\b($day)s?\\s*(?:through to|to|-|–|through|until)\\s*($day)s?\\b/i";
     $out = [];
+    // "Fri & Sat" and "Thurs-Sun" in full. Only in pairs: on their own, "sat" and "sun" are ordinary words.
+    $short = '(mon|tues?|weds?|thu(?:rs?)?|fri|sat|sun)';
+    $full = fn($m) => $names[array_search(substr(strtolower($m), 0, 3), ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], true)];
+    $lines = array_map(fn($s) => preg_replace_callback("/\\b$short\\.?(\\s*(?:&|and|to|-|–|,|\\/)\\s*)$short\\b/i", fn($m) => $full($m[1]) . $m[2] . $full($m[3]), $s) ?? $s, $lines);
     foreach ($lines as $i => $s) {
         if (mb_strlen($s) > 600 || !preg_match($what, $s)) continue;
-        foreach (preg_match("/\\b{$day}s?\\b|every night|nightly|(7|seven) (nights|days)/i", $s) ? [$s] : array_filter([$lines[$i - 1] ?? '', $lines[$i + 1] ?? ''], fn($n) => mb_strlen($n) < 60) as $near) {
+        $has = preg_match("/\\b{$day}s?\\b/i", $s) || preg_match($always, $s) || ($live && preg_match($weekend, $s));
+        // A short line above or below can have the day, but not when it's opening hours.
+        $beside = array_filter([$lines[$i - 1] ?? '', $lines[$i + 1] ?? ''], fn($n) => mb_strlen($n) < 60 && !($live && preg_match('/\d\s*([ap]m)?\s*(-|–|to|till?|until)\s*(\d|late|close)|open|closed/i', $n)));
+        foreach ($has ? [$s] : $beside as $near) {
             $all = $near === $s ? $s : "$near: $s";
             // One sentence at a time, so "Quiz on Monday. Trad session every Thursday" is only Thursday.
             foreach ($near === $s ? preg_split('/(?<=[.!?])\s+|\s[|•]\s/u', $s) : [$all] as $bit) {
-                if (!preg_match($what, $bit)) continue;
+                if (!preg_match($what, $bit) || ($live && preg_match(MUSIC_TRAD, $bit))) continue;
                 // A named date is a one-off, not every week.
                 if (preg_match("/\\b{$day}s?,?\\s+(the\\s+)?\\d{1,2}(st|nd|rd|th)?\\b(?!\\s*([:.]\\d\\d|\\s*(am|pm|-|–|to)))|\\b\\d{1,2}(st|nd|rd|th)\\b/i", $bit)) continue;
                 if (preg_match('/\b(first|second|third|last|1st|2nd|3rd) ' . $day . '|monthly|once a month|fortnight|every (other|second)|alternat/i', $bit)) continue;
+                if ($live) {
+                    if (preg_match('/\b(this|next) (week|weekend|' . $day . ')|tonight|paddy|patrick|christmas|new year|bank holiday|easter|halloween|festival|\b(january|february|march|april|june|july|august|september|october|november|december)\b|\bno live\b/i', $bit)) continue;
+                    $weekly = preg_match("/\\b(every|each|weekly|regular)\\b|\\b{$day}s\\b|\\b$day\\s*(,|&|and|\\/)\\s*{$day}s?\\b|\\b$day nights?\\b/i", $bit) || preg_match($range, $bit) || preg_match($always, $bit) || preg_match($weekend, $bit);
+                    if (!$weekly) continue;
+                }
                 $days = [];
-                if (preg_match('/\b(every night|nightly|(7|seven) (nights|days))\b/i', $bit)) $days = range(0, 6);
-                elseif (preg_match("/\\b($day)s?\\s*(to|-|–|through|until)\\s*($day)s?\\b/i", $bit, $m)) {
-                    for ($d = (int)array_search(strtolower($m[1]), $names, true), $to = (int)array_search(strtolower($m[4]), $names, true), $n = 0; $n < 7; $n++) { $days[] = ($d + $n) % 7; if (($d + $n) % 7 === $to) break; }
+                if (preg_match($always, $bit)) $days = range(0, 6);
+                elseif (preg_match($range, $bit, $m)) {
+                    for ($d = (int)array_search(strtolower($m[1]), $names, true), $to = (int)array_search(strtolower($m[3]), $names, true), $n = 0; $n < 7; $n++) { $days[] = ($d + $n) % 7; if (($d + $n) % 7 === $to) break; }
                 } elseif (preg_match_all("/\\b($day)s?\\b/i", $bit, $m)) $days = array_map(fn($x) => (int)array_search(strtolower($x), $names, true), $m[1]);
+                elseif ($live && preg_match($weekend, $bit)) $days = [5]; // which nights isn't said: session_note() tells people so
                 $time = null;
                 if (preg_match('/\b(\d{1,2})(?:[:.](\d\d))?\s*(am|pm)\b/i', $bit, $m)) $time = sprintf('%02d:%02d', (int)$m[1] % 12 + (strtolower($m[3]) === 'pm' ? 12 : 0), (int)($m[2] ?: 0));
                 elseif (preg_match('/\b(1[2-9]|2[0-3])[:.]([0-5]\d)\b/', $bit, $m)) $time = "$m[1]:$m[2]";
@@ -367,6 +411,134 @@ function session_read(array $lines): array
         }
     }
     return array_values($out);
+}
+
+/* What a pub shows. The game has to come with words about showing it: "we sponsor the GAA club" or "pool and darts" isn't sport on TV. */
+const SPORT_WORDS = [
+    'gaa' => '\bGAA\b|\bgaelic (?:football|games)\b|\bhurling\b|\bcamogie\b',
+    'rugby' => '\brugby\b|\bsix nations\b',
+    'football' => '(?<!gaelic )(?<!american )(?<!college )\bfootball\b|\bsoccer\b|\bpremier league\b|\bpremiership football\b|\bchampions league\b|\bFIFA\b',
+    'racing' => '\bhorse[- ]?racing\b|(?<!motor )(?<!car )(?<!motor)\bracing\b(?! car)',
+    'golf' => '\bgolf\b(?! (?:club|course|links|society|resort))',
+    'boxing' => '\bboxing\b(?! day)|\bUFC\b|\bMMA\b',
+    'darts' => '\bdarts\b(?! (?:team|board|league|night))',
+    'snooker' => '\bsnooker\b(?! (?:table|room|hall))',
+    'cricket' => '\bcricket\b(?! (?:club|ground|pitch))',
+    'f1' => '\bformula (?:1|one)\b|\bF1\b|\bgrand prix\b',
+    'nfl' => '\bNFL\b|\bamerican football\b|\bcollege football\b|\bsuper ?bowl\b',
+];
+// People play these in pubs too, so they need plainer words than "live" or "watch".
+const SPORT_PLAYED = ['golf', 'darts', 'snooker', 'boxing', 'cricket'];
+const SPORT_TV = '/\b(shows?|showing|shown|screen(s|ed|ing|ings)?|televised|broadcast\w*|tvs?|televisions?|sky sports?|bt sports?|tnt sports?|premier sports|gaago|projectors?)\b/i';
+const SPORT_LIVE = '/\b(watch|catch) (all|every|the|your|live|any|premier|gaa|football|rugby|soccer|sports?)\b|\blive (and \w+ )?(sports?|sporting|gaa|football|rugby|soccer|hurling|games?|match(es)?|fixtures|action|coverage|racing|horse|premier|champions)\b|\b(sports?|football|rugby|gaa|games?|matches|racing) live\b|\ball (the |major |your |of the )*(live )?(sports?|sporting events|gaa|football|rugby|soccer|games|matches)\b/i';
+const SPORT_ANY = '/\blive sports?\b|\bsports? (is |are )?(shown|live|on (the |our )?(big |large |hd |multiple )*(screens?|tvs?))\b|\b(shows?|showing|watch|catch) (all )?(the |your )?(live |major |big |latest |favou?rite )*(sports?\b(?! bar)|sporting events|big (match|game))|\bsports? screenings?\b/i';
+
+/** The sports a pub's website says it shows: [sport => [the words, page]]. $pages is [[page, its lines], ...]. */
+function sport_read(array $pages, bool $us = false): array
+{
+    $out = [];
+    foreach ($pages as [$at, $lines]) foreach ($lines as $s) {
+        if (mb_strlen($s) > 1200) continue;
+        foreach (preg_split('/(?<=[.!?])\s+|\s[|•]\s/u', $s) as $bit) {
+            if (preg_match('/\b(no|not|don.?t|never|without)\b[^.]{0,25}\b(sports?|tvs?|televisions?|screens?|football)\b|\bbetting|\bbookmaker|\bodds\b|\bsponsor/iu', $bit)) continue;
+            $tv = preg_match(SPORT_TV, $bit);
+            $live = preg_match(SPORT_LIVE, $bit);
+            if ($tv || $live) foreach (SPORT_WORDS as $k => $re) {
+                if (!$tv && in_array($k, SPORT_PLAYED, true)) continue;
+                if (!preg_match('/' . $re . '/i', $bit, $m)) continue;
+                // "Football" on an American pub's website is the other one.
+                if ($us && $k === 'football' && !preg_match('/soccer|premier league|champions league|FIFA/i', $bit)) $k = 'nfl';
+                $out[$k] ??= [$bit, $at];
+            }
+            if (preg_match(SPORT_ANY, $bit)) $out['any'] ??= [$bit, $at];
+        }
+    }
+    if (count($out) > 1) unset($out['any']);
+    return array_map(fn($r) => [mb_strimwidth(trim($r[0]), 0, 220, '…'), $r[1]], $out);
+}
+
+const FOOD_DISHES = ['burgers?', 'fish (?:and|&|n) chips', 'soup', 'chicken', 'wings', 'chowder', 'stew', 'steaks?', 'pizzas?', 'sandwich(?:es)?', 'toasties?', 'nachos', 'fries', 'lasagne', 'curry',
+    'carvery', 'roast(?:s| beef| lamb| of the day)?', 'shepherd.?s pie', 'cottage pie', 'bangers', 'bacon', 'salmon', 'salads?', 'desserts?', 'starters', 'mains', 'scampi', 'mussels'];
+
+/** Does a pub's website say it serves food? [the words ('' when it's just a menu), page] or null. Words with times in them come first. */
+function food_read(array $pages): ?array
+{
+    $yes = '/\bfood (is |are )?(served|available|daily|menus?|all day|every ?day|until|till)\b|\bserv(e|es|ing)( \w+){0,3} (food|breakfast|lunch|lunches|dinner|meals)\b|\b(great|good|delicious|quality|home ?-?cooked|hearty|traditional|fresh|tasty|fantastic|superb|excellent|amazing|irish|pub|bar) food\b|\bpub (grub|classics|fare)\b|\b(our|the) kitchens?\b|\bkitchen (is )?(open|hours|times)\b|\bsunday (roasts?|lunch|lunches|carvery)\b|\bcarvery\b|\b(lunch|breakfast|dinner) (is )?served\b|\bfull irish breakfast\b/i';
+    $no = '/\b(no|not|don.?t|doesn.?t|never|without|stopped)\b[^.]{0,20}\b(food|kitchen|meals)\b|\bbring your own food\b|\bown food\b|\bkitchen (is )?(currently |now )?closed\b|\border (food )?in\b/iu';
+    $best = null;
+    $dishes = [];
+    foreach ($pages as [$at, $lines]) foreach ($lines as $s) {
+        foreach (preg_split('/(?<=[.!?])\s+|\s[|•]\s/u', $s) as $bit) {
+            if (preg_match($no, $bit)) return null;
+            foreach (FOOD_DISHES as $d) if (preg_match("/\\b$d\\b/i", $bit)) $dishes[$at][$d] = 1;
+            if (mb_strlen($bit) > 300 || !preg_match($yes, $bit)) continue;
+            $good = (preg_match('/\d\s*(am|pm|noon)?\s*(-|–|to|till?|until)\s*\d/i', $bit) ? 2 : 0) + (mb_strlen($bit) > 25 ? 1 : 0);
+            if (!$best || $good > $best[2]) $best = [$bit, $at, $good];
+        }
+    }
+    if ($best) return [mb_strimwidth(trim($best[0]), 0, 180, '…'), $best[1]];
+    // No sentence about it, but plainly a menu.
+    foreach ($dishes as $at => $d) if (count($d) >= 4) return ['', $at];
+    return null;
+}
+
+/** What was found on pubs' websites: 'sport' or 'food', for one pub or all of them. Gone when it hasn't been there for six months. */
+function site_facts(string $what, ?string $pid = null): array
+{
+    return q('SELECT pub_id, value, line, url, at FROM pub_site_facts WHERE what = ? AND off = 0 AND at >= ?' . ($pid === null ? '' : ' AND pub_id = ?') . ' ORDER BY value',
+        $pid === null ? [$what, fresh_since()] : [$what, fresh_since(), $pid])->fetchAll();
+}
+
+/** Keeps what a pub's website says now ([value => [line, page]]) and forgets what it doesn't say any more. What was taken off by hand stays off. */
+function site_facts_save(string $pid, string $what, array $found): void
+{
+    foreach (q('SELECT value FROM pub_site_facts WHERE pub_id = ? AND what = ? AND off = 0', [$pid, $what])->fetchAll(PDO::FETCH_COLUMN) as $v) {
+        if (!isset($found[$v])) q('DELETE FROM pub_site_facts WHERE pub_id = ? AND what = ? AND value = ?', [$pid, $what, $v]);
+    }
+    foreach ($found as $v => [$line, $url]) {
+        q('INSERT INTO pub_site_facts (pub_id, what, value, line, url, at) VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(pub_id, what, value) DO UPDATE SET line = excluded.line, url = excluded.url, at = excluded.at', [$pid, $what, $v, $line, $url, now()]);
+    }
+}
+
+/** Is the front page really this pub's? Lapsed addresses get taken over by casinos and the like. */
+function site_is_this_pub(DOMXPath $x, array $lines, string $name): bool
+{
+    $all = trim((string)$x->evaluate('string(//title)')) . ' ' . implode(' ', $lines);
+    if (preg_match_all('/\bcasinos?\b|gamstop|\bslots\b|togel|\bjudi\b|jackpot|viagra|\bescorts?\b|payday loan/i', $all) >= 3) return false;
+    if (preg_match('/domain (name )?(is |may be )?for sale|buy this domain|permanently closed|closed down for good|lorem ipsum/i', $all)) return false;
+    return about_names($all . ' ' . $x->evaluate('string(//meta[@property="og:site_name"]/@content)'), $name);
+}
+
+/** The words on a page, one line each, with the description it gives search engines. */
+function site_lines(DOMXPath $x, string $at): array
+{
+    foreach (iterator_to_array($x->query('//script|//style|//noscript')) as $s) $s->parentNode->removeChild($s);
+    $body = $x->query('//body')->item(0);
+    $lines = $body ? array_column(page_lines($body, $at), 0) : [];
+    $desc = trim(preg_replace('/\s+/u', ' ', html_entity_decode((string)$x->evaluate('string(//meta[@name="description" or @name="Description"]/@content)'), ENT_QUOTES | ENT_HTML5)));
+    return $desc === '' ? $lines : [$desc, '', ...$lines];
+}
+
+/** The pages on a pub's site worth reading after the first: up to three about music and what's on, and two about sport and food. */
+function site_more(DOMXPath $x, string $at): array
+{
+    $host = site_name($at);
+    $path = (string)parse_url($at, PHP_URL_PATH);
+    // A pub with one page on a chain's or hotel's site: only the pages under its own, or we'd read about another branch.
+    $under = preg_match('#^/?((home|index)(\.\w+)?/?)?$#i', $path) ? '' : rtrim(preg_replace('/\.\w+$/', '', $path), '/') . '/';
+    $music = $other = [];
+    foreach ($x->query('//a[@href]') as $a) {
+        $to = preg_replace('/#.*$/', '', page_url($a->getAttribute('href'), $at));
+        if ($to === '' || $to === $at || site_name($to) !== $host || preg_match('/\.(pdf|jpe?g|png|webp|docx?)$/i', $to)) continue;
+        $p = (string)parse_url($to, PHP_URL_PATH);
+        if ($under !== '' && !str_starts_with($p, $under)) continue;
+        $about = substr($p, strlen($under)) . ' ' . $a->textContent;
+        if (preg_match('/music|trad|session|what-?s-?on|entertainment|events?\b|gigs?\b|live/i', $about)) $music[$to] = 1;
+        elseif (preg_match('/sport|match|\bgaa\b/i', $about)) $other['sport'] ??= $to;
+        elseif (preg_match('/food|menu|\beat\b|dining|kitchen|lunch/i', $about) && !preg_match('/drink|cocktail|wine|whiske?y/i', $about)) $other['food'] ??= $to;
+    }
+    return [...array_slice(array_keys($music), 0, 3), ...array_values($other)];
 }
 
 /** May we read this page? (the site's robots.txt, for every crawler) */
@@ -389,11 +561,11 @@ function session_allowed(string $url, array &$robots): bool
     return true;
 }
 
-/** Looks through some pubs' websites for weekly trad sessions. Run every 10 minutes by cron; each pub is looked at once a month. */
+/** Looks through some pubs' websites for weekly music, sport and food. Run every 10 minutes by cron; each pub is looked at once a month. */
 function sessions_find(callable $log, int $seconds = 240, int $max = 60): int
 {
-    foreach (json_decode((string)@file_get_contents(__DIR__ . '/session-finds.json'), true)['finds'] ?? [] as [$pid, $dow, $time, $line, $url]) {
-        if (isset(live_pubs()[$pid])) session_save($pid, (int)$dow, $time, $line, $url);
+    foreach (session_hand_finds() as [$pid, $dow, $time, $line, $url]) {
+        if (isset(live_pubs()[$pid])) session_save($pid, 'trad', (int)$dow, $time, $line, $url);
     }
     $stop = time() + $seconds;
     $done = q('SELECT pub_id, at FROM session_checks')->fetchAll(PDO::FETCH_KEY_PAIR);
@@ -407,54 +579,71 @@ function sessions_find(callable $log, int $seconds = 240, int $max = 60): int
         q('INSERT OR REPLACE INTO session_checks (pub_id, at) VALUES (?, ?)', [$pid, now()]);
         try {
             if (!session_allowed($url, $robots)) continue;
-            $pages = [page_get($url)];
-            $x = page_dom($pages[0][1]);
-            $host = preg_replace('/^www\./', '', strtolower((string)parse_url($pages[0][0], PHP_URL_HOST)));
-            $more = [];
-            foreach ($x->query('//a[@href]') as $a) {
-                $to = preg_replace('/#.*$/', '', page_url($a->getAttribute('href'), $pages[0][0]));
-                if ($to === '' || $to === $pages[0][0] || preg_replace('/^www\./', '', strtolower((string)parse_url($to, PHP_URL_HOST))) !== $host) continue;
-                if (preg_match('/music|trad|session|what-?s-?on|entertainment|events?\b|gigs?\b|live/i', parse_url($to, PHP_URL_PATH) . ' ' . $a->textContent)) $more[$to] = 1;
-            }
-            foreach (array_slice(array_keys($more), 0, 3) as $to) {
+            [$at, $html] = page_get($url);
+            if (!site_is_own($at)) continue;
+            $x = page_dom($html);
+            $more = site_more($x, $at);
+            $pages = [[$at, site_lines($x, $at)]];
+            if (!site_is_this_pub($x, $pages[0][1], live_pubs()[$pid]['name'])) { site_facts_save($pid, 'sport', []); site_facts_save($pid, 'food', []); continue; }
+            foreach ($more as $to) {
                 if (!session_allowed($to, $robots)) continue;
-                try { $pages[] = page_get($to); } catch (RuntimeException) {}
+                try { [$at, $html] = page_get($to); $pages[] = [$at, site_lines(page_dom($html), $at)]; } catch (RuntimeException) {}
                 usleep(300000);
             }
-            foreach ($pages as [$at, $html]) {
-                $d = page_dom($html);
-                foreach (iterator_to_array($d->query('//script|//style|//noscript')) as $s) $s->parentNode->removeChild($s);
-                $body = $d->query('//body')->item(0);
-                foreach ($body ? session_read(array_column(page_lines($body, $at), 0)) : [] as [$dow, $time, $line]) {
-                    if (session_save($pid, $dow, $time, $line, $at)) $log("$pid: " . DAYS[$dow] . " $time $line");
-                }
-            }
+            foreach (site_read($pid, $pages) as $line) $log($line);
         } catch (RuntimeException) {
         } catch (Throwable $e) { error_log("sessions: $pid: " . $e->getMessage()); }
     }
     return $n;
 }
 
-/** Keeps a find for the admin. One that's already approved and still on the pub's site counts as checked today. */
-function session_save(string $pid, int $dow, ?string $time, string $line, string $url): bool
+/** Saves what a pub's pages ([[page, its lines], ...]) say about music, sport and food. Gives back a line for the log on each thing found. */
+function site_read(string $pid, array $pages): array
 {
-    $was = q('SELECT * FROM session_finds WHERE pub_id = ? AND dow = ?', [$pid, $dow])->fetch();
+    $log = [];
+    // Trad first: a night that's a session isn't also plain "live music".
+    foreach (['trad', 'music'] as $kind) foreach ($pages as [$at, $lines]) foreach (session_read($lines, $kind) as [$dow, $time, $line]) {
+        if (session_save($pid, $kind, $dow, $time, $line, $at)) $log[] = "$pid: $kind " . DAYS[$dow] . " $time $line";
+    }
+    $sports = sport_read($pages, in_array(area_country((string)(live_pubs()[$pid]['region'] ?? ''))[0], ['United States', 'Canada'], true));
+    site_facts_save($pid, 'sport', $sports);
+    foreach ($sports as $k => [$line]) $log[] = "$pid: $k: $line";
+    $food = food_read($pages);
+    site_facts_save($pid, 'food', $food ? ['yes' => $food] : []);
+    if ($food) $log[] = "$pid: food: " . ($food[0] ?: 'a menu');
+    return $log;
+}
+
+/** Sessions read by hand, app/session-finds.json. */
+function session_hand_finds(): array
+{
+    return json_decode((string)@file_get_contents(__DIR__ . '/session-finds.json'), true)['finds'] ?? [];
+}
+
+/** Keeps a find for the admin. One that's already approved and still on the pub's site counts as checked today. */
+function session_save(string $pid, string $kind, int $dow, ?string $time, string $line, string $url): bool
+{
+    $was = q('SELECT * FROM session_finds WHERE pub_id = ? AND dow = ? AND kind = ?', [$pid, $dow, $kind])->fetch();
     if ($was) {
-        if ($was['status'] === 'yes' && $was['found_at'] < now() - 86400 && $line === $was['line'] && $url === $was['url'] && !in_array($url, array_column(json_decode((string)@file_get_contents(__DIR__ . '/session-finds.json'), true)['finds'] ?? [], 4), true)) {
-            q("UPDATE regulars SET checked_at = ? WHERE pub_id = ? AND dow = ? AND kind = 'trad'", [now(), $pid, $dow]);
+        if ($was['status'] === 'yes' && $was['found_at'] < now() - 86400 && $line === $was['line'] && $url === $was['url'] && !in_array($url, array_column(session_hand_finds(), 4), true)) {
+            q('UPDATE regulars SET checked_at = ? WHERE pub_id = ? AND dow = ? AND kind = ?', [now(), $pid, $dow, $kind]);
             q('UPDATE session_finds SET found_at = ? WHERE id = ?', [now(), $was['id']]);
         }
         return false;
     }
-    if (q("SELECT 1 FROM regulars WHERE pub_id = ? AND dow = ? AND kind = 'trad' AND checked_at >= ?", [$pid, $dow, fresh_since()])->fetch()) return false;
-    q("INSERT INTO session_finds (pub_id, dow, time, line, url, status, found_at) VALUES (?, ?, ?, ?, ?, 'new', ?)", [$pid, $dow, $time, $line, $url, now()]);
+    if ($kind === 'music' && q("SELECT 1 FROM session_finds WHERE pub_id = ? AND dow = ? AND kind = 'trad'", [$pid, $dow])->fetch()) return false;
+    $same = $kind === 'music' ? "kind IN ('music', 'trad', 'dj')" : "kind = 'trad'";
+    if (q("SELECT 1 FROM regulars WHERE pub_id = ? AND dow = ? AND $same AND checked_at >= ?", [$pid, $dow, fresh_since()])->fetch()) return false;
+    q("INSERT INTO session_finds (pub_id, kind, dow, time, line, url, status, found_at) VALUES (?, ?, ?, ?, ?, ?, 'new', ?)", [$pid, $kind, $dow, $time, $line, $url, now()]);
     return true;
 }
 
-/** What shows under an approved session: every start time when there are several that day. */
+/** What shows under an approved night: every start time when there are several that day. */
 function session_note(string $line): string
 {
-    return preg_match('/start at (.+ and .+?)\.$/', $line, $m) ? "Starts at $m[1]. From the pub's website." : "Found on the pub's website. Worth ringing ahead.";
+    if (preg_match('/start at (.+ and .+?)\.$/', $line, $m)) return "Starts at $m[1]. From the pub's website.";
+    if (preg_match('/\bweekends?\b/i', $line) && !preg_match('/\b(fri|satur|sun)day/i', $line)) return 'The pub\'s website says at weekends, not which nights. Worth ringing ahead.';
+    return "Found on the pub's website. Worth ringing ahead.";
 }
 
 /** Admin: GET the finds waiting, POST {id, ok, dow, time} adds one to the site (ok true) or turns it down. */
@@ -465,14 +654,18 @@ function session_finds_api(string $method): void
     if ($method === 'GET') {
         $pubs = live_pubs();
         $out = [];
-        foreach (q("SELECT * FROM session_finds WHERE status = 'new' ORDER BY pub_id, dow") as $r) {
+        $home = array_flip(array_keys(array_filter($pubs, 'pub_is_home')));
+        $rows = q("SELECT * FROM session_finds WHERE status = 'new' ORDER BY kind = 'trad' DESC, pub_id, dow")->fetchAll();
+        usort($rows, fn($a, $b) => isset($home[$b['pub_id']]) <=> isset($home[$a['pub_id']])); // the UK and Ireland first
+        foreach ($rows as $r) {
             if (!isset($pubs[$r['pub_id']])) continue;
             $p = $pubs[$r['pub_id']];
-            $out[] = ['id' => (int)$r['id'], 'pubId' => $r['pub_id'], 'pub' => $p['name'], 'town' => $p['town'] ?? '', 'dow' => (int)$r['dow'], 'time' => $r['time'], 'line' => $r['line'], 'url' => $r['url']];
+            $out[] = ['id' => (int)$r['id'], 'pubId' => $r['pub_id'], 'pub' => $p['name'], 'town' => $p['town'] ?? '', 'kind' => $r['kind'], 'home' => isset($home[$r['pub_id']]), 'dow' => (int)$r['dow'], 'time' => $r['time'], 'line' => $r['line'], 'url' => $r['url']];
         }
         $all = session_pubs();
         $done = array_flip(q('SELECT pub_id FROM session_checks')->fetchAll(PDO::FETCH_COLUMN));
-        out(['finds' => $out, 'pubs' => count($all), 'searched' => count(array_intersect_key($all, $done)), 'added' => (int)q("SELECT COUNT(*) FROM session_finds WHERE status = 'yes'")->fetchColumn()]);
+        out(['finds' => $out, 'pubs' => count($all), 'searched' => count(array_intersect_key($all, $done)), 'added' => (int)q("SELECT COUNT(*) FROM session_finds WHERE status = 'yes'")->fetchColumn(),
+            'sport' => count(array_unique(array_column(site_facts('sport'), 'pub_id'))), 'food' => count(site_facts('food'))]);
     }
     if ($method !== 'POST') fail('Use POST.', 405);
     $b = body();
@@ -486,9 +679,9 @@ function session_finds_api(string $method): void
     if ($dow < 0 || $dow > 6) fail('Pick the day of the week.');
     $time = trim((string)($b['time'] ?? ''));
     if ($time !== '' && !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time)) fail('The time doesn\'t look right.');
-    if (!q("SELECT 1 FROM regulars WHERE pub_id = ? AND kind = 'trad' AND dow = ? AND checked_at >= ?", [$r['pub_id'], $dow, fresh_since()])->fetch()) {
+    if (!q('SELECT 1 FROM regulars WHERE pub_id = ? AND kind = ? AND dow = ? AND checked_at >= ?', [$r['pub_id'], $r['kind'], $dow, fresh_since()])->fetch()) {
         q('INSERT INTO regulars (pub_id, user_id, kind, title, dow, time, details, created_at, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [$r['pub_id'], $u['id'], 'trad', EVENT_KINDS['trad'], $dow, $time ?: null, session_note($r['line']), now(), now()]);
+            [$r['pub_id'], $u['id'], $r['kind'], EVENT_KINDS[$r['kind']], $dow, $time ?: null, session_note($r['line']), now(), now()]);
     }
     q("UPDATE session_finds SET status = 'yes' WHERE id = ?", [$r['id']]);
     audit('session-approved', $u, $r['pub_id'], ['dow' => $dow]);

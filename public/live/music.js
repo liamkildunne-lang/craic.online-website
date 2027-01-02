@@ -56,7 +56,7 @@ export function musicPage(x) {
     const dow = (new Date(today() + 'T12:00:00').getDay() + 6) % 7;
     for (const e of m.weekly) {
       const p = at(e.pubId);
-      if (p) out.push({ type: 'weekly', date: inDays((e.dow - dow + 7) % 7), time: e.time, style: e.kind, country: e.country, in: e.in, lat: p.lat, lon: p.lon, e, p, text: `${e.title} ${p.name} ${p.town} ${words(e.in)} trad session` });
+      if (p) out.push({ type: 'weekly', date: inDays((e.dow - dow + 7) % 7), time: e.time, style: e.kind, country: e.country, in: e.in, lat: p.lat, lon: p.lon, e, p, text: `${e.title} ${p.name} ${p.town} ${words(e.in)}${e.kind === 'trad' ? ' trad session' : ' live music'}` });
     }
     return out.sort((a, b) => a.date.localeCompare(b.date) || (a.time || '99').localeCompare(b.time || '99'));
   }

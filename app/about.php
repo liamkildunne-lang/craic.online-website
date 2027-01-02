@@ -116,10 +116,16 @@ function about_good(string $s, string $title, string $name): bool
     // A list of search words isn't a description.
     if (substr_count($s, ',') > count($words) / 3.5 || substr_count($s, '|') > 1) return false;
     if (mb_strtoupper($s) === $s) return false;
-    // It has to be about a pub, and about this one.
+    // It has to be about a pub, and about this one (about_names).
     if (!preg_match('/\b(pubs?|bars?|inn|tavern|guinness|pints?|beers?|ales?|whiske?ys?|irish|ireland|trad|craic|drinks?|food|restaurant|gastropub|brewery|hotel)\b/iu', $s)) return false;
+    return about_names("$s $title", $name);
+}
+
+/** Do these words name this pub? */
+function about_names(string $words, string $name): bool
+{
     $flat = fn($t) => preg_replace('/[^a-z0-9]/', '', strtolower((string)iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $t)));
-    $all = $flat("$s $title");
+    $all = $flat($words);
     $mine = array_filter(preg_split('/[\s\-&,()\/"|]+/u', preg_replace('/[’\']s\b/u', '', $name)), fn($w) => strlen($flat($w)) > 3
         && !preg_match('/^(the|irish|pubs?|bars?|tavern|inn|house|restaurant|grill|kitchen|lounge|sports?|public|and|old|cafe|hotel|club)$/iu', $w));
     if (!$mine) return str_contains($all, $flat($name));
