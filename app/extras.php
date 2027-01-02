@@ -352,6 +352,7 @@ function pub_extras(string $pid, int $uid): array
         'regulars' => pub_regulars($pid, $uid),
         'sports' => pub_sports($pid, $uid),
         'food' => pub_food($pid),
+        'about' => pub_about($pid, can_manage($uid, $pid)),
         'status' => in_array($status, ['hidden', 'removed'], true) ? $status : null,
         'myFlag' => $uid ? (q('SELECT reason FROM pub_flags WHERE pub_id = ? AND user_id = ?', [$pid, $uid])->fetchColumn() ?: null) : null,
         'site' => ($site = q('SELECT * FROM pub_sites WHERE pub_id = ?', [$pid])->fetch()) && site_visible($site) ? site_url($site['slug']) : null,

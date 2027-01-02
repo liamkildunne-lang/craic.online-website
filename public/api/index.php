@@ -11,6 +11,7 @@ require __DIR__ . '/../../app/places.php';
 require __DIR__ . '/../../app/campaigns.php';
 require __DIR__ . '/../../app/social.php';
 require __DIR__ . '/../../app/extras.php';
+require __DIR__ . '/../../app/about.php';
 require __DIR__ . '/../../app/music.php';
 require __DIR__ . '/../../app/news.php';
 require __DIR__ . '/../../app/sites.php';
@@ -993,6 +994,7 @@ try {
 
             if ($sub === 'flag' && $method === 'POST') out(flag_pub(need_user(true), $pid, body()));
             if ($sub === 'sports' && $method === 'POST') out(set_sport(need_user(true), $pid, body()));
+            if ($sub === 'about' && $method === 'POST') out(set_about(need_user(true), $pid, body()));
             if ($sub === 'food' && $method === 'POST') out(set_food(need_user(true), $pid, body()));
             if ($sub === 'regulars' && $method === 'POST') out(add_regular(need_user(true), $pid, body()));
 
