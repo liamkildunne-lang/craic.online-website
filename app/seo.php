@@ -10,6 +10,7 @@ declare(strict_types=1);
 const SEO_PAGES = [
     '/' => ['index.html', 'Home'],
     '/track/' => ['track/index.html', 'Craic Track'],
+    '/live/' => ['live/index.html', 'Craic Live (music)'],
     '/craic-gaa-27/' => ['craic-gaa-27/index.html', 'Craic GAA 27'],
     '/prices/' => ['prices/index.html', 'Pint price league'],
     '/crawl/' => ['crawl/index.html', 'Pub crawl planner'],
@@ -112,6 +113,13 @@ function seo_render(string $path, string $html): string
 /** Serves one of the SEO_PAGES. nginx only sends exactly these addresses here. */
 function seo_page(string $path): void
 {
+    // The music moved from Craic Track to Craic Live: old links, bookmarks and emails still land in the right place.
+    if ($path === '/track/' && ($_GET['tab'] ?? '') === 'music') {
+        $band = (string)($_GET['band'] ?? '');
+        $view = ['musicians' => 'bands', 'favourites' => 'favourites'][(string)($_GET['view'] ?? '')] ?? '';
+        header('Location: ' . (preg_match('/^[a-z0-9-]+$/', $band) ? "/band/$band" : '/live/' . ($view ? "?view=$view" : '')), true, 301);
+        return;
+    }
     $page = SEO_PAGES[$path] ?? null;
     $file = $page ? seo_public_dir() . '/' . $page[0] : null;
     if (!$file || !is_file($file)) { http_response_code(404); header('Content-Type: text/html; charset=utf-8'); readfile(seo_public_dir() . '/404.html'); return; }

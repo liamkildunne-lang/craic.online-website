@@ -1,0 +1,29 @@
+/* Craic Live: the page around the gig cards. The cards themselves are in /track/track.css, which Craic Track's pub pages use too. */
+.live-head { background: var(--cream) url(/img/paper/paper.webp); }
+.live-head .wrap { display: flex; align-items: center; gap: 18px; padding-block: 18px 12px; }
+.live-head img { width: 104px; height: 104px; object-fit: contain; flex: none; }
+.live-head h1 { margin: 0; font-size: clamp(1.9rem, 6vw, 2.8rem); line-height: 1.05; color: var(--green); }
+.live-head p { margin: 4px 0 0; }
+.live-tabs { position: sticky; top: 62px; z-index: 900; background: var(--cream); border-bottom: 2px solid var(--green); }
+.live-tabs .wrap { display: flex; gap: 6px; }
+.live-tabs a { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 6px; border-radius: 9px 9px 0 0; background: var(--cream-2); color: var(--stout); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.live-tabs a[aria-current] { background: var(--green); color: var(--white); }
+.live-tabs .i { width: 18px; height: 18px; flex: none; }
+.live-in { min-height: 60vh; padding-bottom: 40px; }
+.live .gigs-page { background: none; padding: 18px 0 20px; }
+.live .gigs-head h2 { margin: 0; font-size: 1.5rem; color: var(--green); }
+.live .intro { margin: 2px 0 0; }
+.live .gigs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 10px; }
+.live .sec { margin: 26px 0 0; font-size: 1.25rem; color: var(--green); border-bottom: 1.5px solid var(--cream-2); padding-bottom: 4px; }
+.live .sec + .day { margin-top: 10px; }
+.live .band-head h2 { margin: 0; font-size: 1.8rem; line-height: 1.15; color: var(--green); }
+.live #mq, .live #aq { max-width: 640px; }
+.live .filter-row { max-width: 640px; }
+.live .follow { max-width: 640px; }
+@media (max-width: 760px) {
+  .live-head .wrap { padding-block: 10px 6px; gap: 12px; }
+  .live-head img { width: 72px; height: 72px; }
+  .live-tabs .wrap { gap: 3px; width: auto; max-width: none; margin: 0; padding-inline: 6px; }
+  .live-tabs a { flex-direction: column; gap: 2px; padding: 7px 1px 6px; font-size: .76rem; }
+  .live-tabs .i { width: 20px; height: 20px; }
+}

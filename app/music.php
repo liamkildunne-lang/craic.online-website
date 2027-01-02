@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// The music page on Craic Track: tour gigs, gigs in the pubs and weekly sessions in one list (GET /api/music), following a
+// Craic Live, the music part of the site: tour gigs, gigs in the pubs and weekly sessions in one list (GET /api/music), following a
 // band by email (/api/follows), and trad sessions found on pubs' own websites for the admin to approve (/api/session-finds).
 
 /** Every upcoming tour gig, with its place keys and best links: what GET /api/tours gives out. */
@@ -67,7 +67,7 @@ function act_picture(string $name, string $own): array
     return ['pic' => $f, 'thumb' => str_replace('/bands/', '/bands/t-', $f), 'credit' => $p, 'ownPic' => false];
 }
 
-/** The name as it is in the band's address, /band/{slug}. The same as bandSlug() in public/track/music.js. */
+/** The name as it is in the band's address, /band/{slug}. The same as bandSlug() in public/live/music.js. */
 function act_slug(string $s): string
 {
     $s = strtr(mb_strtolower($s), ['á' => 'a', 'à' => 'a', 'â' => 'a', 'ä' => 'a', 'ã' => 'a', 'å' => 'a', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e',
@@ -131,20 +131,20 @@ function act_picture_save(array $u, string $name, ?string $raw): array
     return ['ok' => true] + act_picture($name, $file);
 }
 
-/** GET /band/{slug}: Craic Track's page, with the band's name, words and picture in it for search engines and shared links. */
+/** GET /band/{slug}: Craic Live's page, with the band's name, words and picture in it for search engines and shared links. */
 function band_page(string $path): void
 {
     $slug = trim(substr($path, 5), '/');
     $act = null;
     foreach (tours_acts()['acts'] as $a) if ($slug !== '' && act_slug($a['name']) === $slug) $act = $a['name'];
-    if ($slug === '') { header('Location: /track/?tab=music&view=musicians', true, 302); return; }
+    if ($slug === '') { header('Location: /live/?view=bands', true, 302); return; }
     header('Content-Type: text/html; charset=utf-8');
     if (!$act) { http_response_code(404); readfile(seo_public_dir() . '/404.html'); return; }
     if ($path !== "/band/$slug") { header("Location: /band/$slug", true, 301); return; }
     header('Cache-Control: no-cache');
     $i = act_info($act);
     $e = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    $html = (string)file_get_contents(seo_public_dir() . '/track/index.html');
+    $html = (string)file_get_contents(seo_public_dir() . '/live/index.html');
     $html = preg_replace_callback('#<title>.*?</title>#s', fn() => '<title>' . $e("$act: gigs, tickets and tour dates · Craic Online") . '</title>', $html, 1);
     $desc = trim(mb_strimwidth($i['blurb'], 0, 220, '…') . ' Gigs and tickets in the UK and Ireland.');
     $html = preg_replace_callback('#<meta name="description" content="[^"]*">#', fn() => '<meta name="description" content="' . $e($desc) . '">'
@@ -235,7 +235,7 @@ function follow_stop(string $method): never
         header('Content-Type: text/html; charset=utf-8');
         exit('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . $h($title) . ' · Craic Online</title>'
             . '<link rel="stylesheet" href="/css/site.css"><body><main class="wrap" style="max-width:520px;padding:60px 20px"><div class="card"><h1 style="margin-top:0">' . $h($title) . '</h1><p>' . $h($msg) . '</p>' . $extra
-            . '<p class="small muted" style="margin-bottom:0"><a href="/track/?tab=music">See the music page</a></p></div></main></body></html>');
+            . '<p class="small muted" style="margin-bottom:0"><a href="/live/">See the music page</a></p></div></main></body></html>');
     };
     if (!$uid || !hash_equals(follow_sig($uid), $sig)) $page('Link not valid', 'That link isn\'t complete. Copy the whole link from the email, or turn the emails off in your favourites.');
     if ($method === 'POST') {
@@ -298,20 +298,20 @@ function follow_email(array $user, array $gigs): bool
         : ($sale ? 'Tickets out for ' : '') . count($gigs) . ($sale ? ' gigs' : ' new gigs') . (count($acts) === 1 ? ": {$acts[0]}" : ' from your favourites');
     $stop = "$base/api/follow-stop?u={$user['user_id']}&s=" . follow_sig((int)$user['user_id']);
     $first = explode(' ', trim((string)$user['name']))[0] ?: 'there';
-    $text = "Hi $first,\n\nNew on Craic Track from your favourites:\n";
+    $text = "Hi $first,\n\nNew on Craic Live from your favourites:\n";
     $rows = '';
     foreach (array_slice($gigs, 0, 30) as $e) {
         $when = date('l j F Y', strtotime($e['date'])) . ($e['time'] ? ", {$e['time']}" : '');
         $buy = gig_on_sale($e) ? 'Get tickets' : 'See the show';
-        $link = str_starts_with((string)$e['url'], 'https://') ? $e['url'] : "$base/track/?tab=music";
+        $link = str_starts_with((string)$e['url'], 'https://') ? $e['url'] : "$base/live/";
         $text .= "\n{$e['act']}\n$when\n{$e['venue']}, {$e['city']}\n$buy: $link\n";
         $rows .= '<p style="font-size:15px;line-height:1.5;margin:0 0 16px"><strong style="font-family:Georgia,serif;font-size:18px">' . $h($e['act']) . '</strong><br>' . $h($when) . '<br>' . $h("{$e['venue']}, {$e['city']}") . '<br><a href="' . $h($link) . '" style="color:#1f6b4f;font-weight:bold">' . $buy . '</a></p>';
     }
-    $text .= "\n--\nYou're getting this because " . implode(', ', $acts) . (count($acts) > 1 ? ' are' : ' is') . " in your favourites on Craic Track.\nChange your favourites: $base/track/?tab=music&view=favourites\nStop these emails: $stop\n";
+    $text .= "\n--\nYou're getting this because " . implode(', ', $acts) . (count($acts) > 1 ? ' are' : ' is') . " in your favourites on Craic Live.\nChange your favourites: $base/live/?view=favourites\nStop these emails: $stop\n";
     $html = '<!doctype html><html><body style="margin:0;background:#f5ebd7;font-family:Arial,Helvetica,sans-serif;color:#1a1410"><table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 12px">'
         . '<table width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:12px;overflow:hidden"><tr><td style="background:#0b3d2e;color:#fff;padding:18px 24px;font-size:20px;font-weight:bold;font-family:Georgia,serif">craic<span style="color:#e2bf45">.</span>online</td></tr>'
-        . '<tr><td style="padding:24px"><p style="font-size:15px;margin:0 0 18px">Hi ' . $h($first) . ', new on Craic Track from your favourites:</p>' . $rows . '</td></tr>'
-        . '<tr><td style="padding:14px 24px;background:#f5ebd7;font-size:12px;line-height:1.5;color:#6b5e4e">You\'re getting this because ' . $h(implode(', ', $acts)) . (count($acts) > 1 ? ' are' : ' is') . ' in your favourites on Craic Track. <a href="' . $h("$base/track/?tab=music&view=favourites") . '" style="color:#6b5e4e">Change your favourites</a> · <a href="' . $h($stop) . '" style="color:#6b5e4e">Stop these emails</a></td></tr></table></td></tr></table></body></html>';
+        . '<tr><td style="padding:24px"><p style="font-size:15px;margin:0 0 18px">Hi ' . $h($first) . ', new on Craic Live from your favourites:</p>' . $rows . '</td></tr>'
+        . '<tr><td style="padding:14px 24px;background:#f5ebd7;font-size:12px;line-height:1.5;color:#6b5e4e">You\'re getting this because ' . $h(implode(', ', $acts)) . (count($acts) > 1 ? ' are' : ' is') . ' in your favourites on Craic Live. <a href="' . $h("$base/live/?view=favourites") . '" style="color:#6b5e4e">Change your favourites</a> · <a href="' . $h($stop) . '" style="color:#6b5e4e">Stop these emails</a></td></tr></table></td></tr></table></body></html>';
     return send_mail($user['email'], $subject, $text, $html, null, ["List-Unsubscribe: <$stop>", 'List-Unsubscribe-Post: List-Unsubscribe=One-Click']);
 }
 

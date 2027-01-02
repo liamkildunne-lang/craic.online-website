@@ -39,7 +39,7 @@ function pv_hit(): never
     $path = strtolower((string)($b['p'] ?? ''));
     if (!preg_match('#^/[a-z0-9/_.-]{0,120}$#', $path) || str_contains($path, '..')) $done();
     if (preg_match('#^/(api|admin|setup-|pay/|site-editor)#', $path)) $done();
-    if (!str_ends_with($path, '/') && !str_contains(basename($path), '.') && preg_match('#^/(track|news|prices|crawl|passport|friends|account|my-pub|privacy|for-pubs|craic-gaa-27)(/|$)#', $path)) $path .= '/';
+    if (!str_ends_with($path, '/') && !str_contains(basename($path), '.') && preg_match('#^/(track|live|news|prices|crawl|passport|friends|account|my-pub|privacy|for-pubs|craic-gaa-27)(/|$)#', $path)) $path .= '/';
     $path = preg_replace('#/index\.html$#', '/', $path);
 
     // Where they came from: just the website's name, and only if it's another site.

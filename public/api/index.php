@@ -366,13 +366,13 @@ if (preg_match('#^/news(/|$)#', $uriPath)) {
     news_page($uriPath);
     exit;
 }
-// The public pages (home, Craic Track...) and the sitemap come through here so Admin -> SEO's wording is in the real page.
+// The public pages (home, Craic Track, Craic Live...) and the sitemap come through here so Admin -> SEO's wording is in the real page.
 if (isset(SEO_PAGES[$uriPath]) || $uriPath === '/sitemap.xml') {
     if ($method !== 'GET' && $method !== 'HEAD') { http_response_code(405); exit; }
     if ($uriPath === '/sitemap.xml') seo_sitemap(); else seo_page($uriPath);
     exit;
 }
-// Every band and singer has a page of their own, /band/{name}: Craic Track's page, with their name and picture for shared links.
+// Every band and singer has a page of their own, /band/{name}: Craic Live's page, with their name and picture for shared links.
 if (preg_match('#^/band(/|$)#', $uriPath)) {
     if ($method !== 'GET' && $method !== 'HEAD') { http_response_code(405); exit; }
     band_page($uriPath);

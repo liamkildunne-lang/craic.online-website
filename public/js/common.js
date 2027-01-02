@@ -41,7 +41,7 @@ export function showMsg(el, text, ok = false) {
 
 // header: the same menu on every page, the menu button for phones, and "Sign in" / name.
 // Pages written with a short menu get the full one here; the admin page has its own (data-nav="admin").
-const NAV = [['/#apps', 'Apps'], ['/track/', 'Craic Track'], ['/craic-gaa-27/', 'Craic GAA 27'], ['/postcards/', 'Postcards'], ['/news/', 'News']];
+const NAV = [['/#apps', 'Apps'], ['/track/', 'Craic Track'], ['/live/', 'Craic Live'], ['/craic-gaa-27/', 'Craic GAA 27'], ['/postcards/', 'Postcards'], ['/news/', 'News']];
 let nav = document.querySelector('.site-head .nav');
 // Pages written with no menu at all (the setup pages) get one too.
 if (!nav && document.querySelector('.site-head .wrap')) {
@@ -54,7 +54,7 @@ if (nav && !nav.dataset.nav && !nav.querySelector('a[href="/news/"]')) {
   nav.querySelectorAll('a:not(#nav-auth)').forEach((a) => a.remove());
   for (const [href, label] of NAV) {
     const a = Object.assign(document.createElement('a'), { href, textContent: label });
-    if (href !== '/#apps' && location.pathname.startsWith(href)) a.setAttribute('aria-current', 'page');
+    if (href !== '/#apps' && (location.pathname.startsWith(href) || (href === '/live/' && location.pathname.startsWith('/band/')))) a.setAttribute('aria-current', 'page');
     nav.insertBefore(a, auth);
   }
   if (auth) auth.classList.add('btn');
@@ -109,7 +109,8 @@ if (foot && !foot.dataset.keep) {
         <p class="foot-live"><span class="pulse" aria-hidden="true"></span>8,000+ Irish pubs in 99 countries, rated by the people who drink in them</p>
         <a class="btn foot-cta" href="/track/">Open Craic Track</a>
       </div>
-      ${col('Craic Track', [['/track/', 'Find a pub'], ['/track/#gigs', 'What\'s on'], ['/prices/', 'Pint price league'], ['/crawl/', 'Plan a pub crawl'], ['/passport/', 'Pub passport'], ['/friends/', 'Friends']])}
+      ${col('Craic Track', [['/track/', 'Find a pub'], ['/track/?tab=weekly', 'Quizzes and weekly nights'], ['/track/?tab=match', 'Where\'s the match on?'], ['/prices/', 'Pint price league'], ['/crawl/', 'Plan a pub crawl'], ['/passport/', 'Pub passport'], ['/friends/', 'Friends']])}
+      ${col('Craic Live', [['/live/', 'Gigs'], ['/live/?view=trad', 'Live trad'], ['/live/?view=music', 'Live music'], ['/live/?view=bands', 'Bands and singers'], ['/live/?view=favourites', 'Your favourites']])}
       ${col('For pubs', [['/for-pubs/', 'Get your pub online'], ['/account/', 'Claim your pub'], ['/my-pub/', 'Your pub\'s dashboard'], ['/for-pubs/#interested', 'Talk to us']])}
       ${col('Craic Online', [['/postcards/', 'Postcards'], ['/news/', 'News'], ['/#apps', 'Our apps'], ['/craic-gaa-27/', 'Craic GAA 27'], ['mailto:support@craic.online', 'support@craic.online']])}
     </div>

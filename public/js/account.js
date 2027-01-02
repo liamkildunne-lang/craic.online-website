@@ -236,7 +236,7 @@ async function loadDash() {
       const link = g.slug ? `/band/${g.slug}` : g.pubId ? `/track/?pub=${encodeURIComponent(g.pubId)}` : null;
       return `<li>${pic(g)}<div><b>${link ? `<a href="${esc(link)}">${esc(g.act || g.title)}</a>` : esc(g.act || g.title)}</b><span class="when">${esc(day(g.day))}${g.time ? ` · ${esc(clock(g.time))}` : ''}</span><span class="small muted">${esc([g.venue, g.city].filter(Boolean).join(', '))}</span></div><button class="linkish small" type="button" data-not="${esc(g.key)}">Not going</button></li>`;
     }).join('')}</ul><p class="small muted">Friends can see these. <a href="/friends/">Your friends</a></p>`
-      : '<p class="small muted">Tap "I\'m going" on any gig and it shows here.</p><a class="btn ghost small" href="/track/?tab=music">Find a gig</a>');
+      : '<p class="small muted">Tap "I\'m going" on any gig and it shows here.</p><a class="btn ghost small" href="/live/">Find a gig</a>');
   };
   gigs();
   $('d-going').onclick = async (e) => {
@@ -247,8 +247,8 @@ async function loadDash() {
     catch (err) { alert(err.message); b.disabled = false; }
   };
   fill('d-bands', d.bands.length ? `<ul class="dash-list">${d.bands.map((a) => `<li>${pic(a)}<div><b><a href="/band/${esc(a.slug)}">${esc(a.name)}</a></b>${a.next ? `<span class="when">${a.near ? 'In your area' : 'Next'}: ${esc(day(a.next.day))}</span><span class="small muted">${esc([a.next.venue, a.next.city].filter(Boolean).join(', '))}${a.dates > 1 ? ` · ${a.dates} dates in all` : ''}</span>` : '<span class="small muted">No dates just now</span>'}</div></li>`).join('')}</ul>
-      <div class="form-actions"><a class="btn ghost small" href="/track/?tab=music&amp;view=favourites">${d.alerts ? 'Change your ticket emails' : 'Get an email when tickets come out'}</a><a class="btn ghost small" href="/track/?tab=music&amp;view=musicians">Add more</a></div>`
-    : '<p class="small muted">Pick your favourites to see their next gigs here and get an email when tickets come up in your area.</p><a class="btn ghost small" href="/track/?tab=music&amp;view=musicians">Find your favourites</a>');
+      <div class="form-actions"><a class="btn ghost small" href="/live/?view=favourites">${d.alerts ? 'Change your ticket emails' : 'Get an email when tickets come out'}</a><a class="btn ghost small" href="/live/?view=bands">Add more</a></div>`
+    : '<p class="small muted">Pick your favourites to see their next gigs here and get an email when tickets come up in your area.</p><a class="btn ghost small" href="/live/?view=bands">Find your favourites</a>');
 }
 
 const pubNames = new Map();

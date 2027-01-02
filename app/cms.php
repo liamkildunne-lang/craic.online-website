@@ -480,7 +480,7 @@ function page_view(string $slug): bool
         . '<body class="built-page"><header class="site-head"><div class="wrap">'
         . '<a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg?v=2#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>'
         . '<button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false">☰</button>'
-        . '<nav class="nav"><a href="/#apps">Apps</a><a href="/track/">Craic Track</a><a href="/craic-gaa-27/">Craic GAA 27</a><a href="/news/">News</a>'
+        . '<nav class="nav"><a href="/#apps">Apps</a><a href="/track/">Craic Track</a><a href="/live/">Craic Live</a><a href="/craic-gaa-27/">Craic GAA 27</a><a href="/news/">News</a>'
         . '<a class="btn" href="/account/" id="nav-auth">Sign in</a></nav></div></header><main>'
         . ($draft ? '<div class="blk-draft"><div class="wrap">Draft: only admins and editors can see this page. <a href="/admin/#pages">Back to Pages</a></div></div>' : '')
         . ($startsWithHero ? '' : '<div class="wrap blk-title"><h1>' . $e($p['title']) . '</h1></div>')
