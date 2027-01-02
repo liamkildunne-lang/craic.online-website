@@ -355,6 +355,30 @@ function top(p, cover = null, canManage = false, site = null, card = null) {
     : state.postcards[p.id] ? `<a class="postcard pub-postcard" href="/img/postcards/${state.postcards[p.id]}.webp" target="_blank" rel="noopener"><img src="/img/postcards/${state.postcards[p.id]}-small.webp" width="720" height="480" alt="Watercolour postcard of ${esc(p.name)}"></a>` : ''}
   <div class="block links">${links}</div>${share}`;
 }
+// A few words about the pub, always with where they came from. The pub and the admin can change or hide them.
+function aboutHtml(d) {
+  const a = d.about;
+  if (!a && !d.canManage) return '';
+  const link = /^https?:\/\//.test(a?.url || '');
+  const name = a?.source ? (link ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.source)}</a>` : esc(a.source)) : '';
+  const day = a?.at ? new Date(a.at + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const from = !a || a.hidden ? '' : a.quote ? `In their own words, from ${name} (${day})`
+    : a.fromPub && !name ? `From the pub (${day})` : name ? `Where this is from: ${name} (${day})` : '';
+  const says = a?.text ? `<p class="about-text">${a.quote ? `“${esc(a.text)}”` : esc(a.text)}</p>${from ? `<p class="small muted about-from">${from}</p>` : ''}`
+    : `<p class="muted small" style="margin:0">${a?.hidden ? 'Hidden, so visitors don\'t see anything here.' : 'Nothing written about this pub yet. Only you can see this.'}</p>`;
+  const edit = !d.canManage ? '' : `<details class="about-edit"><summary class="small">${a?.text ? 'Change or hide this' : 'Write something'}</summary>
+    <form id="about-form">
+      <label for="about-text" class="small">A few words about the pub</label>
+      <textarea id="about-text" name="text" maxlength="600" rows="5">${esc(a?.text || '')}</textarea>
+      <label for="about-source" class="small">Where it's from${d.iOwn ? ' (leave empty if it\'s from you)' : ''}</label>
+      <input id="about-source" name="source" maxlength="80" value="${esc(a?.source || '')}" placeholder="e.g. The pub's own website">
+      <label for="about-url" class="small">Link to it (optional)</label>
+      <input id="about-url" name="url" inputmode="url" maxlength="400" value="${esc(a?.url || '')}" placeholder="https://">
+      <div class="form-actions"><button class="btn green small" type="submit">Save</button>${a?.text ? '<button class="btn small ghost-dark" type="button" data-about="hide">Hide it</button>' : ''}${a?.edited || a?.hidden ? '<button class="btn small ghost-dark" type="button" data-about="reset">Go back to the original</button>' : ''}</div>
+      <p class="small" id="about-out" role="status"></p>
+    </form></details>`;
+  return `<div class="block about"><h3>About the pub</h3>${says}${edit}</div>`;
+}
 // Does it serve food? Anyone signed in can say, until the pub does: then it's theirs to change.
 function foodHtml(d, u) {
   const f = d.food;
@@ -384,6 +408,7 @@ function renderPub(p, d) {
   ${d.iOwn || (u && u.admin) ? `<a class="owner-stats" href="/my-pub/?id=${encodeURIComponent(p.id)}">${d.iOwn ? 'Your pub' : 'Admin'}: see how it's doing (views, rank, reviews) →</a>` : ''}
   ${u && u.admin ? `<div class="block admin-row"><a class="btn small ghost-dark" href="/admin/?pub=${encodeURIComponent(p.id)}#pubs">Edit this pub</a>
     <button class="btn small honorary-btn" id="honorary" type="button" aria-pressed="${!!p.honorary}">${HONORARY}</button></div>` : ''}
+  ${aboutHtml(d)}
   <div class="block">
     <div class="pct">${d.pct == null ? '–' : d.pct + '%'}</div>
     <div class="muted small">${d.pct == null ? 'Not rated yet. Be the first!' : `overall · from ${d.ratings} rating${d.ratings === 1 ? '' : 's'}`}</div>
@@ -544,6 +569,12 @@ function renderPub(p, d) {
     try { await api(`pubs/${encodeURIComponent(p.id)}/regulars`, { method: 'POST', body: { ...f, dow: +f.dow } }); state.weekly = {}; state.music = null; await refresh(p.id); }
     catch (err) { $('weekly-out').textContent = err.message; $('weekly-out').className = 'small msg err'; }
   });
+  const saveAbout = async (body) => {
+    try { await api(`pubs/${encodeURIComponent(p.id)}/about`, { method: 'POST', body }); toast('Saved.'); await refresh(p.id); }
+    catch (err) { $('about-out').textContent = err.message; }
+  };
+  $('about-form')?.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target.elements; saveAbout({ text: f.text.value, source: f.source.value, url: f.url.value }); });
+  for (const b of $('p-pub').querySelectorAll('[data-about]')) b.onclick = () => saveAbout({ [b.dataset.about]: true });
   const saveFood = async (body) => {
     try { await api(`pubs/${encodeURIComponent(p.id)}/food`, { method: 'POST', body }); toast('Saved. Thanks.'); await refresh(p.id); }
     catch (err) { $('food-out').textContent = err.message; }

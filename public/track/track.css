@@ -240,6 +240,11 @@ ul.suggest { padding: 0; }
 .list .tag.honorary { color: #a04c1e; margin-right: 8px; }
 .honorary-note { display: flex; flex-wrap: wrap; gap: 0 10px; padding: 10px 18px; background: #fbeadb; color: #6e3212; font-size: .92rem; }
 .honorary-note b { font-family: var(--hand); font-weight: 400; font-size: 1.2rem; line-height: 1.25; }
+.about-text { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.about-from { margin: 8px 0 0; }
+.about-edit { margin-top: 10px; }
+.about-edit summary { cursor: pointer; padding: 6px 0; text-decoration: underline; }
+.about-edit textarea { width: 100%; }
 .detail .admin-row { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* the postcard that comes up when you tap a pub on the map */

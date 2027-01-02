@@ -1,0 +1,395 @@
+{
+ "about": "What the pubs are like, in our own words, with where the facts came from. 'at' is when the source was read, or the date on it if it is an older article. Shown by app/about.php; what the admin or the pub writes on the site wins.",
+ "pubs": {
+  "n1325785049": {
+   "text": "Set in an old William & Glynn's bank, with a long L-shaped bar, a pool table and a stage that sees plenty of live music. Irish matches are shown on RTÉ.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/osheas-manchester-137617",
+   "at": "2027-01-02"
+  },
+  "n1572973781": {
+   "text": "A Chorlton sports bar that is at its busiest when the GAA is on, with football, golf and racing on the screens too. Live Irish music most Saturdays and some Sundays, a small beer garden out the back, and dogs are welcome.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/duffys-bar-chorlton-cum-hardy-129975",
+   "at": "2027-01-02"
+  },
+  "n4302809416": {
+   "text": "Often called Manchester's oldest Irish pub. In the 1800s this was a Victorian inn called the Waggon & Horses, and it became Mulligans in the early 1990s. Known for its Guinness and for live music every day. A second floor opened in 2024.",
+   "source": "Secret Manchester",
+   "url": "https://secretmanchester.com/mulligans-manchester-oldest-irish-pub/",
+   "at": "2027-01-02"
+  },
+  "w136999888": {
+   "text": "Opened in February 2025 under the railway arches at Oxford Road station, where The Thirsty Scholar used to be. The front of the bar came out of an old bank on College Green in Dublin, with church seating from Tralee and Manchester.",
+   "source": "Manchester Confidentials",
+   "url": "https://confidentials.com/manchester/plenty-of-nooks-and-crannies-irish-pub-to-open-in-old-thirsty-scholar-site",
+   "at": "2027-01-02"
+  },
+  "m-nancy-spain-s-m11jj": {
+   "text": "Opened in April 2025, the first Nancy Spain's outside London, from three brothers from Kerry. The stout here is Murphy's rather than Guinness, with live trad, folk and bands.",
+   "source": "About Manchester",
+   "url": "https://aboutmanchester.co.uk/irish-pub-nancy-spains-set-to-open-on-4th-april",
+   "at": "2027-01-02"
+  },
+  "n4061255881": {
+   "text": "A big open pub that opened in September 2024. Guinness and Beamish on the bar, a good run of whiskeys, food through the day, live music and sport on plenty of screens. Dogs are welcome.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/salmon-of-knowledge-manchester-137374",
+   "at": "2027-01-02"
+  },
+  "n8483605178": {
+   "text": "One room with bare brick walls, opened in March 2025 as the sister of the city centre pub. It has been Irish before: it was an O'Neill's from 1996, and later the Stokers Arms and the Dockyard.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/salmon-of-knowledge-didsbury-167525",
+   "at": "2027-01-02"
+  },
+  "m-the-salmon-of-knowledge-mediacity-m502eq": {
+   "text": "MediaCity's first Irish pub, opened in August 2025 by the team behind The Dockyard. More than 40 Irish whiskeys, beers from Cork's Franciscan Well, spice bags, live music and sport.",
+   "source": "MediaCity",
+   "url": "https://www.mediacityuk.co.uk/newsroom/the-salmon-of-knowledge-irish-pub-to-open-at-mediacity",
+   "at": "2027-01-02"
+  },
+  "m-kiely-s-irish-bar-m34ee": {
+   "text": "An Irish bar with food and live music. Before this it was a bar called Taps, and then the craft beer bar No 1 Watson Street.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/kielys-irish-bar-manchester-137731",
+   "at": "2027-01-02"
+  },
+  "m-o-malley-s-m13hu": {
+   "text": "A modern, glass-fronted bar on Piccadilly Gardens that stays open late, with sport on the screens and a changing list of beers.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/o-malleys-manchester-137592",
+   "at": "2027-01-02"
+  },
+  "m-dirty-o-sullivan-s-m25wa": {
+   "text": "A big, busy bar on the ground floor of a Victorian building, all wood panelling and green leather seats. Irish and Scottish whiskies, food, live music and sport, with a hidden back room called Luckys and toilets done up like confession boxes.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/dirty-osullivans-manchester-199568",
+   "at": "2027-01-02"
+  },
+  "m-banshee-sk11ty": {
+   "text": "A live music bar that opened in May 2024 in what was the Glass Spider, and kept a lot of the old place's features. Dogs are welcome, and children until 8pm.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/banshee-stockport-167246",
+   "at": "2027-01-02"
+  },
+  "m-gallagher-s-wa141ds": {
+   "text": "A long, thin, one-room pub turned into an Irish bar in 2025. Irish music, a big screen for the sport, darts, and tables out the back on Goose Green. Older regulars may know it as the Faulkners Arms.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/gallaghers-altrincham-129988",
+   "at": "2027-01-02"
+  },
+  "w1060587957": {
+   "text": "Manchester's Irish social centre, in Cheetham Hill. Function rooms on two floors, a café and shop, the Wild Geese Bar and a large space outside, with music, dancing, quizzes and Sunday roasts.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/irish-world-heritage-centre-manchester-195923",
+   "at": "2027-01-02"
+  },
+  "m-katie-o-brien-s-m25qr": {
+   "text": "Live music every evening, usually with more than one act, and sport on the screens. They don't take bookings, and the dress code is smart casual.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/katie-obriens-manchester-137675",
+   "at": "2027-01-02"
+  },
+  "m-kennedy-s-irish-bar-wa141rz": {
+   "text": "A modern Irish bar in Altrincham with Guinness, live music, and food at lunchtime and in the evening. The first of the two Kennedy's: the other is in Didsbury.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/kennedys-irish-bar-altrincham-194298",
+   "at": "2027-01-02"
+  },
+  "n13342727735": {
+   "text": "The second Kennedy's, opened in 2025 after the one in Altrincham, with bands from Friday to Sunday. The pub says it is one of 35 in the UK in the 2026 Guinness Harp Guide.",
+   "source": "the pub's own website",
+   "url": "https://www.kennedysirishbar.co.uk/home-didsbury",
+   "at": "2027-01-02"
+  },
+  "m-kilcoyne-irish-bar-wn11xr": {
+   "text": "A family-friendly Irish bar with Guinness and Murphy's, five screens for the sport, and live music on Saturdays and Sundays. It used to be the Lady Mabel.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/kilcoyne-irish-bar-wigan-197627",
+   "at": "2027-01-02"
+  },
+  "m-murphy-s-bl90ex": {
+   "text": "An Irish pub in the middle of Bury with food from noon, live music, sport and usually a real ale on. It was the Earl of Derby before.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/murphys-bury-153381",
+   "at": "2027-01-02"
+  },
+  "m-fitzpatrick-s-irish-sports-bar-wn11lp": {
+   "text": "A large, open Irish and sports bar with darts, and live music at weekends.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/fitzpatricks-wigan-172082",
+   "at": "2027-01-02"
+  },
+  "m-fitzpatrick-s-sk13sw": {
+   "text": "Part Irish pub, part American sports bar, just outside Stockport station. Opened in June 2025 by local musician and DJ John Fitzpatrick, with a stage, a huge screen for the sport, a beer garden and a covered terrace.",
+   "source": "The Manc",
+   "url": "https://themanc.com/eats/first-look-fitzpatricks-stockports-opening-review/",
+   "at": "2027-01-02"
+  },
+  "w231833076": {
+   "text": "A traditional Irish bar and café in Heaton Moor since 2004, with sport on the projector and music at weekends.",
+   "source": "Useyourlocal",
+   "url": "https://useyourlocal.com/pubs/cassidys-stockport-72577",
+   "at": "2027-01-02"
+  },
+  "w1570312638": {
+   "text": "A little Irish pub built from scratch in 2024 inside an old Greggs. Dark oak panelling, a wooden floor, a good solid bar, live music and sport.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/fibber-magees-sale-moor-198518",
+   "at": "2027-01-02"
+  },
+  "m-the-auld-chimp-m419sb": {
+   "text": "Urmston's old railway station, built in 1872 and a listed building, reopened as an Irish bar in February 2025. Framed GAA shirts and old station photos on the walls, a real fire, Guinness and Murphy's, and a balcony where the bands play.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/auld-chimp-urmston-130177",
+   "at": "2027-01-02"
+  },
+  "a-the-station-0bbe89": {
+   "text": "An old-fashioned local at the north end of Didsbury village. A small front bar made for chatting, a back room with darts and a card table, a little beer garden, and walls full of Ireland and the Gaelic games.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/station-didsbury-167678",
+   "at": "2027-01-02"
+  },
+  "a-bowling-green-chorlton-a3e8f2": {
+   "text": "A large, family-run traditional pub near Chorlton Green, with the same landlord since 2002. Cask ales, food, live music and a big covered garden, and a favourite for watching the football, rugby and GAA.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/bowling-green-chorlton-cum-hardy-129934",
+   "at": "2027-01-02"
+  },
+  "m-bia-cafe-m192sy": {
+   "text": "An Irish café and bar on Stockport Road. Breakfasts with black and white pudding and soda bread, chicken fillet rolls, Barry's tea, and Guinness on tap.",
+   "source": "Pinloco",
+   "url": "https://pinloco.com/business/19610",
+   "at": "2027-01-02"
+  },
+  "w198745837": {
+   "text": "A cocktail bar on the corner of Swan Street and Oldham Street, opened in July 2023, with live bands. It's the sister of The Freemount up the road.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/wayfarer-manchester-137340",
+   "at": "2027-01-02"
+  },
+  "a-patrick-s-irish-bar-77acdb": {
+   "text": "A lively Irish bar in upper Bangor, popular with locals and students. Lots of screens for the sport, plus live music and a quiz.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/patricks-bangor-146104",
+   "at": "2027-01-02"
+  },
+  "n12253920572": {
+   "text": "A small rock and Irish pub just back from the Old Harbour in Chania, run by Karl and Monica. Guitars and vinyl on the walls, draught Guinness, and jam sessions with locals and visitors.",
+   "source": "Indagare",
+   "url": "https://indagare.com/restaurant/ka-mon-irish-pub-and-bar",
+   "at": "2027-01-02"
+  },
+  "n1661079276": {
+   "text": "A restaurant and bar in Glenavy, with a menu that changes with the seasons and is built on local ingredients.",
+   "source": "the pub's own website",
+   "url": "https://www.lilyskitchenbar.co.uk/",
+   "at": "2027-01-02"
+  },
+  "n4508657143": {
+   "text": "One of Liverpool's great pubs, named after Peter Kavanagh, who ran it from 1897 until he died in 1950. He fitted it out in 1929 with carved oak, stained glass and murals of scenes from Dickens and Hogarth. Irish music sessions, and dogs are welcome.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/peter-kavanaghs-liverpool-165622",
+   "at": "2027-01-02"
+  },
+  "w1222283327": {
+   "text": "A big Irish-themed pub in the city centre, known for its karaoke. It took the Blarney Stone name in 2015.",
+   "source": "CAMRA, the Campaign for Real Ale",
+   "url": "https://camra.org.uk/pubs/blarney-stone-liverpool-166052",
+   "at": "2027-01-02"
+  },
+  "w1065915477": {
+   "text": "Three floors on Mathew Street, in the middle of Beatles territory, with food, sport and live music every night. Done up in 2019.",
+   "source": "Liverpool Confidentials",
+   "url": "https://confidentials.com/liverpool/ten-best-irish-pubs-bars-liverpool",
+   "at": "2022-03-07"
+  },
+  "w1106026676": {
+   "text": "Irish pop, rock, country and folk, with stew and a full Irish breakfast on the menu. Tuesdays have been a trad open mic night.",
+   "source": "Liverpool Confidentials",
+   "url": "https://confidentials.com/liverpool/ten-best-irish-pubs-bars-liverpool",
+   "at": "2022-03-07"
+  },
+  "w316610850": {
+   "text": "From the people behind Lanigans in Kilkenny. Irish whiskeys, Guinness, a huge video wall for the sport, and live music through the week.",
+   "source": "Liverpool Confidentials",
+   "url": "https://confidentials.com/liverpool/ten-best-irish-pubs-bars-liverpool",
+   "at": "2022-03-07"
+  },
+  "w1119040246": {
+   "text": "A loud, informal bar with live music, sport, and a mechanical rodeo bull.",
+   "source": "Liverpool Confidentials",
+   "url": "https://confidentials.com/liverpool/ten-best-irish-pubs-bars-liverpool",
+   "at": "2022-03-07"
+  },
+  "w1161156439": {
+   "text": "A late bar from the same people as Lanigans, with sport on several screens and live music from trad to the charts.",
+   "source": "Liverpool Confidentials",
+   "url": "https://confidentials.com/liverpool/ten-best-irish-pubs-bars-liverpool",
+   "at": "2022-03-07"
+  },
+  "n27418989": {
+   "text": "An unfussy local on Renshaw Street with its own regulars, the racing on the telly and karaoke nights.",
+   "source": "Liverpool Confidentials",
+   "url": "https://confidentials.com/liverpool/ten-best-irish-pubs-bars-liverpool",
+   "at": "2022-03-07"
+  },
+  "w73156455": {
+   "text": "A family-run pub in Digbeth with a beer garden, and big screens for the football, rugby and GAA.",
+   "source": "Visit Birmingham",
+   "url": "https://visitbirmingham.com/blog/post/craic-on-our-guide-to-the-best-irish-pubs-in-birmingham/",
+   "at": "2025-08-01"
+  },
+  "n262443436": {
+   "text": "One of London's best-known Irish pubs. A tiny front opens into a bigger, cosy, wood-panelled room, with a beer garden behind. The Guinness is poured properly and brought to your table.",
+   "source": "Londonist",
+   "url": "https://londonist.com/pubs/the-auld-shillelagh",
+   "at": "2027-01-02"
+  },
+  "w220287081": {
+   "text": "A narrow Fleet Street pub that says it was London's first Irish one. The Dublin firm Mooney's rebuilt it around 1895, and the shamrock floor and dark panelling are still there. It closed in late 2024 while the building next door is redeveloped, and is expected back in 2027.",
+   "source": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/The_Tipperary",
+   "at": "2027-01-02"
+  },
+  "n6565871347": {
+   "text": "By the Shannon in Athlone, and says it goes back to 900 AD. Work in 1970 uncovered old wattle walls, and Guinness World Records named it Europe's oldest pub in 2004. It has a list of every owner, and Boy George was briefly one of them.",
+   "source": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/Sean%27s_Bar",
+   "at": "2027-01-02"
+  },
+  "n10013398691": {
+   "text": "One of Dublin's oldest pub sites. The building went up as a coaching inn in 1754, where a house had stood since at least 1613, and an inn was first mentioned here in 1668.",
+   "source": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/The_Brazen_Head",
+   "at": "2027-01-02"
+  },
+  "w228284414": {
+   "text": "The Mulligan family's first pub opened in 1782, and they have been linked with this Poolbeg Street building since 1854. James Joyce put it in a story, Judy Garland drank here, and it was the local for two newspapers.",
+   "source": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/Mulligan%27s",
+   "at": "2027-01-02"
+  },
+  "w1084218455": {
+   "text": "Smithfield's home of trad, in the Mulligan family since 1987, with sessions every day. When a hotel plan threatened it in 2021, people took to the streets and the council said no.",
+   "source": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/The_Cobblestone",
+   "at": "2027-01-02"
+  },
+  "w279140841": {
+   "text": "Built as a grocer's in 1789 and a pub since the O'Donoghue family bought it in 1934. The Dubliners started out playing here in the early 1960s, and there are still sessions every night.",
+   "source": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/O%27Donoghue%27s_Pub",
+   "at": "2027-01-02"
+  },
+  "w270968057": {
+   "text": "Opened by Davy Byrne in 1889. This is where Leopold Bloom has his gorgonzola sandwich and glass of burgundy in Ulysses, and Joyce fans still come to do the same.",
+   "source": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/Davy_Byrne%27s_pub",
+   "at": "2027-01-02"
+  },
+  "w228968680": {
+   "text": "There has been a pub on this corner since 1770, and today's is mostly the 1895 rebuild, with its Victorian inside still in place. Look for the stag in the bar and the stuffed fox in the snug. It was in Educating Rita.",
+   "source": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/The_Stag%27s_Head",
+   "at": "2027-01-02"
+  },
+  "w249212894": {
+   "text": "There has been a pub here since 1818, and it has been Toner's since James Toner took over in 1921. Sergio Leone filmed bar scenes here, and there's a snug at the front.",
+   "source": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/Toner%27s_Pub",
+   "at": "2027-01-02"
+  },
+  "w128942373": {
+   "text": "Right beside the gates of Glasnevin Cemetery. It opened in 1833, a year after the cemetery did, and has stayed in the one family ever since. The gravediggers used to drink here, which is how it got its name.",
+   "source": "the National Inventory of Architectural Heritage",
+   "url": "https://www.buildingsofireland.ie/buildings-search/building/50130105/john-kavanagh-prospect-square-glasnevin-dublin-9-co-dublin",
+   "at": "2027-01-02"
+  },
+  "w351409390": {
+   "text": "Licensed since 1776, and its 1881 Victorian makeover has hardly been touched: carved wood, mirrors, gold leaf and a mahogany back bar. Brendan Behan was a regular, and Phil Lynott filmed a video here.",
+   "source": "Dublin.ie",
+   "url": "https://dublin.ie/live/stories/dublin-treasures-the-long-hall/",
+   "at": "2027-01-02"
+  },
+  "w50903382": {
+   "text": "Up in the Dublin Mountains since 1798, and said to be the highest pub in the country. Open turf fires, seafood, trad sessions, and a dinner show with dancers.",
+   "source": "Discover Ireland",
+   "url": "https://discoverireland.ie/dublin/johnnie-fox-s-pub-and-restaurant",
+   "at": "2027-01-02"
+  },
+  "w449881242": {
+   "text": "Owned by Matt Molloy, the flute player from The Chieftains, who often joins in when he's home. The pub dates from 1896, and it's small and full of music up to seven nights a week.",
+   "source": "Discover Ireland",
+   "url": "https://discoverireland.ie/mayo/matt-molloy",
+   "at": "2027-01-02"
+  },
+  "w931584763": {
+   "text": "Opened in 1899 as a bar and leather shop, and it still has both. The MacDonnells have run it for four generations. More than 250 whiskeys, and its own walk of fame on the footpath outside.",
+   "source": "Ireland.com",
+   "url": "https://www.ireland.com/en/magazine/food-and-drink/irish-pubs-dick-macks/",
+   "at": "2027-01-02"
+  },
+  "w1094975058": {
+   "text": "An inn since 1639, in a building whose lowest floor is medieval. It's tied by tradition to Dame Alice Kyteler, who was accused of being a witch. Irish music under old stone vaults.",
+   "source": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/Kyteler%27s_Inn",
+   "at": "2027-01-02"
+  },
+  "w640136605": {
+   "text": "Opened in 1860 as a grocer's supplying the Royal Navy, and there are still groceries on the shelves beside the bar. It's the pub on the cover of Pete McCarthy's book McCarthy's Bar.",
+   "source": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/MacCarthy%27s_Bar",
+   "at": "2027-01-02"
+  },
+  "n9922900969": {
+   "text": "On the corner of Quay Street and Cross Street since 1894, in what was the home of Richard Martin, who helped start the SPCA. The Black and Tans are said to have fired on it for having its name up in Irish.",
+   "source": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/Tigh_Neacht%C3%A1in",
+   "at": "2027-01-02"
+  },
+  "w144785006": {
+   "text": "On the N11 near Brittas Bay, and named after an 18th-century smuggler said to have swapped Wicklow wool for French brandy. What's said to be a copy of his arrest warrant hangs on the wall.",
+   "source": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/Jack_White%27s_Inn",
+   "at": "2027-01-02"
+  },
+  "w440735700": {
+   "text": "A Victorian gin palace, owned by the National Trust. Tiled front, gas lamps, etched glass, ten snugs, and a crown in mosaic on the floor at the door.",
+   "source": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/Crown_Liquor_Saloon",
+   "at": "2027-01-02"
+  },
+  "w711677850": {
+   "text": "One of Belfast's oldest pubs, built in 1720. The United Irishmen met here before the 1798 Rising, and the story goes that Henry Joy McCracken hid behind the bar. Trad sessions under a vaulted ceiling.",
+   "source": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/Kelly%27s_Cellars",
+   "at": "2027-01-02"
+  },
+  "w590735682": {
+   "text": "In what's often called Belfast's oldest building, put up as a house around 1711 beside the old town dock. The 18th-century oak beams are still there, and the River Farset still runs under the square outside.",
+   "source": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/McHugh%27s_Bar",
+   "at": "2027-01-02"
+  },
+  "w1105572302": {
+   "text": "Opened in 1611 as the King's Arms, which makes it one of the oldest pubs in Ireland. It's named after Grace Neill, who had it until she died in 1916. The beams are ship's timbers, and Peter the Great is said to have called in.",
+   "source": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/Grace_Neill%27s",
+   "at": "2027-01-02"
+  },
+  "n1673641338": {
+   "text": "In the McConville family from 1865 to 2005, and mostly as it was after a rebuild in the late 1890s. Ten original snugs, Victorian tiles, gas light fittings, and the old bell system.",
+   "source": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/McConville%27s",
+   "at": "2027-01-02"
+  },
+  "ov260d418c-ccb3-47": {
+   "text": "Opened in 2013 in Lower Manhattan, and named after a New York Irish gang. It was named the world's best bar in 2016, and it's known for its Irish coffee. Taproom downstairs, cocktails above.",
+   "source": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/The_Dead_Rabbit",
+   "at": "2027-01-02"
+  }
+ }
+}

@@ -564,6 +564,24 @@ function migrate(PDO $pdo): void
         },
         // one more postcard (Fibber Magee's, Sale), added while 21 was being written
         22 => fn() => $pdo->exec("INSERT OR IGNORE INTO pub_postcards (pub_id, photo_id, user_id, at) SELECT pub_id, id, user_id, created_at FROM photos WHERE file = 'p5-5d17311fecce1cbf.webp'"),
+        // a few words about each pub: what the admin or the pub wrote, and what its own website says
+        23 => fn() => $pdo->exec("
+            CREATE TABLE IF NOT EXISTS pub_about (
+              pub_id  TEXT PRIMARY KEY,
+              text    TEXT,
+              source  TEXT,
+              url     TEXT,
+              by_pub  INTEGER NOT NULL DEFAULT 0,
+              user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+              at      INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS pub_site_words (
+              pub_id TEXT PRIMARY KEY,
+              text   TEXT,
+              url    TEXT,
+              at     INTEGER NOT NULL
+            );
+        "),
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;
