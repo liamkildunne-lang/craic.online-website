@@ -983,3 +983,6 @@ input, textarea, select { background-color: #fffefb; border-color: #cfc3ab; }
 .about-row form { max-width: min(560px, calc(100vw - 116px)); overflow-wrap: anywhere; }
 .about-row input, .about-row textarea { width: 100%; box-sizing: border-box; }
 .dash-list li > button { flex: none; }
+
+/* the sharp map behind the pins */
+.leaflet-gl-layer, .leaflet-gl-layer .maplibregl-canvas-container, .leaflet-gl-layer canvas { position: absolute; }

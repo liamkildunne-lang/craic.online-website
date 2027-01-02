@@ -102,13 +102,15 @@ const markers = new Map();
 // Nearby pins merge into a numbered circle until you zoom in. The open pub stays its own pin.
 const cluster = L.markerClusterGroup({
   maxClusterRadius: 45, disableClusteringAtZoom: 14, showCoverageOnHover: false, spiderfyOnMaxZoom: false, chunkedLoading: true,
-  iconCreateFunction: (c) => { const n = c.getChildCount(), s = n < 10 ? 30 : n < 100 ? 36 : 44; return L.divIcon({ className: '', html: `<div class="pin-cluster" style="width:${s}px;height:${s}px">${n}</div>`, iconSize: [s, s] }); },
+  iconCreateFunction: (c) => { const n = c.getChildCount(), s = n < 10 ? 34 : n < 100 ? 40 : 48; return L.divIcon({ className: '', html: `<div class="pin-cluster" style="width:${s}px;height:${s}px">${n}</div>`, iconSize: [s, s] }); },
 }).addTo(map);
 const solo = L.layerGroup().addTo(map);
 
+// A pin with a pint of stout in it. Its tip marks the spot.
+const PIN = '<svg viewBox="0 0 30 38" width="30" height="38" aria-hidden="true"><path class="pin-body" d="M15 36.5C10.5 29.5 2 23 2 14.5a13 13 0 0 1 26 0C28 23 19.5 29.5 15 36.5z"/><path class="pint" d="M9.8 7h10.4l-1.5 14.5h-7.4z"/><path class="head" d="M9.8 7h10.4l-.45 4.2h-9.5z"/></svg>';
 function pinIcon(p) {
-  const cls = ['pub-pin', p.honorary && 'honorary', been(p) && 'been', (craicOf(p) ?? 0) >= 75 && 'hot', state.selected === p.id && 'sel'].filter(Boolean).join(' ');
-  return L.divIcon({ className: '', html: `<div class="${cls}"></div>`, iconSize: [18, 18], iconAnchor: [9, 9] });
+  const cls = ['map-pin', p.honorary && 'honorary', been(p) && 'been', (craicOf(p) ?? 0) >= 75 && 'hot', state.selected === p.id && 'sel'].filter(Boolean).join(' ');
+  return L.divIcon({ className: '', html: `<div class="${cls}">${PIN}</div>`, iconSize: [30, 38], iconAnchor: [15, 37] });
 }
 function drawMarkers() {
   const grouped = [], alone = [];
