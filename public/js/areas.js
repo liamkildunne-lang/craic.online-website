@@ -94,8 +94,7 @@ export async function loadAreas(pubs) {
 
   const all = new Map();
   const add = (key, label, group, p, parent = null) => {
-    const a = all.get(key) || all.set(key, { key, label, group, parent, n: 0, lat: 0, lon: 0, towns: new Map() }).get(key);
-    if (p.town && /county$/.test(group)) a.towns.set(plain(p.town), p.town);
+    const a = all.get(key) || all.set(key, { key, label, group, parent, n: 0, lat: 0, lon: 0 }).get(key);
     a.n++; a.lat += p.lat; a.lon += p.lon;
     return key;
   };
@@ -150,6 +149,12 @@ export async function loadAreas(pubs) {
 export const areaButton = (areas, key, attrs = '') =>
   `<button type="button" class="area-btn${key === 'all' ? '' : ' on'}" ${attrs} aria-haspopup="dialog" aria-label="Area: ${esc(areas.label(key))}"><span>${esc(key === 'all' ? 'Everywhere' : areas.get(key)?.label || key)}</span></button>`;
 
+let townList = null;
+/** Every town, village and suburb in Ireland and the UK, with its county's key: public/track/towns.json has [towns, villages and suburbs] for each. */
+const loadTowns = () => townList ||= fetch('/track/towns.json').then((r) => r.json())
+  .then((by) => Object.entries(by).flatMap(([key, lists]) => lists.flatMap((l, village) => (l ? l.split('|').map((t) => [plain(t), t, key, village]) : []))))
+  .catch(() => { townList = null; return []; });
+
 const NEAR_KM = 120;
 /** Opens the list of areas. here = { lat, lon } or null; locate() asks the phone where it is and resolves to the same. Resolves to a key, or null. */
 export function pickArea(areas, { current = 'all', here = null, locate = null } = {}) {
@@ -163,6 +168,8 @@ export function pickArea(areas, { current = 'all', here = null, locate = null } 
     const box = d.querySelector('.area-list'), q = d.querySelector('input');
     let open = null; // the country whose states are showing
     let picked = null;
+    let towns = null; // [name as typed, name, area key, is a village], fetched when the list opens
+    loadTowns().then((t) => { towns = t; if (q.value.trim()) draw(); });
     const row = (a, label = a.label) => `<button type="button" class="area-row${a.key === current ? ' on' : ''}" data-area="${esc(a.key)}"${a.key === current ? ' aria-current="true"' : ''}><span>${esc(label)}</span><i>${a.n.toLocaleString('en-GB')}</i></button>`;
     const group = (title, rows) => (rows.length ? `<h4>${title}</h4><div class="area-rows">${rows.join('')}</div>` : '');
     const g = (...names) => areas.list.filter((a) => names.includes(a.group));
@@ -174,11 +181,17 @@ export function pickArea(areas, { current = 'all', here = null, locate = null } 
         const hits = areas.list.filter((a) => words.every((w) => ` ${a.find}`.includes(` ${w}`)));
         const starts = (a) => (plain(a.label).replace(/^(co|all of) /, '').startsWith(words.join(' ')) ? 0 : 1);
         hits.sort((a, b) => starts(a) - starts(b));
-        // Then counties with a pub in a town of that name, so "Warrington" finds Cheshire.
+        // Then the county of a town or village of that name, so "Guildford" finds Surrey. Whole names first, and towns before villages.
         const typed = words.join(' ');
-        const inTown = typed.length < 3 ? [] : areas.list.filter((a) => a.towns.size && !hits.includes(a))
-          .map((a) => [a, [...a.towns].find(([t]) => ` ${t}`.includes(` ${typed}`))?.[1]]).filter(([, t]) => t);
-        box.innerHTML = hits.length || inTown.length ? `<div class="area-rows">${hits.slice(0, 40).map((a) => row(a, a.full)).join('')}${inTown.slice(0, 10).map(([a, t]) => row(a, `${a.full} (has ${t})`)).join('')}</div>` : '<p class="muted area-none">No area with pubs matches that. To find a street or a pub, use the pub search.</p>';
+        const found = typed.length < 3 ? [] : (towns || []).filter(([t, , key]) => t.startsWith(typed) && !hits.some((a) => a.key === key));
+        found.sort((a, b) => (a[0] !== typed) - (b[0] !== typed) || a[3] - b[3]);
+        const seen = new Set();
+        const inTown = found.filter(([, , key]) => areas.get(key) && !seen.has(key) && seen.add(key)).map(([, t, key]) => [areas.get(key), t]);
+        // A place in a county with no pubs yet.
+        const empty = found.find(([t, , key, village]) => !areas.get(key) && (t === typed && !village || !hits.length && !inTown.length));
+        const note = empty ? `<p class="muted area-none">There are no pubs on the map yet in the county ${esc(empty[1])} is in.</p>` : '';
+        box.innerHTML = hits.length || inTown.length ? `<div class="area-rows">${hits.slice(0, 40).map((a) => row(a, a.full)).join('')}${inTown.slice(0, 10).map(([a, t]) => row(a, `${a.full} (has ${t})`)).join('')}</div>${note}`
+          : note || '<p class="muted area-none">No area with pubs matches that. To find a street or a pub, use the pub search.</p>';
         return;
       }
       if (open) {
