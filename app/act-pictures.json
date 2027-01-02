@@ -11,6 +11,12 @@
   "licence": "CC BY-SA 3.0",
   "url": "https://creativecommons.org/licenses/by-sa/3.0"
  },
+ "Aslan": {
+  "page": "https://commons.wikimedia.org/wiki/File:Aslanlive.jpg",
+  "by": "Jackpollock",
+  "licence": "Public domain",
+  "url": ""
+ },
  "Beoga": {
   "page": "https://commons.wikimedia.org/wiki/File:FaN_2013_859.jpg",
   "by": "Rs-foto",
@@ -76,6 +82,12 @@
   "by": "Geoff Holland",
   "licence": "CC0",
   "url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "De Dannan": {
+  "page": "https://commons.wikimedia.org/wiki/File:Frankie_Gavin_and_the_new_DeDannan_325-0170-hinnerk-ruemenapf.jpg",
+  "by": "Hinnerk Rümenapf (Hinnerk R)",
+  "licence": "CC BY-SA 4.0",
+  "url": "https://creativecommons.org/licenses/by-sa/4.0"
  },
  "Declan O'Rourke": {
   "page": "https://commons.wikimedia.org/wiki/File:Declan_O'Rourke_(27921598053).jpg",
@@ -203,6 +215,12 @@
   "licence": "CC BY-SA 3.0",
   "url": "https://creativecommons.org/licenses/by-sa/3.0"
  },
+ "Lúnasa": {
+  "page": "https://commons.wikimedia.org/wiki/File:Photo_-_Festival_de_Cornouaille_2013_-_Lúnasa_en_concert_le_25_juillet_-_035.jpg",
+  "by": "Thesupermat",
+  "licence": "CC BY-SA 3.0",
+  "url": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
  "Martin Hayes": {
   "page": "https://commons.wikimedia.org/wiki/File:Martin_Hayes_and_Dennis_Cahill_(6001371933).jpg",
   "by": "Bryan Ledgard",
@@ -226,6 +244,12 @@
   "by": "Tony 1212",
   "licence": "CC BY-SA 4.0",
   "url": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ "Mundy": {
+  "page": "https://commons.wikimedia.org/wiki/File:Mundy.jpg",
+  "by": "Lisa",
+  "licence": "CC BY 2.0",
+  "url": "https://creativecommons.org/licenses/by/2.0"
  },
  "Nathan Carter": {
   "page": "https://commons.wikimedia.org/wiki/File:Nathan_Carter._Royal_Concert_Hall._Glasgow.JPG",
@@ -269,11 +293,23 @@
   "licence": "CC BY-SA 3.0 de",
   "url": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en"
  },
+ "Solas": {
+  "page": "https://commons.wikimedia.org/wiki/File:Solas.JPG",
+  "by": "Jonathunder",
+  "licence": "CC BY-SA 3.0",
+  "url": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
  "The Corrs": {
   "page": "https://commons.wikimedia.org/wiki/File:The_Corrs_live_at_the_NEC_Arena,_Birmingham_14th_November_2024_(54142961817)_(cropped).jpg",
   "by": "Steve Knight",
   "licence": "CC BY 2.0",
   "url": "https://creativecommons.org/licenses/by/2.0"
+ },
+ "The Fureys": {
+  "page": "https://commons.wikimedia.org/wiki/File:Finbar_&_Eddie_Furey.jpg",
+  "by": "Heinrich Klaffs",
+  "licence": "CC BY-SA 2.0",
+  "url": "https://creativecommons.org/licenses/by-sa/2.0"
  },
  "The Henry Girls": {
   "page": "https://commons.wikimedia.org/wiki/File:The_Henry_Girls.jpg",
