@@ -16,15 +16,19 @@ const CRAIC_LEVELS = [
   { level: 90, label: 'Ninety' },
 ];
 const HOME_VIEW = [54.1, -4.2]; // Britain and Ireland
-const SPORTS = { gaa: 'GAA', rugby: 'Rugby', football: 'Football', racing: 'Horse racing', golf: 'Golf', boxing: 'Boxing and UFC', darts: 'Darts', snooker: 'Snooker', cricket: 'Cricket', f1: 'Formula 1', nfl: 'American football' };
+const SPORTS = { gaa: 'GAA', rugby: 'Rugby', football: 'Football', racing: 'Horse racing', golf: 'Golf', boxing: 'Boxing and UFC', darts: 'Darts', snooker: 'Snooker', cricket: 'Cricket', f1: 'Formula 1', nfl: 'American football', any: 'Live sport' };
 const FLAGS = [['closed', 'Closed down'], ['not-irish', 'Not an Irish pub'], ['wrong', 'Something else is wrong']];
 const SHOW = [
   ['all', 'All pubs'],
   ['music-tonight', 'Live music tonight'],
   ['music-week', 'Live music this week'],
   ['music-any', 'Any live music coming up'],
+  ['music-weekly', 'Live music every week'],
   ['session', 'Weekly trad session'],
   ['sport', 'Shows the sport'],
+  ['gaa', 'Shows the GAA'],
+  ['football', 'Shows the football'],
+  ['rugby', 'Shows the rugby'],
   ['food', 'Serves food'],
   ['photos', 'Has photos'],
   ['rated', 'Rated by people'],
@@ -66,11 +70,16 @@ const musicOn = (p) => state.stats[p.id]?.music ?? null;
 function matches(p) {
   const s = state.stats[p.id] || {};
   const m = musicOn(p);
+  const weekly = (s.weekly || []).filter(([k]) => ['music', 'trad', 'dj'].includes(k));
   const ok = {
     all: true,
-    'music-tonight': m === today(),
-    'music-week': m != null && m <= inDays(6),
-    'music-any': m != null,
+    'music-tonight': m === today() || weekly.some(([, d]) => d === (new Date(today() + 'T12:00:00').getDay() + 6) % 7),
+    'music-week': (m != null && m <= inDays(6)) || weekly.length > 0,
+    'music-any': m != null || weekly.length > 0,
+    'music-weekly': weekly.length > 0,
+    gaa: (s.sports || []).includes('gaa'),
+    football: (s.sports || []).includes('football'),
+    rugby: (s.sports || []).includes('rugby'),
     session: (s.weekly || []).some(([k]) => k === 'trad'),
     sport: (s.sports || []).length > 0 || (s.weekly || []).some(([k]) => k === 'sport'),
     food: !!s.food,
@@ -337,11 +346,13 @@ function aboutHtml(d) {
     </form></details>`;
   return `<div class="block about"><h3>About the pub</h3>${says}${edit}</div>`;
 }
+// Where something we read on a pub's own website came from.
+const foundOn = (x) => `<p class="small muted" style="margin:6px 0 0">Found on ${/^https?:\/\//.test(x.url) ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.from)}</a>` : esc(x.from)}. Worth ringing ahead.</p>`;
 // Does it serve food? Anyone signed in can say, until the pub does: then it's theirs to change.
 function foodHtml(d, u) {
   const f = d.food;
   const says = !f ? '<p class="muted small" style="margin:0">Nobody has said if they serve food yet.</p>'
-    : `<p style="margin:0">${f.serves ? `<span class="pill green">${icon('plate')} Serves food</span>` : '<span class="pill">No food</span>'}${f.fromPub ? ' <span class="pill green">From the pub</span>' : ''}</p>${f.note ? `<p style="margin:6px 0 0">${esc(f.note)}</p>` : ''}`;
+    : `<p style="margin:0">${f.serves ? `<span class="pill green">${icon('plate')} Serves food</span>` : '<span class="pill">No food</span>'}${f.fromPub ? ' <span class="pill green">From the pub</span>' : ''}</p>${f.note ? `<p style="margin:6px 0 0">${esc(f.note)}</p>` : ''}${f.from ? `${f.line ? `<p style="margin:6px 0 0">“${esc(f.line)}”</p>` : ''}${foundOn(f)}` : ''}`;
   if (!u?.verified || (f?.fromPub && !d.canManage)) return says;
   if (d.canManage) return `${says}<form id="food-form" style="margin-top:10px">
       <label for="food-serves" class="small">${d.iOwn ? 'Do you serve food?' : 'Do they serve food?'}</label>
@@ -432,7 +443,7 @@ function renderPub(p, d) {
 
   <div class="block">
     <h3>Sport on TV</h3>
-    ${d.sports.length ? `<div class="taps">${d.sports.map((x) => `<span class="tap">${esc(x.label)}${x.canRemove ? `<button data-unsport="${esc(x.sport)}" aria-label="Take ${esc(x.label)} off">×</button>` : ''}</span>`).join('')}</div>`
+    ${d.sports.length ? `<div class="taps">${d.sports.map((x) => `<span class="tap">${esc(x.label)}${x.canRemove ? `<button data-unsport="${esc(x.sport)}" aria-label="Take ${esc(x.label)} off">×</button>` : ''}</span>`).join('')}</div>${d.sports.some((x) => x.from) ? foundOn(d.sports.find((x) => x.from)) : ''}`
       : '<p class="muted small">Nobody has said what sport they show yet.</p>'}
     ${u && u.verified ? `<form id="sport-form" class="price-row" style="margin-top:8px"><select name="sport" aria-label="Sport" required><option value="">They show…</option>${Object.entries(SPORTS).filter(([k]) => !d.sports.some((x) => x.sport === k)).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
       <button class="btn green small" type="submit">Add</button><span class="small" id="sport-out"></span></form>` : ''}
@@ -752,7 +763,7 @@ async function renderMatch(el) {
   const days = [];
   for (const e of events) { if (!days.length || days[days.length - 1][0] !== e.day) days.push([e.day, []]); days[days.length - 1][1].push(e); }
   el.innerHTML = `<div class="gigs-page">${BACK}
-    <p class="small muted" style="margin:10px 0">Where's the match on? Big games the pubs are showing, and the pubs that show each sport. Pubs and regulars add them from the pub's page.</p>${modeLinks('match')}
+    <p class="small muted" style="margin:10px 0">Where's the match on? Big games the pubs are showing, and the pubs that show each sport. We read the pubs' own websites, and pubs and regulars add more from the pub's page.</p>${modeLinks('match')}
     <div class="filter-row">
       <select id="ms" aria-label="Sport"><option value="all">Any sport</option>${Object.entries(m.sports).map(([k, l]) => `<option value="${k}"${k === sport ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
       ${areaButton(state.areas, state.matchArea, 'id="ma"')}

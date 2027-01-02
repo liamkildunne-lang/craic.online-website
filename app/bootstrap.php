@@ -582,6 +582,36 @@ function migrate(PDO $pdo): void
               at     INTEGER NOT NULL
             );
         "),
+        // sport and food found on pubs' own websites (off 1: the pub or admin took it off), and other live music beside the trad sessions
+        25 => fn() => $pdo->exec("
+            CREATE TABLE IF NOT EXISTS pub_site_facts (
+              pub_id TEXT NOT NULL,
+              what   TEXT NOT NULL,
+              value  TEXT NOT NULL,
+              line   TEXT NOT NULL,
+              url    TEXT NOT NULL,
+              off    INTEGER NOT NULL DEFAULT 0,
+              at     INTEGER NOT NULL,
+              PRIMARY KEY (pub_id, what, value)
+            );
+            CREATE TABLE session_finds_2 (
+              id       INTEGER PRIMARY KEY AUTOINCREMENT,
+              pub_id   TEXT NOT NULL,
+              kind     TEXT NOT NULL DEFAULT 'trad',
+              dow      INTEGER NOT NULL,
+              time     TEXT,
+              line     TEXT NOT NULL,
+              url      TEXT NOT NULL,
+              status   TEXT NOT NULL,
+              found_at INTEGER NOT NULL,
+              UNIQUE (pub_id, dow, kind)
+            );
+            INSERT INTO session_finds_2 (id, pub_id, dow, time, line, url, status, found_at) SELECT id, pub_id, dow, time, line, url, status, found_at FROM session_finds;
+            DROP TABLE session_finds;
+            ALTER TABLE session_finds_2 RENAME TO session_finds;
+            -- there's more to look for now, so every website is read again
+            DELETE FROM session_checks;
+        "),
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;

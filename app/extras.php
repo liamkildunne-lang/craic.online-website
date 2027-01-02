@@ -9,7 +9,7 @@ const FLAGS_TO_HIDE = 3;
 const SPORTS = [
     'gaa' => 'GAA', 'rugby' => 'Rugby', 'football' => 'Football', 'racing' => 'Horse racing', 'golf' => 'Golf',
     'boxing' => 'Boxing and UFC', 'darts' => 'Darts', 'snooker' => 'Snooker', 'cricket' => 'Cricket',
-    'f1' => 'Formula 1', 'nfl' => 'American football',
+    'f1' => 'Formula 1', 'nfl' => 'American football', 'any' => 'Live sport',
 ];
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 // A weekly night drops off if nobody has said it's still on for this long.
@@ -202,10 +202,30 @@ function all_regulars(string $kind): array
 
 /* ---------- Sport on TV ---------- */
 
+/** Each with where it was found ('from' and 'url') when it came from the pub's website and nobody has said it here. */
 function pub_sports(string $pid, int $uid): array
 {
-    return array_map(fn($r) => ['sport' => $r['sport'], 'label' => SPORTS[$r['sport']] ?? $r['sport'], 'canRemove' => $uid && ((int)$r['user_id'] === $uid || can_manage($uid, $pid))],
-        q('SELECT sport, user_id FROM pub_sports WHERE pub_id = ? ORDER BY sport', [$pid])->fetchAll());
+    $said = q('SELECT sport, user_id FROM pub_sports WHERE pub_id = ?', [$pid])->fetchAll();
+    $site = array_column(site_facts('sport', $pid), null, 'value');
+    $out = [];
+    foreach ($said as $r) $out[$r['sport']] = ['sport' => $r['sport'], 'label' => SPORTS[$r['sport']] ?? $r['sport'], 'canRemove' => $uid && ((int)$r['user_id'] === $uid || can_manage($uid, $pid))];
+    foreach ($site as $k => $r) $out[$k] ??= ['sport' => $k, 'label' => SPORTS[$k] ?? $k, 'canRemove' => $uid && can_manage($uid, $pid), 'from' => site_name($r['url']), 'url' => $r['url']];
+    if (count($out) > 1) unset($out['any']); // "Live sport" says nothing once we know which
+    ksort($out);
+    return array_values($out);
+}
+
+/** The sports of every pub that shows any: [pub id => [sport, ...]]. */
+function all_sports(): array
+{
+    $out = [];
+    foreach ([...q('SELECT pub_id, sport FROM pub_sports')->fetchAll(), ...site_facts('sport')] as $r) $out[$r['pub_id']][$r['sport'] ?? $r['value']] = 1;
+    foreach ($out as &$s) {
+        if (count($s) > 1) unset($s['any']);
+        ksort($s);
+        $s = array_keys($s);
+    }
+    return $out;
 }
 
 function set_sport(array $u, string $pid, array $b): array
@@ -214,6 +234,7 @@ function set_sport(array $u, string $pid, array $b): array
     if (!isset(SPORTS[$sport])) fail('Pick a sport from the list.');
     if (!empty($b['remove'])) {
         $row = q('SELECT user_id FROM pub_sports WHERE pub_id = ? AND sport = ?', [$pid, $sport])->fetch();
+        if (can_manage((int)$u['id'], $pid)) q("UPDATE pub_site_facts SET off = 1 WHERE pub_id = ? AND what = 'sport' AND value = ?", [$pid, $sport]);
         if ($row && (int)$row['user_id'] !== (int)$u['id'] && !can_manage((int)$u['id'], $pid)) fail('Only the person who added it, or the pub, can take it off.', 403);
         q('DELETE FROM pub_sports WHERE pub_id = ? AND sport = ?', [$pid, $sport]);
         return ['ok' => true];
@@ -225,11 +246,13 @@ function set_sport(array $u, string $pid, array $b): array
 
 /* ---------- Food ---------- */
 
-/** {serves, note, fromPub, at} or null when nobody has said. */
+/** {serves, note, fromPub, at} or null when nobody has said. When only the pub's website says so, also {from, url}. */
 function pub_food(string $pid): ?array
 {
     $r = q('SELECT * FROM pub_food WHERE pub_id = ?', [$pid])->fetch();
-    return $r ? ['serves' => (bool)$r['serves'], 'note' => $r['note'], 'fromPub' => (bool)$r['by_pub'], 'at' => (int)$r['at']] : null;
+    if ($r) return ['serves' => (bool)$r['serves'], 'note' => $r['note'], 'fromPub' => (bool)$r['by_pub'], 'at' => (int)$r['at']];
+    $f = site_facts('food', $pid)[0] ?? null;
+    return $f ? ['serves' => true, 'note' => null, 'fromPub' => false, 'at' => (int)$f['at'], 'from' => site_name($f['url']), 'url' => $f['url'], 'line' => $f['line']] : null;
 }
 
 /** POST /api/pubs/{id}/food {serves: true|false|null, note}. What the pub says stands; only the pub (or admin) can change that. */
@@ -240,8 +263,10 @@ function set_food(array $u, string $pid, array $b): array
     if ($was && $was['by_pub'] && !can_manage((int)$u['id'], $pid)) fail('The pub set this themselves, so only they can change it.', 403);
     if (rate_limited('food:' . $u['id'], 60, 86400)) fail('That\'s a lot for one day. Try again tomorrow.', 429);
     $serves = $b['serves'] ?? null;
-    if ($serves === null) q('DELETE FROM pub_food WHERE pub_id = ?', [$pid]);
-    else {
+    if ($serves === null) {
+        q('DELETE FROM pub_food WHERE pub_id = ?', [$pid]);
+        if (can_manage((int)$u['id'], $pid)) q("UPDATE pub_site_facts SET off = 1 WHERE pub_id = ? AND what = 'food'", [$pid]);
+    } else {
         $note = trim(preg_replace('/\s+/', ' ', (string)($b['note'] ?? '')));
         if (mb_strlen($note) > 120) fail('Keep the food note under 120 characters.');
         q('INSERT OR REPLACE INTO pub_food (pub_id, serves, note, by_pub, user_id, at) VALUES (?, ?, ?, ?, ?, ?)', [$pid, $serves ? 1 : 0, $serves && $note !== '' ? $note : null, $pub ? 1 : 0, $u['id'], now()]);
@@ -253,8 +278,7 @@ function set_food(array $u, string $pid, array $b): array
 function match_on(): array
 {
     $hidden = hidden_pubs();
-    $pubs = [];
-    foreach (q('SELECT pub_id, sport FROM pub_sports') as $r) if (!isset($hidden[$r['pub_id']])) $pubs[$r['pub_id']][] = $r['sport'];
+    $pubs = array_diff_key(all_sports(), $hidden);
     $events = q(EVENT_SELECT . " WHERE e.kind = 'sport' AND e.day >= ? AND e.day <= ? ORDER BY e.day, e.time IS NULL, e.time LIMIT 400",
         [date('Y-m-d'), date('Y-m-d', strtotime('+90 days'))])->fetchAll();
     return [
@@ -362,8 +386,13 @@ function pub_extras(string $pid, int $uid): array
 /** Adds weekly nights and sport to the map's summary of every pub. */
 function summary_extras(array &$res): void
 {
-    foreach (q('SELECT pub_id, sport FROM pub_sports ORDER BY sport') as $r) $res[$r['pub_id']]['sports'][] = $r['sport'];
-    foreach (q('SELECT pub_id FROM pub_food WHERE serves = 1') as $r) $res[$r['pub_id']]['food'] = true;
+    foreach (all_sports() as $pid => $s) $res[$pid]['sports'] = $s;
+    foreach (site_facts('food') as $r) $res[$r['pub_id']]['food'] = true;
+    // What someone said here beats what the website said.
+    foreach (q('SELECT pub_id, serves FROM pub_food') as $r) {
+        if ($r['serves']) $res[$r['pub_id']]['food'] = true;
+        else unset($res[$r['pub_id']]['food']);
+    }
     foreach (q('SELECT pub_id, kind, dow FROM regulars WHERE checked_at >= ? ORDER BY dow', [fresh_since()]) as $r) {
         $res[$r['pub_id']]['weekly'][] = [$r['kind'], (int)$r['dow']];
     }
