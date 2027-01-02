@@ -1,6 +1,7 @@
 // Craic Track on the web: the map, the pub list, pub pages with ratings / Craic Bar / visits, and "My pubs".
 import { api, me, esc, avatarHtml } from '/js/common.js';
 import { loadCountries, currency, currencyCode, symbolFor, money } from '/js/currency.js';
+import { loadAreas, areaButton, pickArea } from '/js/areas.js?v=2';
 import { shareHtml, wireShare } from '/js/share.js';
 import { loadPubList, HONORARY } from '/js/pubs.js';
 import { paintedMap, OSM } from '/js/paint-map.js';
@@ -15,28 +16,7 @@ const CRAIC_LEVELS = [
   { level: 75, label: 'Mighty' },
   { level: 90, label: 'Ninety' },
 ];
-const REGIONS = [
-  { key: 'all', label: 'Everywhere', center: [54.1, -4.2], zoom: 7 },
-  { key: 'manchester', label: 'Greater Manchester', center: [53.48, -2.24], zoom: 11 },
-  { key: 'antrim', label: 'Co. Antrim', center: [54.72, -6.15], zoom: 9 },
-  { key: 'ni', label: 'Rest of Northern Ireland', center: [54.6, -6.9], zoom: 8 },
-  { key: 'dublin', label: 'Dublin', center: [53.35, -6.26], zoom: 11 },
-  { key: 'leinster', label: 'Leinster (outside Dublin)', center: [53.0, -7.2], zoom: 8 },
-  { key: 'munster', label: 'Munster', center: [52.3, -8.9], zoom: 8 },
-  { key: 'connacht', label: 'Connacht', center: [53.75, -9.0], zoom: 8 },
-  { key: 'ulster', label: 'Donegal, Cavan & Monaghan', center: [54.6, -7.7], zoom: 8 },
-  { key: 'london', label: 'London', center: [51.51, -0.12], zoom: 10 },
-  { key: 'northwest', label: 'North West England', center: [53.75, -2.75], zoom: 8 },
-  { key: 'yorkshire', label: 'Yorkshire', center: [53.7, -1.35], zoom: 8 },
-  { key: 'northeast', label: 'North East England', center: [54.85, -1.6], zoom: 9 },
-  { key: 'westmids', label: 'West Midlands', center: [52.48, -2.0], zoom: 9 },
-  { key: 'eastmids', label: 'East Midlands', center: [52.85, -1.0], zoom: 8 },
-  { key: 'east', label: 'East of England', center: [52.1, 0.4], zoom: 8 },
-  { key: 'southeast', label: 'South East England', center: [51.2, -0.8], zoom: 8 },
-  { key: 'southwest', label: 'South West England', center: [50.95, -3.2], zoom: 8 },
-  { key: 'wales', label: 'Wales', center: [52.2, -3.6], zoom: 8 },
-  { key: 'scotland', label: 'Scotland', center: [56.2, -3.8], zoom: 7 },
-];
+const HOME_VIEW = [54.1, -4.2]; // Britain and Ireland
 const KINDS = { music: 'Live music', trad: 'Trad session', dj: 'DJ', quiz: 'Quiz', sport: 'Sport on TV', comedy: 'Comedy', other: 'Other' };
 const MUSIC = ['music', 'trad', 'dj'];
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -114,7 +94,7 @@ const dayLabel = (d) => (d === today() ? 'Tonight' : d === inDays(1) ? 'Tomorrow
 const timeLabel = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''}${h < 12 ? 'am' : 'pm'}`; };
 
 /* ---------- map ---------- */
-const map = L.map('map', { zoomControl: false }).setView(REGIONS[0].center, REGIONS[0].zoom);
+const map = L.map('map', { zoomControl: false }).setView(HOME_VIEW, 7);
 paintedMap({ attribution: `${OSM} · pubs also from <a href="https://overturemaps.org">Overture Maps</a>` }).addTo(map);
 map.attributionControl.setPrefix(false);
 L.control.zoom({ position: 'bottomleft' }).addTo(map);
@@ -168,7 +148,7 @@ function tapPub(p) {
 
 function fitRegion() {
   // Everywhere: start on Britain and Ireland (the whole world is too far out to be useful).
-  if (state.region === 'all') return map.setView(REGIONS[0].center, 6);
+  if (state.region === 'all') return map.setView(HOME_VIEW, 6);
   const pts = state.pubs.filter((p) => inRegion(p, state.region)).map((p) => [p.lat, p.lon]);
   if (pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
 }
@@ -202,34 +182,17 @@ function renderList() {
 $('list').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openPub(li.dataset.id); });
 $('list').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-id]'); if (li) openPub(li.dataset.id); } });
 
-// Area values: an area key, 'all', a continent ('c:Europe') or a country split into states ('n:United States').
-const ABROAD = new Map();
-function inRegion(p, r) {
-  if (r === 'all') return true;
-  if (r.startsWith('c:')) return ABROAD.get(p.region)?.continent === r.slice(2);
-  if (r.startsWith('n:')) return ABROAD.get(p.region)?.country === r.slice(2);
-  return p.region === r;
-}
-// Area choices: Britain and Ireland, then each continent by country, biggest first (the US then by state).
-function regionOptions(sel = null) {
-  const opt = (r) => `<option value="${esc(r.key)}"${r.key === sel ? ' selected' : ''}>${esc(r.label)}</option>`;
-  const abroad = [...ABROAD.values()];
-  let html = REGIONS.filter((r) => !ABROAD.has(r.key)).map(opt).join('');
-  for (const c of ['Europe', 'North America', 'South America', 'Asia', 'Africa', 'Oceania']) {
-    const inIt = abroad.filter((a) => a.continent === c);
-    if (!inIt.length) continue;
-    const split = [...new Set(inIt.filter((a) => a.country).map((a) => a.country))];
-    const items = [...inIt.filter((a) => !a.country).map((a) => ({ key: a.key, label: a.label, n: a.pubs })),
-      ...split.map((n) => ({ key: `n:${n}`, label: `${n} (all)`, n: inIt.filter((a) => a.country === n).reduce((t, a) => t + a.pubs, 0) }))]
-      .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
-    html += `<optgroup label="${esc(c)}">${opt({ key: `c:${c}`, label: `All of ${c}` })}${items.map(opt).join('')}</optgroup>`;
-    for (const n of split) html += `<optgroup label="${esc(n)}">${inIt.filter((a) => a.country === n).map(opt).join('')}</optgroup>`;
-  }
-  return html;
+const inRegion = (p, r) => r === 'all' || !!state.areas?.has(p, r);
+/** Opens the area list and passes on what was picked. */
+async function chooseArea(current, then) {
+  // Already said yes to sharing where they are: put the nearest areas at the top without asking.
+  if (!state.here && (await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null))?.state === 'granted') await Promise.race([locateMe(true).catch(() => null), new Promise((ok) => setTimeout(ok, 1500))]);
+  const key = await pickArea(state.areas, { current, here: state.here, locate: () => locateMe().then(() => state.here) });
+  if (key && key !== current) then(key);
 }
 // The filter dropdowns appear twice (above the list, and over the map on phones); both stay in step.
 function drawFilters() {
-  const html = `<select data-f="region" aria-label="Area">${regionOptions()}</select>
+  const html = `${areaButton(state.areas, state.region, 'data-area-pick')}
     <select data-f="show" aria-label="Show">${SHOW.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
     <select data-f="drink" aria-label="Pint served">${drinkOptions('', 'Any pint')}</select>`;
   for (const el of document.querySelectorAll('[data-filters]')) el.innerHTML = html;
@@ -250,8 +213,18 @@ document.addEventListener('change', (e) => {
   }
   syncFilters();
   drawMarkers();
-  if (sel.dataset.f === 'region') fitRegion();
   renderList();
+});
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-area-pick]')) return;
+  chooseArea(state.region, (key) => {
+    state.region = key;
+    drawFilters();
+    drawMarkers();
+    // On a phone the map may be behind another tab: fit it when it's next shown.
+    if ($('map').offsetWidth) fitRegion(); else state.refit = true;
+    renderList();
+  });
 });
 $('q').addEventListener('input', (e) => { state.q = e.target.value; renderList(); });
 $('sort').addEventListener('change', (e) => { state.sort = e.target.value; if (state.sort === 'near' && !state.here) locate(); renderList(); });
@@ -288,7 +261,7 @@ function setTab(tab) {
   document.body.classList.toggle('show-map', tab === 'map');
   if (tab === 'map') document.documentElement.style.setProperty('--map-top', document.querySelector('.side-tabs').getBoundingClientRect().bottom + 'px');
   // Fit the map to the area the first time it's shown; after that it stays where you left it (e.g. back from a pub).
-  if (tab === 'map') setTimeout(() => { map.invalidateSize(); if (!state.mapSeen && !state.selected && !state.here) fitRegion(); state.mapSeen = true; }, 50);
+  if (tab === 'map') setTimeout(() => { map.invalidateSize(); if (state.refit || (!state.mapSeen && !state.selected && !state.here)) fitRegion(); state.mapSeen = true; state.refit = false; }, 50);
   if (tab === 'mine') renderMine();
   if (tab === 'gigs') renderGigs();
 }
@@ -1015,7 +988,7 @@ async function renderGigs() {
     <p class="small muted" style="margin:0 0 10px">What's on in the pubs, added by the pubs and by people who've seen the posters.</p>
     <div class="filter-row">
       <select id="gk" aria-label="Type">${GIG_KINDS.map(([k, l]) => `<option value="${k}"${k === state.gigKind ? ' selected' : ''}>${l}</option>`).join('')}</select>
-      <select id="ga" aria-label="Area">${regionOptions(state.gigArea)}</select>
+      ${areaButton(state.areas, state.gigArea, 'id="ga"')}
     </div>
     ${!u ? `<div class="signin-note" style="margin-top:10px"><a href="/account/?next=/track/">Sign in</a> or <a href="/account/?mode=signup">create an account</a> to add gigs. Run a pub? Claim it and your listings get a "From the pub" badge.</div>`
       : !u.verified ? '<div class="signin-note" style="margin-top:10px">Confirm your email to add gigs.</div>' : ''}
@@ -1023,7 +996,7 @@ async function renderGigs() {
       : `<div class="empty"><p><b>Nothing listed${state.gigArea !== 'all' ? ' here' : ''} yet.</b></p><p class="small muted">Seen a poster in a pub? Add the gigs and they'll show up here for everyone.</p></div>`}
   </div>`;
   $('gk').onchange = (e) => { state.gigKind = e.target.value; renderGigs(); };
-  $('ga').onchange = (e) => { state.gigArea = e.target.value; renderGigs(); };
+  $('ga').onclick = () => chooseArea(state.gigArea, (key) => { state.gigArea = key; renderGigs(); });
   $('gig-add')?.addEventListener('click', () => gigForm());
 }
 $('p-gigs').addEventListener('click', async (e) => {
@@ -1048,13 +1021,13 @@ async function renderWeekly(el) {
     <p class="small muted" style="margin:10px 0">The same night every week: trad sessions, quizzes and more. Anyone can add one from a pub's page, and say if it's still on.</p>
     <div class="filter-row">
       <select id="wk" aria-label="What">${['trad', 'music', 'quiz', 'sport', 'comedy', 'dj', 'other'].map((k) => `<option value="${k}"${k === kind ? ' selected' : ''}>${k === 'trad' ? 'Trad sessions' : KINDS[k]}</option>`).join('')}</select>
-      <select id="wa" aria-label="Area">${regionOptions(state.weeklyArea)}</select>
+      ${areaButton(state.areas, state.weeklyArea, 'id="wa"')}
     </div>
     ${byDay.length ? byDay.map(([d, rs]) => `<h4 class="day">${DAYS.indexOf(d) === todayDow ? 'Tonight' : d}</h4><div class="regulars">${rs.map((r) => regularHtml(r, u, true)).join('')}</div>`).join('')
       : `<div class="empty"><p><b>None listed${state.weeklyArea !== 'all' ? ' here' : ''} yet.</b></p><p class="small muted">Know a pub with a regular ${kind === 'trad' ? 'session' : 'night'}? Open the pub and tap "Add a weekly night".</p></div>`}
   </div>`;
   $('wk').onchange = (e) => { state.weeklyKind = e.target.value; renderGigs(); };
-  $('wa').onchange = (e) => { state.weeklyArea = e.target.value; renderGigs(); };
+  $('wa').onclick = () => chooseArea(state.weeklyArea, (key) => { state.weeklyArea = key; renderGigs(); });
 }
 
 /* ---------- where's the match on? ---------- */
@@ -1076,7 +1049,7 @@ async function renderMatch(el) {
     <p class="small muted" style="margin:10px 0">Where's the match on? Big games the pubs are showing, and the pubs that show each sport. Pubs and regulars add them from the pub's page.</p>
     <div class="filter-row">
       <select id="ms" aria-label="Sport"><option value="all">Any sport</option>${Object.entries(m.sports).map(([k, l]) => `<option value="${k}"${k === sport ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
-      <select id="ma" aria-label="Area">${regionOptions(state.matchArea)}</select>
+      ${areaButton(state.areas, state.matchArea, 'id="ma"')}
     </div>
     <h3 style="margin-top:14px">Coming up</h3>
     ${days.length ? days.map(([day, es]) => `<h4 class="day">${esc(dayLabel(day))}</h4><div class="gigs">${es.map((e) => gigHtml(e)).join('')}</div>`).join('') : '<p class="muted small">No matches listed here yet.</p>'}
@@ -1086,7 +1059,7 @@ async function renderMatch(el) {
       : '<p class="muted small">None listed here yet. Open a pub and add the sport it shows.</p>'}
   </div>`;
   $('ms').onchange = (e) => { state.matchSport = e.target.value; renderGigs(); };
-  $('ma').onchange = (e) => { state.matchArea = e.target.value; renderGigs(); };
+  $('ma').onclick = () => chooseArea(state.matchArea, (key) => { state.matchArea = key; renderGigs(); });
   el.querySelector('.list')?.addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openPub(li.dataset.id); });
 }
 
@@ -1101,13 +1074,13 @@ async function renderMine() {
   let d;
   try { d = await api('my'); } catch (err) { el.innerHTML = `<div class="mine msg err">${esc(err.message)}</div>`; return; }
   const beenIds = new Set(d.visits.map((v) => v.pubId));
-  const prog = REGIONS.filter((r) => r.key !== 'all').map((r) => {
-    const all = state.pubs.filter((p) => p.region === r.key);
-    const n = all.filter((p) => beenIds.has(p.id)).length;
-    // Home areas always show; the rest once you've been to a pub there.
-    if (!n && r.key !== 'manchester' && r.key !== 'antrim') return '';
-    return `<div class="progress"><div class="small"><b>${r.label}</b> <span class="muted">· ${n} of ${all.length}</span></div><div class="bar"><i style="width:${all.length ? (n / all.length) * 100 : 0}%"></i></div></div>`;
-  }).join('');
+  // How far through each area you are: the ones you've been to a pub in.
+  const done = new Map();
+  for (const p of state.pubs) if (beenIds.has(p.id)) { const k = state.areas.of(p); done.set(k, (done.get(k) || 0) + 1); }
+  const prog = [...done].sort((a, b) => b[1] - a[1]).map(([k, n]) => {
+    const all = state.areas.get(k)?.n || n;
+    return `<div class="progress"><div class="small"><b>${esc(state.areas.label(k))}</b> <span class="muted">· ${n} of ${all}</span></div><div class="bar"><i style="width:${(n / all) * 100}%"></i></div></div>`;
+  }).join('') || '<p class="muted small">Log a visit and the area it\'s in shows here, with how many of its pubs you\'ve done.</p>';
   // Average pint per currency, so pounds and euros aren't mixed.
   const avgBy = {};
   for (const r of d.ratings) {
@@ -1163,18 +1136,14 @@ window.addEventListener('popstate', () => {
 });
 
 (async () => {
-  const [{ pubs, gone }, user, drinks, retired, countries, postcards] = await Promise.all([loadPubList(), me(), fetch('/track/drinks.json').then((r) => r.json()),
+  const [{ pubs, gone }, user, drinks, retired, , postcards] = await Promise.all([loadPubList(), me(), fetch('/track/drinks.json').then((r) => r.json()),
     fetch('/track/retired.json').then((r) => r.json()).catch(() => []), loadCountries(),
     fetch('/track/postcards.json').then((r) => r.json()).catch(() => ({}))]);
   state.postcards = postcards;
-  // The rest of the world: one area per country (per state in the US) with pubs on the list.
-  for (const c of countries) {
-    ABROAD.set(c.key, c);
-    REGIONS.push({ key: c.key, label: c.country ? `${c.label}, ${c.country === 'United States' ? 'USA' : c.country}` : c.label, center: c.center, zoom: c.zoom });
-  }
   // Pubs taken off the list: not on the map or in the list, but your earlier visits and ratings still show.
   for (const p of [...retired, ...gone]) state.byId.set(p.id, { ...p, retired: true });
   state.pubs = pubs;
+  state.areas = await loadAreas(pubs);
   state.user = user;
   state.drinks = drinks;
   drawFilters();
