@@ -28,12 +28,12 @@
 
     <div class="card bands tour-page" id="tour-page">
       <h2>Gigs from the bands' own websites</h2>
-      <p class="muted">Every night we search for the website of each band on the list below and read their UK and Ireland dates off it. Nothing for you to do: dates we're sure of go straight on the site.</p>
+      <p class="muted">Every night we search for the website of each band on the list below and read their UK and Ireland dates off it. Nothing for you to do: dates we're sure of go straight on the site. If a website is the wrong one, press <b>Wrong website?</b> and give us the right one.</p>
       <div id="tp-saved"><p class="muted">Loading…</p></div>
       <details id="tp-by-hand"><summary>Missing a band's gigs? Give us their page</summary>
       <form id="tp-form" novalidate>
         <div id="tp-by-url">
-          <label for="tp-url">Tour page address</label>
+          <label for="tp-url" id="tp-label">Tour page address</label>
           <input id="tp-url" name="url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="500" placeholder="e.g. christymoore.com/gigs">
         </div>
         <div id="tp-by-text" class="hidden">
@@ -43,11 +43,14 @@
         <div class="form-actions">
           <button class="btn green" type="submit">Find gigs</button>
           <button class="linkish small" type="button" id="tp-switch">Paste the dates instead</button>
+          <button class="btn small hidden" type="button" id="tp-anyway">Use this address anyway</button>
         </div>
         <div class="msg hidden" role="status"></div>
       </form>
       <form id="tp-found" class="hidden" novalidate></form>
       </details>
+      <p class="small muted">Is one gig's ticket link wrong? Find the gig on <a href="/track/?tab=music">Craic Track</a> while you're signed in and press <b>Wrong link?</b> under it.</p>
+      <div id="tp-fixes"></div>
     </div>
 
     <div class="card bands" id="bands">

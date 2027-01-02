@@ -177,6 +177,8 @@ const tpFound = $('tp-found');
 const tpMsg = tpForm.querySelector('.msg');
 let found = null;
 let byText = false;
+let forBand = ''; // the band whose address is being changed, if any
+let unread = null; // an address that gave no gigs, which can be kept anyway
 const gigDay = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -187,6 +189,27 @@ function pasteMode(on) {
   $('tp-switch').textContent = on ? 'Use the page address instead' : 'Paste the dates instead';
 }
 $('tp-switch').addEventListener('click', () => { pasteMode(!byText); $(byText ? 'tp-text' : 'tp-url').focus(); });
+
+function changeBand(act) {
+  forBand = act;
+  $('tp-label').textContent = act ? `The right page for ${act}` : 'Tour page address';
+}
+// Keeps an address for a band that has no gigs we can read on it, so the wrong site's gigs go.
+async function useAnyway(act, url, out) {
+  try {
+    await api('tours/pages/save', { method: 'POST', body: { name: act, url, gigs: [] } });
+    closeFound();
+    tpForm.reset();
+    pasteMode(false);
+    changeBand('');
+    unread = null;
+    $('tp-anyway').classList.add('hidden');
+    showMsg(tpMsg, `Saved as ${act}'s website. We'll read it every night.`, true);
+    loadPages();
+    loadBands();
+  } catch (err) { showMsg(out, err.message); }
+}
+$('tp-anyway').addEventListener('click', () => unread && useAnyway(unread.act, unread.url, tpMsg));
 
 const canSave = () => {
   const n = found.gigs.filter((g) => g.on).length;
@@ -216,9 +239,11 @@ function drawFound() {
       </div>
       <p class="small muted">On the page: ${esc(g.line)}</p></li>`).join('')}</ul>
     ${found.url ? '<p class="small muted">We\'ll read this page again every night and add new UK and Ireland dates by ourselves.</p>' : ''}
-    <div class="form-actions"><button class="btn green" type="submit" id="tp-save"></button><button class="linkish small" type="button" id="tp-cancel">Cancel</button></div>` : ''}
+    <div class="form-actions"><button class="btn green" type="submit" id="tp-save"></button><button class="linkish small" type="button" id="tp-cancel">Cancel</button></div>`
+      : found.url && forBand ? `<div class="form-actions"><button class="btn green" type="button" id="tp-use">Use this page for ${esc(forBand)}</button></div>` : ''}
     <div class="msg hidden" role="status"></div>`;
   tpFound.classList.remove('hidden');
+  $('tp-use')?.addEventListener('click', () => useAnyway(forBand, found.url, tpFound.querySelector('.msg')));
   if (!gigs.length) return;
   // The style is only needed for a band that isn't on the list yet.
   const styleBox = () => {
@@ -242,12 +267,21 @@ tpFound.addEventListener('change', (e) => {
 
 async function findGigs(body) {
   closeFound();
+  unread = null;
+  $('tp-anyway').classList.add('hidden');
   const btn = tpForm.querySelector('[type=submit]');
   btn.disabled = true;
   showMsg(tpMsg, 'Looking for gigs. This can take half a minute…', true);
   try {
     const r = await api('tours/pages/find', { method: 'POST', body });
     if (r.problem) {
+      // A band whose website is being changed: the address can be kept even if its dates can't be read.
+      if (forBand && r.url) {
+        unread = { act: forBand, url: r.url };
+        $('tp-anyway').classList.remove('hidden');
+        showMsg(tpMsg, `${r.problem} If it's the right page, you can still use it: any gigs from the old website come off.`);
+        return;
+      }
       pasteMode(true);
       showMsg(tpMsg, `${r.problem} Open the band's page, copy the dates, and paste them in the box above.`);
       return;
@@ -263,7 +297,7 @@ tpForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const v = $(byText ? 'tp-text' : 'tp-url').value.trim();
   if (!v) return showMsg(tpMsg, byText ? 'Paste the dates first.' : 'Paste the address of the band\'s tour page first.');
-  findGigs(byText ? { text: v } : { url: v });
+  findGigs({ ...(byText ? { text: v } : { url: v }), name: forBand });
 });
 tpFound.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -276,6 +310,7 @@ tpFound.addEventListener('submit', async (e) => {
     closeFound();
     tpForm.reset();
     pasteMode(false);
+    changeBand('');
     showMsg(tpMsg, `${plural(r.gigs, 'gig')} added for ${r.act}. They're on Craic Track now, under Live music.`, true);
     loadPages();
     loadBands();
@@ -294,18 +329,30 @@ async function loadPages() {
     <div><b>${esc(p.act)}</b> · ${plural(p.gigs, 'gig')}${/^https?:/.test(p.url) ? ` · <a class="small" href="${esc(p.url)}" target="_blank" rel="noopener">their page</a>` : ''}
       ${p.unsure ? `<p class="small">${plural(p.unsure, 'more date')} we weren't sure of. <button class="linkish small" type="button" data-again>Check them</button></p>` : ''}
       ${p.error ? `<p class="small muted">${esc(p.error)}</p>` : ''}</div>
-    <div class="tp-acts">${p.url && !p.unsure ? '<button class="linkish small" type="button" data-again>Look again</button>' : ''}<button class="linkish small danger" type="button" data-drop>Take off</button></div></li>`;
+    <div class="tp-acts">${p.url && !p.unsure ? '<button class="linkish small" type="button" data-again>Look again</button>' : ''}<button class="linkish small" type="button" data-change>Wrong website?</button><button class="linkish small danger" type="button" data-drop>Take off</button></div></li>`;
   const list = (ps) => `<ul class="tp-saved">${ps.map(row).join('')}</ul>`;
   $('tp-saved').innerHTML = !d.pages.length ? '<p><b>The first search starts within 10 minutes.</b> It goes through every band and takes about 15 minutes more.</p>'
     : `<p><b>${plural(total, 'gig')}</b> found on the websites of ${plural(on.filter((p) => p.gigs).length, 'band')}.${d.left ? ` ${plural(d.left, 'band')} still to search.` : ''}</p>
     ${good.length ? list(good) : ''}
     ${none.length ? `<details><summary class="small">${plural(none.length, 'website')} with no UK or Ireland gigs we could read</summary>${list(none)}</details>` : ''}
-    ${noSite.length ? `<details><summary class="small">${plural(noSite.length, 'band')} we couldn't find a website for</summary><p class="small muted">${noSite.map((p) => esc(p.act)).join(', ')}</p></details>` : ''}`;
+    ${noSite.length ? `<details><summary class="small">${plural(noSite.length, 'band')} we couldn't find a website for</summary><ul class="tp-saved">${noSite.map((p) => `<li data-act="${esc(p.act)}" data-url=""><b>${esc(p.act)}</b><div class="tp-acts"><button class="linkish small" type="button" data-change>Add their page</button></div></li>`).join('')}</ul></details>` : ''}`;
 }
 $('tp-saved').addEventListener('click', async (e) => {
   const li = e.target.closest('li');
   if (!li) return;
-  if (e.target.closest('[data-again]')) { pasteMode(false); $('tp-url').value = li.dataset.url; $('tp-by-hand').open = true; findGigs({ url: li.dataset.url, name: li.dataset.act }); }
+  if (e.target.closest('[data-again]')) { pasteMode(false); changeBand(li.dataset.act); $('tp-url').value = li.dataset.url; $('tp-by-hand').open = true; findGigs({ url: li.dataset.url, name: li.dataset.act }); }
+  if (e.target.closest('[data-change]')) {
+    closeFound();
+    unread = null;
+    $('tp-anyway').classList.add('hidden');
+    tpMsg.classList.add('hidden');
+    pasteMode(false);
+    changeBand(li.dataset.act);
+    $('tp-url').value = '';
+    $('tp-by-hand').open = true;
+    $('tp-url').focus();
+    $('tp-label').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
   if (e.target.closest('[data-drop]')) {
     if (!confirm(`Take off the gigs from ${li.dataset.act}'s website? Any on Ticketmaster or Skiddle stay.`)) return;
     try { await api('tours/pages/remove', { method: 'POST', body: { name: li.dataset.act } }); showMsg(tpMsg, `${li.dataset.act}'s website gigs taken off.`, true); loadPages(); loadBands(); }
@@ -313,5 +360,20 @@ $('tp-saved').addEventListener('click', async (e) => {
   }
 });
 
+// Ticket links changed and gigs taken off by hand on Craic Track, each with an undo.
+async function loadFixes() {
+  let d;
+  try { d = await api('tours/gig'); } catch { return; }
+  $('tp-fixes').innerHTML = d.fixes.length ? `<details><summary class="small">${plural(d.fixes.length, 'gig')} you've changed by hand</summary><ul class="tp-saved">${d.fixes.map((x) => `<li data-key="${esc(x.key)}">
+    <div><b>${esc(x.act)}</b>, ${esc(gigDay(x.date))}, ${esc(x.city)}<p class="small muted">${x.hide ? 'Taken off' : `Link: ${esc(x.url)}`}</p></div>
+    <div class="tp-acts"><button class="linkish small" type="button" data-undo>Undo</button></div></li>`).join('')}</ul></details>` : '';
+}
+$('tp-fixes').addEventListener('click', async (e) => {
+  if (!e.target.closest('[data-undo]')) return;
+  try { await api('tours/gig', { method: 'POST', body: { undo: true, key: e.target.closest('li').dataset.key } }); loadFixes(); }
+  catch (err) { alert(err.message); }
+});
+
 loadPages();
 loadBands();
+loadFixes();
