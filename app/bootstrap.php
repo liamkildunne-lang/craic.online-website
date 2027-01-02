@@ -562,6 +562,8 @@ function migrate(PDO $pdo): void
             $add = $pdo->prepare('INSERT OR REPLACE INTO pub_postcards (pub_id, photo_id, user_id, at) SELECT pub_id, id, user_id, created_at FROM photos WHERE file = ?');
             foreach ($is as $f) $add->execute(["p5-$f.webp"]);
         },
+        // one more postcard (Fibber Magee's, Sale), added while 21 was being written
+        22 => fn() => $pdo->exec("INSERT OR IGNORE INTO pub_postcards (pub_id, photo_id, user_id, at) SELECT pub_id, id, user_id, created_at FROM photos WHERE file = 'p5-5d17311fecce1cbf.webp'"),
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;
