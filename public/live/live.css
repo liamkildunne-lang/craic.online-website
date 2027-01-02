@@ -14,8 +14,6 @@
 .live .gigs-head h2 { margin: 0; font-size: 1.5rem; color: var(--green); }
 .live .intro { margin: 2px 0 0; }
 .live .gigs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 10px; }
-.live .sec { margin: 26px 0 0; font-size: 1.25rem; color: var(--green); border-bottom: 1.5px solid var(--cream-2); padding-bottom: 4px; }
-.live .sec + .day { margin-top: 10px; }
 .live .band-head h2 { margin: 0; font-size: 1.8rem; line-height: 1.15; color: var(--green); }
 .live #mq, .live #aq { max-width: 640px; }
 .live .filter-row { max-width: 640px; }
@@ -27,3 +25,4 @@
   .live-tabs a { flex-direction: column; gap: 2px; padding: 7px 1px 6px; font-size: .76rem; }
   .live-tabs .i { width: 20px; height: 20px; }
 }
+.live .pub-thumb { width: 84px; height: 84px; background: var(--white); }

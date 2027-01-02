@@ -653,12 +653,13 @@ try {
             if ($info[0] * $info[1] > 40_000_000) fail('That picture is too big. Try a smaller one.');
             $src = @imagecreatefromstring($raw);
             if (!$src) fail('That picture couldn\'t be read. Try another one.');
+            // The page has already painted it as a watercolour (public/js/paint-photo.js); a p in the name says so.
             // Re-draw it as a fresh 320x320 square: this strips location data and anything hidden in the file.
             $w = imagesx($src); $h = imagesy($src); $side = min($w, $h);
             $dst = imagecreatetruecolor(320, 320);
             imagecopyresampled($dst, $src, 0, 0, intdiv($w - $side, 2), intdiv($h - $side, 2), 320, 320, $side, $side);
             if (!is_dir($dir)) mkdir($dir, 0770, true);
-            $file = 'u' . $u['id'] . '-' . bin2hex(random_bytes(8)) . '.webp';
+            $file = 'u' . $u['id'] . '-' . (isset($_GET['painted']) ? 'p' : '') . bin2hex(random_bytes(8)) . '.webp';
             if (!imagewebp($dst, "$dir/$file", 82)) fail('Couldn\'t save the picture. Try again.', 500);
             q('UPDATE users SET avatar = ? WHERE id = ?', [$file, $u['id']]);
             if ($old && is_file($old)) unlink($old);
@@ -668,7 +669,7 @@ try {
             // GET /api/avatars/{file}: profile pictures (stored outside the web root)
             $file = basename((string)($parts[1] ?? ''));
             $path = dirname(cfg('db_path')) . '/avatars/' . $file;
-            if (!preg_match('/^u\d+-[0-9a-f]{16}\.webp$/', $file) || !is_file($path)) fail('Not found.', 404);
+            if (!preg_match('/^u\d+-p?[0-9a-f]{16}\.webp$/', $file) || !is_file($path)) fail('Not found.', 404);
             header_remove('Cache-Control');
             header('Content-Type: image/webp');
             header('Cache-Control: public, max-age=31536000, immutable');

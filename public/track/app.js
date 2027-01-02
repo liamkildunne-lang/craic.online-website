@@ -396,6 +396,7 @@ function renderPub(p, d) {
     ${d.note ? `<p style="white-space:pre-line;margin:0 0 4px">${esc(d.note.text)}</p><p class="small muted" style="margin:0 0 10px">From the pub · ${new Date(d.note.updatedAt * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</p>` : ''}
     ${d.regulars.length ? `<h4 class="small" style="margin:0 0 6px">Every week</h4><div class="regulars">${d.regulars.map((r) => regularHtml(r, u)).join('')}</div>` : ''}
     ${d.events.length ? `<div class="gigs">${d.events.map((e) => gigHtml(e, false)).join('')}</div>` : d.regulars.length ? '' : '<p class="muted small">Nothing listed yet. Seen a poster? Add the gigs so everyone knows.</p>'}
+    <p class="small" style="margin:8px 0 0"><a href="/live/?view=pubs">More live music in the pubs on Craic Live</a></p>
     ${u && u.verified ? `<div class="form-actions" style="margin-top:10px"><button class="btn green small" id="add-gig">Add live music or an event</button><button class="btn small ghost-dark" id="add-weekly">Add a weekly night</button></div>
       <form id="weekly-form" class="weekly-form hidden">
         <div class="filter-row"><select name="kind" aria-label="What's on">${Object.entries(KINDS).map(([k, l]) => `<option value="${k}"${k === 'trad' ? ' selected' : ''}>${l}</option>`).join('')}</select>

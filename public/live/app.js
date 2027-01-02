@@ -1,26 +1,31 @@
-// Craic Live: the gigs, live trad, live music, the bands and your favourites. Each has its own address; a band's is /band/{name}.
+// Craic Live: the gigs, music in the pubs, the artists and your favourites. Each has its own address; an artist's is /band/{name}.
 import { api, me } from '/js/common.js';
 import { loadPubList } from '/js/pubs.js';
 import { gigTools } from '/js/gigs.js';
-import { musicPage } from '/live/music.js?v=1';
+import { musicPage } from '/live/music.js?v=2';
 
 const el = document.getElementById('live');
-const VIEWS = ['trad', 'music', 'bands', 'favourites'];
-const state = { pubs: [], byId: new Map(), hidden: new Set(), user: null, here: null, going: null, music: null, band: null, mview: null };
+const VIEWS = ['pubs', 'artists', 'favourites'];
+const OLD = { bands: ['artists'], trad: ['pubs', 'trad'], music: ['pubs', 'live'] }; // what the sections were first called
+const state = { pubs: [], byId: new Map(), hidden: new Set(), user: null, here: null, going: null, music: null, band: null, mview: null, only: null, stats: {}, postcards: {} };
 
 // A pub opens on Craic Track; the back button returns here.
 const openPub = (id) => { location.href = `/track/?pub=${encodeURIComponent(id)}`; };
 const again = async () => { state.music = null; await pages.render(el); };
 const tools = gigTools({ state, openPub, added: again });
-const pages = musicPage({ state, ...tools, toList: () => { if (history.state?.live) history.back(); else go(null, 'bands'); } });
+const pages = musicPage({ state, ...tools, toList: () => { if (history.state?.live) history.back(); else go(null, 'artists'); },
+  // A pub's postcard or main photo, if it has one.
+  pubPic: (p) => state.stats[p.id]?.postcard || (state.postcards[p.id] ? `/img/postcards/${state.postcards[p.id]}-small.webp` : state.stats[p.id]?.cover) });
 
 function readAddress() {
-  const view = new URLSearchParams(location.search).get('view');
+  const asked = new URLSearchParams(location.search).get('view');
+  const [view, only = null] = Object.hasOwn(OLD, asked) ? OLD[asked] : [asked];
+  state.only = only;
   state.band = location.pathname.match(/^\/band\/([a-z0-9-]+)/)?.[1] || null;
   state.mview = !state.band && VIEWS.includes(view) ? view : null;
 }
 async function show() {
-  const now = state.band ? 'bands' : state.mview || '';
+  const now = state.band ? 'artists' : state.mview || '';
   for (const a of document.querySelectorAll('.live-tabs a')) {
     if (a.dataset.mview === now) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
@@ -61,7 +66,9 @@ window.addEventListener('popstate', async () => {
 
 (async () => {
   readAddress();
-  const [{ pubs }, user, stats] = await Promise.all([loadPubList(), me(), api('pubs').catch(() => ({}))]);
+  const [{ pubs }, user, stats, postcards] = await Promise.all([loadPubList(), me(), api('pubs').catch(() => ({})), fetch('/track/postcards.json').then((r) => r.json()).catch(() => ({}))]);
+  state.stats = stats.pubs || {};
+  state.postcards = postcards;
   state.pubs = pubs;
   for (const p of pubs) state.byId.set(p.id, p);
   state.hidden = new Set(stats.hidden || []);

@@ -137,7 +137,7 @@ function band_page(string $path): void
     $slug = trim(substr($path, 5), '/');
     $act = null;
     foreach (tours_acts()['acts'] as $a) if ($slug !== '' && act_slug($a['name']) === $slug) $act = $a['name'];
-    if ($slug === '') { header('Location: /live/?view=bands', true, 302); return; }
+    if ($slug === '') { header('Location: /live/?view=artists', true, 302); return; }
     header('Content-Type: text/html; charset=utf-8');
     if (!$act) { http_response_code(404); readfile(seo_public_dir() . '/404.html'); return; }
     if ($path !== "/band/$slug") { header("Location: /band/$slug", true, 301); return; }

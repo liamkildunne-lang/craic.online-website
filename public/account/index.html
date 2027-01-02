@@ -59,6 +59,11 @@
           <div><label for="su-name">Your name</label><input id="su-name" name="name" autocomplete="name" maxlength="40" required></div>
           <div><label for="su-email">Email</label><input id="su-email" name="email" type="email" autocomplete="email" required></div>
         </div>
+        <div class="su-pic">
+          <span id="su-pic-show"><span class="avatar lg" aria-hidden="true"><svg class="i"><use href="/img/icons.svg#camera"/></svg></span></span>
+          <div><label class="btn ghost small" for="su-pic"><span id="su-pic-label">Add a picture</span></label><input type="file" id="su-pic" accept="image/*">
+          <div class="hint">Optional. We turn your photo into a little watercolour. The photo itself stays on your phone.</div><div class="small" id="su-pic-out" role="status"></div></div>
+        </div>
         <label for="su-pw">Password</label>
         <div class="pw-wrap"><input id="su-pw" name="password" type="password" autocomplete="new-password" minlength="10" required aria-describedby="su-pw-hint"><button type="button" class="show-pw">Show</button></div>
         <div class="meter"><i></i></div>
@@ -158,7 +163,7 @@
         <select id="pf-area" name="area" class="area-select"></select>
         <label for="pf-bio">About you <span class="muted small">(optional, 160 characters)</span></label>
         <textarea id="pf-bio" name="bio" maxlength="160" style="min-height:70px" placeholder="e.g. Guinness snob, trad session regular, Antrim GAA"></textarea>
-        <div class="form-actions"><button class="btn green" type="submit">Save profile</button><button class="linkish small" type="button" id="b-rm-photo">Remove picture</button></div>
+        <div class="form-actions"><button class="btn green" type="submit">Save profile</button><button class="linkish small hidden" type="button" id="b-paint">Paint my picture as a watercolour</button><button class="linkish small" type="button" id="b-rm-photo">Remove picture</button></div>
         <div class="msg hidden" role="status"></div>
       </form>
 
