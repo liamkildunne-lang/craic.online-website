@@ -6,6 +6,7 @@ require __DIR__ . '/../../app/bootstrap.php';
 require __DIR__ . '/../../app/pubs.php';
 require __DIR__ . '/../../app/tours.php';
 require __DIR__ . '/../../app/tourpages.php';
+require __DIR__ . '/../../app/giglinks.php';
 require __DIR__ . '/../../app/places.php';
 require __DIR__ . '/../../app/campaigns.php';
 require __DIR__ . '/../../app/social.php';
@@ -1118,7 +1119,7 @@ try {
                     $e['in'] = gig_in($e); // the city or county, to search by
                     $events[] = $e;
                 }
-                out(['updated' => $d['updated'] ?? null, 'styles' => $list['styles'], 'places' => gig_places(), 'events' => gig_fixes_apply($events)]);
+                out(['updated' => $d['updated'] ?? null, 'styles' => $list['styles'], 'places' => gig_places(), 'events' => gig_fixes_apply(gig_links_apply($events))]);
             }
             $u = need_user();
             if (!is_admin($u)) fail('Only the admin account can set up gigs.', 403);

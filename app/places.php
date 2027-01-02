@@ -6,23 +6,14 @@ declare(strict_types=1);
 
 // Name => [lat, lon, how many km around the middle still counts]
 const GIG_CITIES = [
-    'Aberdeen' => [57.1497, -2.0943, 15], 'Bath' => [51.3811, -2.3590, 8], 'Belfast' => [54.5973, -5.9301, 14], 'Birmingham' => [52.4862, -1.8904, 15],
-    'Blackpool' => [53.8175, -3.0357, 9], 'Bournemouth' => [50.7192, -1.8808, 12], 'Bradford' => [53.7960, -1.7594, 8], 'Brighton' => [50.8225, -0.1372, 10],
-    'Bristol' => [51.4545, -2.5879, 13], 'Cambridge' => [52.2053, 0.1218, 12], 'Canterbury' => [51.2802, 1.0789, 10], 'Cardiff' => [51.4816, -3.1791, 12],
-    'Carlisle' => [54.8925, -2.9329, 12], 'Chester' => [53.1934, -2.8931, 9], 'Coventry' => [52.4068, -1.5197, 10], 'Derby' => [52.9225, -1.4746, 10],
-    'Derry' => [54.9966, -7.3086, 12], 'Dundee' => [56.4620, -2.9707, 12], 'Edinburgh' => [55.9533, -3.1883, 14], 'Exeter' => [50.7184, -3.5339, 12],
-    'Glasgow' => [55.8642, -4.2518, 16], 'Gloucester' => [51.8642, -2.2382, 8], 'Hull' => [53.7676, -0.3274, 12], 'Inverness' => [57.4778, -4.2247, 15],
-    'Lancaster' => [54.0466, -2.8007, 9], 'Leeds' => [53.8008, -1.5491, 11], 'Leicester' => [52.6369, -1.1398, 12], 'Lincoln' => [53.2307, -0.5406, 12],
-    'Liverpool' => [53.4084, -2.9916, 14], 'London' => [51.5074, -0.1278, 26], 'Manchester' => [53.4808, -2.2426, 16], 'Middlesbrough' => [54.5742, -1.2350, 12],
-    'Milton Keynes' => [52.0406, -0.7594, 11], 'Newcastle' => [54.9783, -1.6178, 11], 'Newport' => [51.5842, -2.9977, 8], 'Northampton' => [52.2405, -0.9027, 12],
-    'Norwich' => [52.6309, 1.2974, 14], 'Nottingham' => [52.9548, -1.1581, 12], 'Oxford' => [51.7520, -1.2577, 12], 'Perth' => [56.3950, -3.4308, 12],
-    'Peterborough' => [52.5695, -0.2405, 12], 'Plymouth' => [50.3755, -4.1427, 12], 'Portsmouth' => [50.8198, -1.0880, 11], 'Preston' => [53.7632, -2.7031, 11],
-    'Reading' => [51.4543, -0.9781, 11], 'Sheffield' => [53.3811, -1.4701, 12], 'Southampton' => [50.9097, -1.4044, 11], 'Stirling' => [56.1165, -3.9369, 11],
-    'Stoke-on-Trent' => [53.0027, -2.1794, 11], 'Sunderland' => [54.9069, -1.3838, 8], 'Swansea' => [51.6214, -3.9436, 13], 'Wolverhampton' => [52.5870, -2.1288, 8],
-    'York' => [53.9600, -1.0873, 12],
+    'Aberdeen' => [57.1497, -2.0943, 15], 'Belfast' => [54.5973, -5.9301, 14], 'Birmingham' => [52.4862, -1.8904, 15], 'Brighton' => [50.8225, -0.1372, 10],
+    'Bristol' => [51.4545, -2.5879, 13], 'Cardiff' => [51.4816, -3.1791, 12], 'Coventry' => [52.4068, -1.5197, 10], 'Derry' => [54.9966, -7.3086, 12],
+    'Edinburgh' => [55.9533, -3.1883, 14], 'Glasgow' => [55.8642, -4.2518, 16], 'Leeds' => [53.8008, -1.5491, 11], 'Leicester' => [52.6369, -1.1398, 12],
+    'Liverpool' => [53.4084, -2.9916, 14], 'London' => [51.5074, -0.1278, 26], 'Manchester' => [53.4808, -2.2426, 16], 'Newcastle' => [54.9783, -1.6178, 11],
+    'Nottingham' => [52.9548, -1.1581, 12], 'Sheffield' => [53.3811, -1.4701, 12], 'Southampton' => [50.9097, -1.4044, 11], 'Swansea' => [51.6214, -3.9436, 13],
 ];
-const GIG_CITY_NAMES = ['newcastle upon tyne' => 'Newcastle', 'kingston upon hull' => 'Hull', 'stoke' => 'Stoke-on-Trent', 'stoke on trent' => 'Stoke-on-Trent', 'londonderry' => 'Derry', 'hove' => 'Brighton',
-    'salford' => 'Manchester', 'croydon' => 'London', 'gateshead' => 'Newcastle', 'paisley' => 'Glasgow', 'poole' => 'Bournemouth'];
+const GIG_CITY_NAMES = ['newcastle upon tyne' => 'Newcastle', 'londonderry' => 'Derry', 'hove' => 'Brighton',
+    'salford' => 'Manchester', 'croydon' => 'London', 'gateshead' => 'Newcastle', 'paisley' => 'Glasgow'];
 
 // The six in Northern Ireland come under both the UK and the counties.
 const GIG_COUNTIES = [

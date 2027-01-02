@@ -364,10 +364,36 @@ $('tp-saved').addEventListener('click', async (e) => {
 async function loadFixes() {
   let d;
   try { d = await api('tours/gig'); } catch { return; }
+  const why = { front: 'goes to the venue\'s front page', list: 'goes to a list of all their dates', gone: 'may not open', none: 'has no link' };
+  $('tl-check').innerHTML = !d.check.length ? '<p><b>Every gig\'s link opens its own show.</b></p>' : `<p><b>${plural(d.check.length, 'gig')}</b> we couldn't find the show's own page for:</p>
+    <ul class="tp-saved">${d.check.map((g) => `<li data-id="${esc(g.id)}" data-act="${esc(g.act)}"><div class="tl-main"><b>${esc(g.act)}</b>, ${esc(gigDay(g.date))}, ${esc(g.venue)}, ${esc(g.city)}
+      <p class="small muted">${g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">The link now</a> ${why[g.why] || ''}` : 'No link yet'}</p>
+      <form class="tl-form hidden" novalidate><input aria-label="The right link" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="600" placeholder="Paste the show's ticket page">
+        <div class="form-actions"><button class="btn green small" type="submit">Check and change</button><button class="btn small hidden" type="button" data-anyway>Use it anyway</button></div><div class="msg hidden" role="status"></div></form></div>
+      <div class="tp-acts"><button class="linkish small" type="button" data-link>Change link</button></div></li>`).join('')}</ul>`;
   $('tp-fixes').innerHTML = d.fixes.length ? `<details><summary class="small">${plural(d.fixes.length, 'gig')} you've changed by hand</summary><ul class="tp-saved">${d.fixes.map((x) => `<li data-key="${esc(x.key)}">
     <div><b>${esc(x.act)}</b>, ${esc(gigDay(x.date))}, ${esc(x.city)}<p class="small muted">${x.hide ? 'Taken off' : `Link: ${esc(x.url)}`}</p></div>
     <div class="tp-acts"><button class="linkish small" type="button" data-undo>Undo</button></div></li>`).join('')}</ul></details>` : '';
 }
+async function changeLink(li, anyway) {
+  const form = li.querySelector('form'), out = form.querySelector('.msg'), any = form.querySelector('[data-anyway]');
+  const url = form.querySelector('input').value.trim();
+  if (!url) return showMsg(out, 'Paste the right link first.');
+  any.classList.add('hidden');
+  showMsg(out, 'Checking the link…', true);
+  try {
+    const r = await api('tours/gig', { method: 'POST', body: { id: li.dataset.id, act: li.dataset.act, url, anyway } });
+    if (r.ok) return loadFixes();
+    showMsg(out, r.say);
+    any.classList.remove('hidden');
+  } catch (err) { showMsg(out, err.message); }
+}
+$('tl-check').addEventListener('click', (e) => {
+  const li = e.target.closest('li');
+  if (e.target.closest('[data-link]')) { li.querySelector('form').classList.toggle('hidden'); li.querySelector('input').focus(); }
+  if (e.target.closest('[data-anyway]')) changeLink(li, true);
+});
+$('tl-check').addEventListener('submit', (e) => { e.preventDefault(); changeLink(e.target.closest('li'), false); });
 $('tp-fixes').addEventListener('click', async (e) => {
   if (!e.target.closest('[data-undo]')) return;
   try { await api('tours/gig', { method: 'POST', body: { undo: true, key: e.target.closest('li').dataset.key } }); loadFixes(); }

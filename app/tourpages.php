@@ -8,7 +8,7 @@ declare(strict_types=1);
 // and can give a page's address, or paste its dates, for a band it missed. All kept in data/tour-pages.json.
 
 const PAGE_SOURCE = "Band's site";
-const PAGE_READER = 4; // raise this when the reading gets better, and every band's page is read again
+const PAGE_READER = 5; // raise this when the reading gets better, and every band's page is read again
 const PAGE_MAX_BYTES = 4_000_000;
 const PAGE_MONTHS = ['jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4, 'may' => 5, 'jun' => 6, 'jul' => 7, 'aug' => 8, 'sep' => 9, 'oct' => 10, 'nov' => 11, 'dec' => 12];
 const PAGE_MON = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
@@ -936,7 +936,7 @@ function gig_fixes_apply(array $events): array
     foreach ($events as $e) {
         $x = $fixes[gig_fix_key($e)] ?? null;
         if (!empty($x['hide'])) continue;
-        if (!empty($x['url'])) { $e['tickets'] = [['source' => page_ticket_name($x['url']), 'url' => $x['url']]]; $e['url'] = $x['url']; $e['fixed'] = true; }
+        if (!empty($x['url'])) { $e['tickets'] = [['source' => page_ticket_name($x['url']), 'url' => $x['url']]]; $e['url'] = $x['url']; unset($e['vague']); }
         if (!empty($x['time'])) $e['time'] ??= $x['time'];
         $out[] = $e;
     }
@@ -982,7 +982,15 @@ function gig_fix_api(array $u, string $method): void
         $out = [];
         foreach (gig_fixes() as $k => $x) if ($x['date'] >= date('Y-m-d')) $out[] = ['key' => $k] + $x;
         usort($out, fn($a, $b) => strcmp($a['date'], $b['date']));
-        out(['fixes' => $out]);
+        // Gigs whose link doesn't open the show itself, for the admin to put right.
+        $d = json_decode((string)@file_get_contents(tours_dir() . '/tours.json'), true) ?: [];
+        $on = array_column(tours_acts()['acts'], 'name');
+        $check = [];
+        foreach (gig_fixes_apply(gig_links_apply($d['events'] ?? [])) as $e) {
+            if ($e['date'] < date('Y-m-d') || !in_array($e['act'], $on, true) || (empty($e['vague']) && $e['url'] !== '')) continue;
+            $check[] = ['id' => $e['id'], 'act' => $e['act'], 'date' => $e['date'], 'venue' => $e['venue'], 'city' => $e['city'], 'url' => $e['url'], 'why' => $e['vague'] ?? 'none'];
+        }
+        out(['fixes' => $out, 'check' => $check]);
     }
     if ($method !== 'POST') fail('Use POST.', 405);
     $b = body();
