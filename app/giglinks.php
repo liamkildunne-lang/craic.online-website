@@ -7,10 +7,16 @@ declare(strict_types=1);
 // app/gig-links.json holds ones found and checked by hand. What the search finds is in data/tour-links.json.
 // Links the admin changes (data/tour-fixes.json) win over all of this.
 
+/** Somewhere that never sells the ticket: maps, clips, music and social sites, and news stories. */
+function gig_link_wrong(string $url): bool
+{
+    return (bool)preg_match('#google\.[a-z.]+/maps|maps\.(google|apple)|goo\.gl/maps|soundclip|\.(mp3|jpe?g|png|webp)(\?|$)|//([a-z0-9-]+\.)*((music|itunes|podcasts)\.(apple|amazon)|spotify|youtube|youtu|facebook|instagram|twitter|x|tiktok|soundcloud|bandcamp|deezer|tidal|wikipedia)\.[a-z.]+(/|$)|/(latest-)?news[a-z]*(\.php|/)|/(blog|press)/#i', $url);
+}
+
 /** The same link without tracking and preview bits. '' if it isn't somewhere to buy a ticket at all. */
 function gig_link_clean(string $url): string
 {
-    if (preg_match('#google\.[a-z.]+/maps|maps\.(google|apple)|goo\.gl/maps|soundclip|\.(mp3|jpe?g|png|webp)(\?|$)#i', $url)) return '';
+    if (gig_link_wrong($url)) return '';
     [$base, $query] = explode('?', $url, 2) + [1 => ''];
     if ($query === '') return rtrim($url, '?');
     $preview = (bool)preg_match('/(^|&)preview=/', $query);
@@ -68,7 +74,7 @@ function gig_links_apply(array $events): array
         // Nowhere to buy a ticket: the band's own list of dates is the next best thing.
         if (!$good && !$poor && str_starts_with($sites[$e['act']] ?? '', 'https://')) $poor[] = ['source' => PAGE_SOURCE, 'url' => $sites[$e['act']], 'vague' => 'list'];
         $k = gig_link_key($e);
-        $better = $known[$k] ?? ($found[$k]['url'] ?? '');
+        $better = $known[$k] ?? gig_link_clean($found[$k]['url'] ?? '');
         if (!$good && $better !== '') $good[] = ['source' => page_ticket_name($better), 'url' => $better];
         if (!$good && $poor) {
             // Say where it goes rather than promise tickets.
@@ -156,7 +162,7 @@ function gig_link_search(string $url, array $e, array &$pages): ?string
         }
         foreach ($mine as $to) {
             if (++$tried > 8) return null;
-            if (gig_link_vague($https($to)) || preg_match('#/([a-z]+-)?(tour|tour-?dates|dates|gigs?|live|concerts?|shows?|events?)(\.\w+)?/?$#i', (string)parse_url($to, PHP_URL_PATH))) continue; // another list of dates
+            if (gig_link_wrong($to) || gig_link_vague($https($to)) || preg_match('#/([a-z]+-)?(tour|tour-?dates|dates|gigs?|live|concerts?|shows?|events?)(\.\w+)?/?$#i', (string)parse_url($to, PHP_URL_PATH))) continue; // another list of dates
             if (gig_check_link($https($to), $e)['ok']) return $https($to);
         }
         // Most small venues' sites can be searched for the band's name.
