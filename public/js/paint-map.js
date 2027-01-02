@@ -1,8 +1,13 @@
-// The street map, painted. Takes OpenStreetMap's ordinary tiles and repaints each one in the browser in the
+// The map behind the pins. paintedMap() draws it sharp from map data (js/map-style.js); where a browser can't do that,
+// it falls back to the older way below.
+// The older way takes OpenStreetMap's ordinary tiles and repaints each one in the browser in the
 // postcards' colours: soft washes for water, parks, roads and buildings, with the street names kept in ink.
 // Tiles are still fetched one at a time as people look at them. If a tile can't be repainted it shows as it is.
+import { mapStyle, washes } from '/js/map-style.js';
+
 const URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 export const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const DATA = '&copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a>';
 const N = 256;
 const INK = [58, 48, 42];
 
@@ -109,8 +114,8 @@ export function paintTile(ctx, tile) {
   ctx.drawImage(big.canvas, 0, 0);
 }
 
-/** The map's background layer, for any Leaflet map: paintedMap({ attribution }).addTo(map) */
-export function paintedMap(options = {}) {
+/** The older way, from ready-made pictures: for phones and browsers that can't draw the sharp map. */
+function pictureMap(options = {}) {
   const Painted = L.GridLayer.extend({
     createTile(at, done) {
       const sharp = Math.min(3, Math.max(1, Math.ceil((window.devicePixelRatio || 1) - 0.25)));
@@ -135,4 +140,45 @@ export function paintedMap(options = {}) {
     },
   });
   return new Painted({ maxZoom: 19, attribution: OSM, ...options });
+}
+
+let engine;
+/** Loads the map drawer the first time it's needed. Its worker is our own file, so the site's security rules stay tight. */
+function loadEngine() {
+  const script = (src) => new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: () => no(new Error(src)) })));
+  return engine ||= (async () => {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) throw new Error('This browser has no WebGL');
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    await script('/vendor/maplibre/maplibre-gl-csp.js');
+    window.maplibregl.setWorkerUrl('/vendor/maplibre/maplibre-gl-csp-worker.js');
+    await script('/vendor/maplibre/leaflet-maplibre-gl.js');
+  })();
+}
+
+/** The map's background layer, for any Leaflet map: paintedMap({ attribution }).addTo(map) */
+export function paintedMap(options = {}) {
+  const credit = options.attribution || OSM;
+  const group = L.layerGroup();
+  let sharp, settled = false;
+  const fallBack = (why) => {
+    if (settled) return;
+    settled = true;
+    console.warn('Showing the older map:', why?.message || why);
+    if (sharp) group.removeLayer(sharp);
+    group.addLayer(pictureMap(options));
+  };
+  group.once('add', () => { group._map.options.maxZoom ??= 19; }); // the pin clusters need to know how far in it goes
+  group.once('add', () => loadEngine().then(() => {
+    sharp = L.maplibreGL({ style: mapStyle(), attributionControl: { customAttribution: `${DATA} ${credit.replace(' contributors', '').replace('pubs also from ', '')}` }, fadeDuration: 150, pixelRatio: Math.min(3, window.devicePixelRatio || 1) });
+    group.addLayer(sharp);
+    const gl = sharp.getMaplibreMap();
+    gl.on('style.load', () => { for (const [name, pic] of Object.entries(washes())) if (!gl.hasImage(name)) gl.addImage(name, pic, { pixelRatio: 1 }); });
+    // If the map data hasn't come at all, don't leave people with a blank map.
+    const wait = setTimeout(() => fallBack('the map data took too long'), 12000);
+    gl.on('sourcedata', (e) => { if (e.tile) { settled = true; clearTimeout(wait); } });
+    gl.on('error', (e) => { if (!settled && /planet/.test(e.error?.url || '')) { clearTimeout(wait); fallBack(e.error); } });
+  }).catch(fallBack));
+  group.on('remove', () => { settled = true; });
+  return group;
 }
