@@ -563,7 +563,7 @@ function openPubForm(p = null) {
   const input = (name, label, val, extra = '') => `<div><label for="pf-${name}">${label}</label><input id="pf-${name}" name="${name}" value="${esc(val || '')}" ${extra}></div>`;
   box.innerHTML = `<form class="pub-form" novalidate>
     <h3>${p ? `Edit ${esc(p.name)}` : 'Add a pub'}</h3>
-    <label for="pf-find">${p ? 'Moved, or in the wrong place? Search for the address' : 'Find it by name or address'}</label>
+    <label for="pf-find">${p ? 'Moved, or in the wrong place? Search for the address' : 'Find it by name, address or postcode'}</label>
     <div class="pf-find"><input id="pf-find" type="search" placeholder="e.g. Duffy's Bar, Chorlton" autocomplete="off"><button class="btn small green" type="button" data-find>Search</button></div>
     <div class="pf-found" aria-live="polite"></div>
     <div class="pf-map" id="pf-map"></div>
@@ -603,7 +603,7 @@ function openPubForm(p = null) {
     found.innerHTML = '<p class="small muted">Searching…</p>';
     try { places = (await api(`admin/pubs/find?q=${encodeURIComponent(q)}`)).places; } catch (err) { found.innerHTML = `<p class="small msg err">${esc(err.message)}</p>`; return; }
     found.innerHTML = places.length ? `<div class="pick-list">${places.map((x, i) => `<button type="button" class="pick" data-place="${i}"><b>${esc(x.name || x.address)}</b><span class="small muted">${esc([x.name && x.address, x.country].filter(Boolean).join(', '))}</span></button>`).join('')}</div>`
-      : '<p class="small muted">Nothing found. Put the pin on the map by hand.</p>';
+      : '<p class="small muted">Nothing found. Try its postcode, or put the pin on the map by hand.</p>';
   };
   form.querySelector('#pf-find').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); find(); } });
   form.addEventListener('click', async (e) => {
@@ -619,7 +619,7 @@ function openPubForm(p = null) {
       if (x.address) el.address.value = x.address;
       // The local name (Chorlton) says more than the city (Manchester).
       if (x.near || x.town) el.town.value = x.near || x.town;
-      found.innerHTML = x.near && x.town ? `<p class="small">Town or area set to <b>${esc(x.near)}</b>. <button type="button" class="linkish" data-town="${esc(x.town)}">Use ${esc(x.town)} instead</button></p>` : '';
+      found.innerHTML = x.near && x.town ? `<p class="small">Town or area set to <b>${esc(x.near)}</b>. <button type="button" class="linkish" data-town="${esc(x.town)}">Use ${esc(x.town)} instead</button></p>` : x.code ? '<p class="small">That\'s the middle of the postcode. Drag the pin onto the pub, and type its name below.</p>' : '';
     }
     const t = e.target.closest('[data-town]');
     if (t) { form.elements.town.value = t.dataset.town; found.innerHTML = ''; }
