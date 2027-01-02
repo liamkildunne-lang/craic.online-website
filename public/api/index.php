@@ -11,6 +11,7 @@ require __DIR__ . '/../../app/places.php';
 require __DIR__ . '/../../app/campaigns.php';
 require __DIR__ . '/../../app/social.php';
 require __DIR__ . '/../../app/extras.php';
+require __DIR__ . '/../../app/music.php';
 require __DIR__ . '/../../app/news.php';
 require __DIR__ . '/../../app/sites.php';
 require __DIR__ . '/../../app/admin_pubs.php';
@@ -363,7 +364,7 @@ $parts = $path === '' ? [] : explode('/', $path);
 // Writes must come from our own pages: they send JSON with this header, which other sites can't add without CORS.
 // The exceptions: the unsubscribe link (email apps POST to it directly, and it's signed per person) and Stripe's
 // webhook (signed by Stripe with the secret saved on /setup-payments/).
-if ($method !== 'GET' && ($_SERVER['HTTP_X_CRAIC'] ?? '') !== '1' && !in_array($parts[0] ?? '', ['unsubscribe', 'stripe-webhook', 'offer-stop'], true)) fail('Bad request.', 400);
+if ($method !== 'GET' && ($_SERVER['HTTP_X_CRAIC'] ?? '') !== '1' && !in_array($parts[0] ?? '', ['unsubscribe', 'stripe-webhook', 'offer-stop', 'follow-stop'], true)) fail('Bad request.', 400);
 
 try {
     switch ($parts[0] ?? '') {
@@ -1102,24 +1103,27 @@ try {
 
         /* ----- Irish acts on tour (from Ticketmaster and Skiddle, refreshed daily by deploy/fetch-tours.php) ----- */
 
+        case 'music':
+            // GET /api/music : tour gigs, music in the pubs for the next 90 days and weekly music nights, for the one list
+            $u = current_user();
+            $uid = $u ? (int)$u['id'] : 0;
+            $with = function (array $r) { [$c, $in] = pub_in($r['pubId']); return $r + ['country' => $c, 'in' => $in]; };
+            $marks = "'" . implode("','", MUSIC_KINDS) . "'";
+            $rows = q(EVENT_SELECT . " WHERE e.kind IN ($marks) AND e.day >= ? AND e.day <= ? ORDER BY e.day, e.time IS NULL, e.time, e.id LIMIT 400", [date('Y-m-d'), date('Y-m-d', strtotime('+90 days'))])->fetchAll();
+            $weekly = array_merge(...array_map(fn($k) => all_regulars($k), MUSIC_KINDS));
+            out(tours_public() + ['pubs' => array_map(fn($e) => $with(event_out($e, $uid)), $rows), 'weekly' => array_map($with, $weekly),
+                'follows' => $uid ? q('SELECT act, place FROM act_follows WHERE user_id = ?', [$uid])->fetchAll(PDO::FETCH_KEY_PAIR) ?: (object)[] : (object)[]]);
+        case 'follows':
+            follows_api($method);
+        case 'follow-stop':
+            follow_stop($method);
+        case 'session-finds':
+            session_finds_api($method);
+
         case 'tours':
             $sub = $parts[1] ?? '';
             if ($sub === '' && $method === 'GET') {
-                $f = tours_dir() . '/tours.json';
-                $d = is_file($f) ? (json_decode((string)file_get_contents($f), true) ?: []) : [];
-                $today = date('Y-m-d');
-                // Only acts still on the list (a band taken off on /setup-gigs/ goes at once), with their current style.
-                $list = tours_acts();
-                $style = [];
-                foreach ($list['acts'] as $a) $style[$a['name']] = $a['style'];
-                $events = [];
-                foreach ($d['events'] ?? [] as $e) {
-                    if ($e['date'] < $today || !isset($style[$e['act']])) continue;
-                    $e['style'] = $style[$e['act']];
-                    $e['in'] = gig_in($e); // the city or county, to search by
-                    $events[] = $e;
-                }
-                out(['updated' => $d['updated'] ?? null, 'styles' => $list['styles'], 'places' => gig_places(), 'events' => gig_fixes_apply(gig_links_apply($events))]);
+                out(tours_public());
             }
             $u = need_user();
             if (!is_admin($u)) fail('Only the admin account can set up gigs.', 403);

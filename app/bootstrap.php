@@ -504,6 +504,33 @@ function migrate(PDO $pdo): void
               at    INTEGER NOT NULL
             );
         "),
+        19 => fn() => $pdo->exec("
+            -- bands people follow: an email when a new gig is found in their place ('all', 'GB', 'IE', 'city-leeds', 'co-kerry')
+            CREATE TABLE IF NOT EXISTS act_follows (
+              user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              act        TEXT NOT NULL,
+              place      TEXT NOT NULL,
+              created_at INTEGER NOT NULL,
+              told_at    INTEGER NOT NULL,
+              PRIMARY KEY (user_id, act)
+            );
+            -- weekly trad sessions found on pubs' websites: new, yes (added to regulars) or no
+            CREATE TABLE IF NOT EXISTS session_finds (
+              id       INTEGER PRIMARY KEY AUTOINCREMENT,
+              pub_id   TEXT NOT NULL,
+              dow      INTEGER NOT NULL,
+              time     TEXT,
+              line     TEXT NOT NULL,
+              url      TEXT NOT NULL,
+              status   TEXT NOT NULL,
+              found_at INTEGER NOT NULL,
+              UNIQUE (pub_id, dow)
+            );
+            CREATE TABLE IF NOT EXISTS session_checks (
+              pub_id TEXT PRIMARY KEY,
+              at     INTEGER NOT NULL
+            );
+        "),
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;

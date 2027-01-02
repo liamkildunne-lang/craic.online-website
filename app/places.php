@@ -57,12 +57,18 @@ function gig_place_key(string $kind, string $name): string
     return $kind . '-' . str_replace(' ', '-', tours_norm($name));
 }
 
-/** Everything there is to pick from: [{key, name, kind: 'city'|'county'}]. */
+/** Everything there is to pick from: [{key, name, kind: 'city'|'county', lat, lon}]. */
 function gig_places(): array
 {
     $out = [];
-    foreach (array_keys(GIG_CITIES) as $c) $out[] = ['key' => gig_place_key('city', $c), 'name' => $c, 'kind' => 'city'];
-    foreach (array_keys(GIG_COUNTIES) as $c) $out[] = ['key' => gig_place_key('co', $c), 'name' => $c, 'kind' => 'county'];
+    foreach (array_keys(GIG_CITIES) as $c) $out[] = ['key' => gig_place_key('city', $c), 'name' => $c, 'kind' => 'city', 'lat' => GIG_CITIES[$c][0], 'lon' => GIG_CITIES[$c][1]];
+    // A county's middle: the average of its towns.
+    $at = [];
+    foreach (gig_county_towns()[1] as [$c, $lat, $lon]) $at[$c][] = [$lat, $lon];
+    foreach (array_keys(GIG_COUNTIES) as $c) {
+        $n = count($at[$c] ?? []);
+        $out[] = ['key' => gig_place_key('co', $c), 'name' => $c, 'kind' => 'county', 'lat' => $n ? round(array_sum(array_column($at[$c], 0)) / $n, 3) : null, 'lon' => $n ? round(array_sum(array_column($at[$c], 1)) / $n, 3) : null];
+    }
     return $out;
 }
 

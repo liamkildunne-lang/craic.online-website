@@ -403,3 +403,44 @@ $('tp-fixes').addEventListener('click', async (e) => {
 loadPages();
 loadBands();
 loadFixes();
+
+/* ---------- trad sessions found on pubs' websites ---------- */
+const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+async function loadSessions() {
+  const box = document.getElementById('ts-list'), say = document.querySelector('#sessions .msg');
+  let d;
+  try { d = await api('session-finds'); } catch { box.innerHTML = '<p class="muted">Sign in with the admin account to see these.</p>'; return; }
+  const left = d.pubs - d.searched;
+  const foot = `<p class="small muted">${d.searched} of ${d.pubs} pub websites looked at${left > 0 ? ', the rest over the next few hours' : ''}. ${d.added} session${d.added === 1 ? '' : 's'} added so far.</p>`;
+  const pubs = new Map();
+  for (const f of d.finds) { if (!pubs.has(f.pubId)) pubs.set(f.pubId, []); pubs.get(f.pubId).push(f); }
+  box.innerHTML = (pubs.size ? [...pubs.values()].map((fs) => `<div class="ts-pub"><h3>${esc(fs[0].pub)}${fs[0].town ? `<span class="muted small">, ${esc(fs[0].town)}</span>` : ''}</h3>
+    ${fs.length > 1 ? `<p class="small">From their website: ${fs.length === 7 ? 'sessions every day of the week' : `sessions on ${fs.length} days`}.</p><p><button class="btn green small" type="button" data-all>Add all ${fs.length}</button></p><details><summary class="small">Check or change each day</summary>` : ''}
+    ${fs.map((f, i) => `${i && fs[i - 1].line === f.line ? '' : `<p class="small">From their website: ${esc(f.line)} ${/^https?:\/\//.test(f.url) ? `<a href="${esc(f.url)}" target="_blank" rel="noopener">See the page</a>` : ''}</p>`}
+      <form class="ts-row" data-id="${f.id}">
+        <select name="dow" aria-label="Day">${WEEK.map((w, n) => `<option value="${n}"${n === f.dow ? ' selected' : ''}>${w}</option>`).join('')}</select>
+        <input type="time" name="time" value="${esc(f.time || '')}" aria-label="Start time">
+        <button class="btn green small" type="submit">Add</button><button class="btn small" type="button" data-no>No</button>
+      </form>`).join('')}${fs.length > 1 ? '</details>' : ''}</div>`).join('') : '<p>None waiting for you.</p>') + foot;
+  const send = async (form, ok) => {
+    for (const b of form.querySelectorAll('button')) b.disabled = true;
+    try {
+      await api('session-finds', { method: 'POST', body: { id: +form.dataset.id, ok, dow: +form.elements.dow.value, time: form.elements.time.value } });
+      showMsg(say, ok ? 'Added. It\'s on Craic Track now.' : 'Turned down. It won\'t come back.', true);
+      await loadSessions();
+    } catch (err) { showMsg(say, err.message); for (const b of form.querySelectorAll('button')) b.disabled = false; }
+  };
+  for (const b of box.querySelectorAll('[data-all]')) b.onclick = async () => {
+    b.disabled = true;
+    try {
+      for (const f of b.parentNode.querySelectorAll('.ts-row')) await api('session-finds', { method: 'POST', body: { id: +f.dataset.id, ok: true, dow: +f.elements.dow.value, time: f.elements.time.value } });
+      showMsg(say, 'All added. They\'re on Craic Track now.', true);
+    } catch (err) { showMsg(say, err.message); }
+    loadSessions();
+  };
+  for (const f of box.querySelectorAll('.ts-row')) {
+    f.onsubmit = (e) => { e.preventDefault(); send(f, true); };
+    f.querySelector('[data-no]').onclick = () => send(f, false);
+  }
+}
+loadSessions();
