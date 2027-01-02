@@ -148,6 +148,12 @@ Craic Track's Live music tab (and the app's Gigs tab) lists UK and Ireland gigs 
 - **Searching by place:** the Where box lists the UK's major cities and all 32 Irish counties (`app/places.php`). A gig counts for a city within about 11 to 26 km of its centre.
 - Cancelled gigs, add-ons (parking, VIP packages) and gigs outside the UK and Ireland are left out.
 
+### The music page, following a band and trad sessions
+`/track/?tab=music` is one list by date (`public/track/music.js`, from `GET /api/music`): tour gigs, music in the pubs and weekly music nights. It opens on this month, and remembers the place you picked. Each band has a page at `/track/?tab=music&band=the-high-kings`. Quizzes and the other weekly nights, everything in the pubs, and the match are linked underneath (`?tab=weekly`, `?tab=pubs`, `?tab=match`). The card pictures are our own, in `public/img/music/`, one for each style.
+- **Following a band:** after each nightly gig refresh, followers get one email with that band's new gigs in the place they picked (`follows_tell()` in `app/music.php`). What's already been seen is in `data/tour-seen.json`; the first run only makes a note of everything, and emails nobody.
+- **Start times:** the same nightly run opens the show's page for gigs with no time and reads one if it's there (`data/tour-times.json`).
+- **Trad sessions:** cron runs `deploy/find-sessions.php` every 10 minutes. It reads UK and Irish pubs' own websites (60 pubs a run, each pub once a month, following robots.txt) for weekly trad sessions. What it finds waits on **/setup-gigs/ → Trad sessions to check**; only the ones the admin adds show on the site. `app/session-finds.json` has the first few, read by hand. Don't use thesession.org's listings: its licence rules out using them with AI.
+
 ## Marketing emails
 
 Written and sent from **/admin/ → Send an email** (admin account only). They go only to people who ticked yes

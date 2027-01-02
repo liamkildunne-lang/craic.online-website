@@ -63,7 +63,9 @@ function gig_links_apply(array $events): array
     $known = gig_link_known();
     $found = gig_link_found();
     $sites = array_column(array_map(fn($act, $p) => [$act, $p['url'] ?? ''], array_keys($all = pages_all()), $all), 1, 0);
+    $times = gig_times();
     foreach ($events as &$e) {
+        $e['time'] = $e['time'] ?? $times[gig_link_key($e)]['time'] ?? null;
         $tickets = ($e['tickets'] ?? []) ?: (($e['url'] ?? '') !== '' ? [['source' => page_ticket_name($e['url']), 'url' => $e['url']]] : []);
         $good = $poor = [];
         foreach ($tickets as $t) {
@@ -110,6 +112,48 @@ function gig_links_refresh(callable $log, int $seconds = 420): void
         tours_write(tours_dir() . '/tour-links.json', $all);
         $log("link for {$e['act']} {$e['date']}: " . ($url ?: 'not found'));
     }
+}
+
+/** Start times read off the shows' own pages: data/tour-times.json, [key => ['time' => '19:30' or null, 'at' => looked]]. */
+function gig_times(): array
+{
+    $f = tours_dir() . '/tour-times.json';
+    return is_file($f) ? (json_decode((string)file_get_contents($f), true) ?: []) : [];
+}
+
+/** Nightly: opens the page of each gig that has no start time and looks for one. Tried again every two weeks. */
+function gig_times_refresh(callable $log, int $seconds = 300): void
+{
+    $stop = time() + $seconds;
+    $events = json_decode((string)@file_get_contents(tours_dir() . '/tours.json'), true)['events'] ?? [];
+    $all = array_intersect_key(gig_times(), array_flip(array_map('gig_link_key', $events)));
+    $pages = [];
+    foreach (gig_links_apply($events) as $e) {
+        $k = gig_link_key($e);
+        if ($e['time'] || $e['date'] < date('Y-m-d') || $e['url'] === '' || !empty($e['vague']) || ($all[$k]['at'] ?? 0) > time() - 14 * 86400) continue;
+        if (time() > $stop) break;
+        $time = null;
+        try {
+            if ($page = gig_link_page($e['url'], $pages)) $time = gig_time_on($page[1], $page[0], $e);
+        } catch (Throwable $x) { error_log("gig times: {$e['act']}: " . $x->getMessage()); }
+        $all[$k] = ['time' => $time, 'at' => time()];
+        tours_write(tours_dir() . '/tour-times.json', $all);
+        if ($time) $log("time for {$e['act']} {$e['date']}: $time");
+    }
+}
+
+/** The start time a page gives for this gig, or null. Never a guess: it has to go with the right day. */
+function gig_time_on(string $html, string $at, array $e): ?string
+{
+    foreach (gig_link_events($html) as [$date, , , $start]) {
+        if ($date !== $e['date'] || !preg_match('/T(\d\d):(\d\d)/', $start, $m)) continue;
+        // "Z" is often written for local time, but by the rules it's an hour out in summer.
+        $t = str_ends_with($start, 'Z') ? (new DateTime($start))->setTimezone(new DateTimeZone('Europe/London'))->format('H:i') : "$m[1]:$m[2]";
+        if ($t >= '11:00') return $t;
+    }
+    $memory = [];
+    foreach (page_read($html, $at, $e['act'], date('Y-m-d'), $memory) as $g) if ($g['date'] === $e['date'] && ($g['time'] ?? '') >= '11:00') return $g['time'];
+    return null;
 }
 
 /** A page's [address, html], read once a run; null if it can't be. */
@@ -181,7 +225,7 @@ function gig_link_events(string $html): array
             if (!is_array($v)) return;
             if (is_string($v['startDate'] ?? null)) {
                 $who = array_filter(array_map(fn($p) => is_array($p) ? ($p['name'] ?? '') : '', isset($v['performer']['name']) ? [$v['performer']] : (array)($v['performer'] ?? [])), 'is_string');
-                $out[] = [substr($v['startDate'], 0, 10), is_string($v['url'] ?? null) ? $v['url'] : '', (is_string($v['name'] ?? null) ? $v['name'] : '') . ' ' . implode(' ', $who)];
+                $out[] = [substr($v['startDate'], 0, 10), is_string($v['url'] ?? null) ? $v['url'] : '', (is_string($v['name'] ?? null) ? $v['name'] : '') . ' ' . implode(' ', $who), $v['startDate']];
             }
             foreach ($v as $x) $walk($x);
         };

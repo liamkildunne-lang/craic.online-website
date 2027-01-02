@@ -82,6 +82,7 @@ cat > /etc/cron.d/craic-online <<CRON
 */5 * * * * root $SITE/deploy/autoupdate.sh >> /var/log/craic-autoupdate.log 2>&1
 */10 * * * * www-data php $SITE/deploy/fetch-tours.php --if-due > /dev/null 2>&1
 * * * * * www-data php $SITE/deploy/send-emails.php > /dev/null 2>&1
+5-59/10 * * * * www-data php $SITE/deploy/find-sessions.php > /dev/null 2>&1
 CRON
 chmod 644 /etc/cron.d/craic-online
 # The one-off Europe pub download is finished: clear away what it left behind.

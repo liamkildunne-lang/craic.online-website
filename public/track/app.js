@@ -4,6 +4,7 @@ import { loadCountries, currency, currencyCode, symbolFor, money } from '/js/cur
 import { shareHtml, wireShare } from '/js/share.js';
 import { loadPubList, HONORARY } from '/js/pubs.js';
 import { paintedMap, OSM } from '/js/paint-map.js';
+import { musicPage } from '/track/music.js?v=26';
 const icon = (n) => `<svg class="i" aria-hidden="true"><use href="/img/icons.svg#${n}"/></svg>`;
 
 const MAX_CRAIC = 90;
@@ -65,7 +66,7 @@ const $ = (id) => document.getElementById(id);
 const state = {
   pubs: [], byId: new Map(), stats: {}, user: null,
   region: 'all', q: '', sort: 'top', show: 'all', drink: '', here: null, selected: null, tab: 'pubs',
-  drinks: [], gigs: null, gigKind: 'allmusic', gigArea: 'all', gigMode: 'tour', tours: null, tourStyle: 'all', tourWhere: 'all', tourQ: '', tourLimit: 120,
+  drinks: [], gigs: null, gigKind: 'everything', gigArea: 'all', gigMode: 'music', music: null, band: null,
   postcards: {}, hidden: new Set(), weeklyKind: 'trad', weeklyArea: 'all', weekly: {}, match: null, matchSport: 'all', matchArea: 'all',
 };
 const mobile = () => matchMedia('(max-width: 820px)').matches;
@@ -265,11 +266,11 @@ function locate() {
 }
 $('near').addEventListener('click', locate);
 /** Just finds where you are (for "Near me" gigs), without moving the map. */
-function locateMe() {
+function locateMe(quiet = false) {
   return new Promise((ok, no) => {
     if (!navigator.geolocation) return no(new Error('No location'));
     navigator.geolocation.getCurrentPosition((pos) => { state.here = { lat: pos.coords.latitude, lon: pos.coords.longitude }; ok(); },
-      () => { alert('Couldn\'t get your location. Check your browser lets this site see it.'); no(new Error('No location')); }, { timeout: 10000 });
+      () => { if (!quiet) alert('Couldn\'t get your location. Check your browser lets this site see it.'); no(new Error('No location')); }, { timeout: 10000 });
   });
 }
 
@@ -290,10 +291,18 @@ function setTab(tab) {
 }
 document.querySelector('.side-tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]');
-  if (b) { history.replaceState(null, '', '/track/'); state.selected = null; drawMarkers(); setTab(b.dataset.tab); }
+  if (!b) return;
+  const music = b.dataset.tab === 'gigs';
+  if (music) { state.gigMode = 'music'; state.band = null; }
+  history.replaceState(null, '', music ? '/track/?tab=music' : '/track/');
+  document.title = TITLE;
+  state.selected = null;
+  drawMarkers();
+  setTab(b.dataset.tab);
 });
 
 /* ---------- pub page ---------- */
+const TITLE = 'Craic Track · Irish pubs, rated and tracked';
 let lastListTab = 'pubs';
 let listScroll = 0;
 async function openPub(id, { push = true, move = true } = {}) {
@@ -508,7 +517,7 @@ function renderPub(p, d) {
   $('weekly-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
-    try { await api(`pubs/${encodeURIComponent(p.id)}/regulars`, { method: 'POST', body: { ...f, dow: +f.dow } }); state.weekly = {}; await refresh(p.id); }
+    try { await api(`pubs/${encodeURIComponent(p.id)}/regulars`, { method: 'POST', body: { ...f, dow: +f.dow } }); state.weekly = {}; state.music = null; await refresh(p.id); }
     catch (err) { $('weekly-out').textContent = err.message; $('weekly-out').className = 'small msg err'; }
   });
   $('sport-form')?.addEventListener('submit', async (e) => {
@@ -656,6 +665,7 @@ async function regularAction(e, after) {
     const r = act === 'delete' ? await api(`regulars/${id}`, { method: 'DELETE' }) : await api(`regulars/${id}/${act}`, { method: 'POST', body: {} });
     toast(act === 'still' ? 'Thanks, marked as still on.' : r.removed ? 'Taken off.' : 'Thanks. Once a few people say so, it comes off.');
     state.weekly = {};
+    state.music = null;
     await after();
   } catch (err) { alert(err.message); }
   return true;
@@ -836,6 +846,7 @@ function gigForm(pubId = null) {
       const r = await api('events', { method: 'POST', body: { pubId: chosen, kind: f.elements.kind.value, details: f.elements.details.value, photoId, nights } });
       dlg.close();
       state.gigs = null;
+      state.music = null;
       await loadStats();
       if (state.tab === 'gigs') renderGigs();
       if (state.tab === 'pub' && state.selected) await refresh(state.selected);
@@ -855,92 +866,41 @@ function toast(text) {
 
 /* ---------- live music tab ---------- */
 const GIG_KINDS = [['allmusic', 'All live music'], ['music', 'Bands and singers'], ['trad', 'Trad sessions'], ['dj', 'DJs'], ['everything', 'Everything on (quiz, sport…)']];
-const MODE_TABS = () => `<div class="seg" role="tablist" aria-label="Which gigs">
-  <button role="tab" data-mode="tour" aria-selected="${state.gigMode === 'tour'}">On tour</button>
-  <button role="tab" data-mode="pubs" aria-selected="${state.gigMode === 'pubs'}">In the pubs</button>
-  <button role="tab" data-mode="weekly" aria-selected="${state.gigMode === 'weekly'}">Every week</button>
-  <button role="tab" data-mode="match" aria-selected="${state.gigMode === 'match'}">The match</button></div>`;
+const BACK = '<button class="linkish back" data-mode="music">← All live music</button>';
+const MODES = ['music', 'pubs', 'weekly', 'match'];
+let musicScroll = 0;
 $('p-gigs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-mode]');
-  if (b) { state.gigMode = b.dataset.mode; renderGigs(); }
+  const band = e.target.closest('[data-band]');
+  if (band && (e.metaKey || e.ctrlKey || e.shiftKey)) return; // a new tab
+  if (band) e.preventDefault();
+  if (b) openMusic(b.dataset.mode);
+  else if (band) openMusic('music', band.dataset.band);
 });
+// The music pages have their own addresses, so the phone's back button works between them.
+function openMusic(mode, band = null) {
+  if (state.gigMode === 'music' && !state.band) musicScroll = mobile() ? window.scrollY : $('p-gigs').scrollTop;
+  state.gigMode = mode;
+  state.band = band;
+  history.pushState({ music: true }, '', `/track/?tab=${mode}${band ? `&band=${encodeURIComponent(band)}` : ''}`);
+  document.title = TITLE;
+  renderGigs();
+  scrollMusic(0);
+}
+function scrollMusic(y) { if (mobile()) window.scrollTo({ top: y, behavior: 'instant' }); else $('p-gigs').scrollTop = y; }
 
-/* Irish acts on tour: UK and Ireland gigs for a hand-picked list of Irish music acts, from Ticketmaster. */
+/* gigs: shared with the music page (music.js) */
 const monthLabel = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 const shortDay = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 // The nearest Irish pub to a venue, for a pint before the gig (within 1.5 km).
 function pubNear(e) {
-  if (e.lat == null) return null;
+  if (e.lat == null || e.rough) return null;
   let best = null;
   for (const p of state.pubs) {
     const d = km(e, p);
     if (d < 1.5 && (!best || d < best[1])) best = [p, d];
   }
   return best;
-}
-async function renderTours(el) {
-  await loadGoing();
-  if (!state.tours) {
-    el.innerHTML = `<div class="gigs-page">${MODE_TABS()}<p class="muted">Loading…</p></div>`;
-    try { state.tours = await api('tours'); } catch (err) { el.innerHTML = `<div class="gigs-page">${MODE_TABS()}<div class="msg err">${esc(err.message)}</div></div>`; return; }
-  }
-  const t = state.tours;
-  const words = state.tourQ.toLowerCase().replace(/[.,]/g, ' ').split(/\s+/).filter(Boolean);
-  const places = t.places || [];
-  const placeName = Object.fromEntries(places.map((p) => [p.key, p.kind === 'county' ? `Co. ${p.name}` : p.name]));
-  // Typing finds the city or county a gig is in too, e.g. "Kerry" finds Killarney.
-  const areaWords = (e) => (e.in || []).map((k) => (k.startsWith('co-') ? `co county ${placeName[k]}` : placeName[k])).join(' ');
-  let list = t.events.filter((e) => (state.tourStyle === 'all' || e.style === state.tourStyle)
-    && (state.tourWhere === 'all' || state.tourWhere === 'near' || e.country === state.tourWhere || e.in?.includes(state.tourWhere))
-    && words.every((w) => `${e.act} ${e.title} ${e.venue} ${e.city} ${areaWords(e)}`.toLowerCase().includes(w)));
-  // Near me: within about 60 km, nearest first.
-  if (state.tourWhere === 'near' && state.here) list = list.filter((e) => e.lat != null && km(state.here, e) < 60);
-  const shown = list.slice(0, state.tourLimit);
-  const count = {};
-  for (const e of t.events) if (state.tourStyle === 'all' || e.style === state.tourStyle) for (const k of [e.country, ...(e.in || [])]) count[k] = (count[k] || 0) + 1;
-  const opt = (k, l) => `<option value="${k}"${k === state.tourWhere ? ' selected' : ''}>${esc(l)}${count[k] ? ` (${count[k]})` : ''}</option>`;
-  const group = (kind, label) => `<optgroup label="${label}">${places.filter((p) => p.kind === kind).map((p) => opt(p.key, placeName[p.key])).join('')}</optgroup>`;
-  const months = [];
-  for (const e of shown) { const m = e.date.slice(0, 7); if (!months.length || months[months.length - 1][0] !== m) months.push([m, []]); months[months.length - 1][1].push(e); }
-  const card = (e) => {
-    const near = pubNear(e);
-    const status = { postponed: 'Postponed', rescheduled: 'Rescheduled', offsale: 'Off sale' }[e.status];
-    return `<div class="gig tour">
-      <div class="tour-date"><b>${esc(shortDay(e.date).split(' ')[1])}</b><span>${esc(shortDay(e.date).split(' ')[0])}</span></div>
-      <div class="gig-main">
-        <div class="gig-title">${esc(e.act)}${status ? ` <span class="pill">${status}</span>` : ''}</div>
-        <div class="small">${esc(e.venue)}${e.city ? ', ' + esc(e.city) : ''}${e.time ? ' · ' + esc(timeLabel(e.time)) : ''}</div>
-        ${e.title && tourNorm(e.title) !== tourNorm(e.act) ? `<div class="small muted">${esc(e.title)}</div>` : ''}
-        <div class="gig-acts">
-          ${ticketLinks(e).map((t, i) => `<a class="btn ${i ? '' : 'green '}small" href="${esc(t.url)}" target="_blank" rel="noopener sponsored">${ticketLinks(e).length > 1 || t.source === "Band's site" ? esc(t.source) : 'Tickets'} ↗</a>`).join('')}
-          ${goingHtml('tour:' + e.id)}
-          ${near ? `<button class="linkish small" data-pub="${esc(near[0].id)}">Pint nearby: ${esc(near[0].name)} (${near[1] < 1 ? Math.round(near[1] * 1000 / 50) * 50 + ' m' : near[1].toFixed(1) + ' km'})</button>` : ''}
-          ${state.user?.admin ? `<button class="linkish small" data-fix-gig="${esc(e.id)}" data-act="${esc(e.act)}">Wrong link?</button>` : ''}
-        </div>
-      </div></div>`;
-  };
-  el.innerHTML = `<div class="gigs-page">${MODE_TABS()}
-    <p class="small muted" style="margin:10px 0">Irish music acts playing the UK and Ireland, from trad and ballads to Irish rock and country &amp; Irish. Dates and tickets from Ticketmaster, Skiddle and the bands' own websites${t.updated ? `, updated ${new Date(t.updated * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''}.</p>
-    <input id="tq" type="search" placeholder="Search acts, towns, counties or venues" value="${esc(state.tourQ)}" aria-label="Search gigs">
-    <div class="filter-row" style="margin-top:8px">
-      <select id="tw" aria-label="Where"${state.tourWhere === 'all' ? '' : ' class="on"'}>${[['all', 'UK and Ireland'], ['near', 'Near me'], ['IE', 'Republic of Ireland'], ['GB', 'UK']].map(([k, l]) => opt(k, l)).join('')}${places.length ? group('city', 'UK cities') + group('county', 'Irish counties') : ''}</select>
-      <select id="ts" aria-label="Style"><option value="all">All styles</option>${Object.entries(t.styles || {}).map(([k, l]) => `<option value="${k}"${k === state.tourStyle ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
-    </div>
-    ${months.length ? months.map(([m, es]) => `<h4 class="day">${esc(monthLabel(m + '-01'))}</h4><div class="gigs">${es.map(card).join('')}</div>`).join('')
-      : `<div class="empty"><p><b>${!t.events.length ? 'Gig dates are on their way.' : placeName[state.tourWhere] && !count[state.tourWhere] ? `No gigs in ${esc(placeName[state.tourWhere])} just now.` : 'No gigs match.'}</b></p><p class="small muted">${t.events.length ? 'Try another area or style.' : 'They\'re added once a day.'}</p></div>`}
-    ${list.length > shown.length ? `<p style="text-align:center"><button class="btn" id="tmore">Show more (${list.length - shown.length})</button></p>` : ''}
-  </div>`;
-  const q = $('tq');
-  q.oninput = () => { state.tourQ = q.value; state.tourLimit = 120; clearTimeout(q._t); q._t = setTimeout(() => { renderTours(el).then(() => { const n = $('tq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); }, 250); };
-  $('ts').onchange = (e) => { state.tourStyle = e.target.value; state.tourLimit = 120; renderTours(el); };
-  $('tw').onchange = async (e) => {
-    state.tourWhere = e.target.value; state.tourLimit = 120;
-    if (state.tourWhere === 'near' && !state.here) await locateMe().catch(() => {});
-    renderTours(el);
-  };
-  $('tmore')?.addEventListener('click', () => { state.tourLimit += 200; renderTours(el); });
-  for (const b of el.querySelectorAll('[data-pub]')) b.onclick = () => openPub(b.dataset.pub);
-  for (const b of el.querySelectorAll('[data-fix-gig]')) b.onclick = () => fixGig(t.events.find((e) => e.id === b.dataset.fixGig && e.act === b.dataset.act), () => { state.tours = null; return renderTours(el); });
 }
 // Admin only: put a gig's ticket link right (the server opens the new one and checks the gig is on it), or take the gig off.
 function fixGig(e, after) {
@@ -985,11 +945,14 @@ function fixGig(e, after) {
 }
 // Ticket links: one per site that sells the gig (older data had a single url).
 const ticketLinks = (e) => (e.tickets?.length ? e.tickets : e.url ? [{ source: 'Ticketmaster', url: e.url }] : []).filter((t) => /^https:\/\//.test(t.url));
-const tourNorm = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
+const music = musicPage({
+  state, icon, km, today, inDays, timeLabel, monthLabel, shortDay, dayLabel, ticketLinks, goingHtml, loadGoing, pubNear, locateMe, gigForm, fixGig, toast,
+  toList: () => { if (history.state?.music) history.back(); else openMusic('music'); },
+});
 
 async function renderGigs() {
   const el = $('p-gigs');
-  if (state.gigMode === 'tour') return renderTours(el);
+  if (state.gigMode === 'music') return music.render(el);
   if (state.gigMode === 'weekly') return renderWeekly(el);
   if (state.gigMode === 'match') return renderMatch(el);
   const u = state.user;
@@ -1005,7 +968,7 @@ async function renderGigs() {
   });
   const days = [];
   for (const e of list) { if (!days.length || days[days.length - 1][0] !== e.day) days.push([e.day, []]); days[days.length - 1][1].push(e); }
-  el.innerHTML = `<div class="gigs-page">${MODE_TABS()}
+  el.innerHTML = `<div class="gigs-page">${BACK}
     <div class="gigs-head" style="margin-top:12px">
       <h3>In the pubs</h3>
       ${u && u.verified ? '<button class="btn green small" id="gig-add">Add a gig</button>' : ''}
@@ -1026,7 +989,7 @@ async function renderGigs() {
 }
 $('p-gigs').addEventListener('click', async (e) => {
   if (await regularAction(e, async () => { state.match = null; renderGigs(); })) return;
-  gigAction(e, async () => { state.gigs = null; state.match = null; await loadStats(); renderGigs(); });
+  gigAction(e, async () => { state.gigs = null; state.match = null; state.music = null; await loadStats(); renderGigs(); });
 });
 
 /* ---------- every week: trad sessions, quizzes ---------- */
@@ -1034,15 +997,15 @@ async function renderWeekly(el) {
   const u = state.user;
   const kind = state.weeklyKind;
   if (!state.weekly[kind]) {
-    el.innerHTML = `<div class="gigs-page">${MODE_TABS()}<p class="muted">Loading…</p></div>`;
-    try { state.weekly[kind] = (await api(`sessions?kind=${kind}`)).sessions; } catch (err) { el.innerHTML = `<div class="gigs-page">${MODE_TABS()}<div class="msg err">${esc(err.message)}</div></div>`; return; }
+    el.innerHTML = `<div class="gigs-page">${BACK}<p class="muted">Loading…</p></div>`;
+    try { state.weekly[kind] = (await api(`sessions?kind=${kind}`)).sessions; } catch (err) { el.innerHTML = `<div class="gigs-page">${BACK}<div class="msg err">${esc(err.message)}</div></div>`; return; }
   }
   const list = state.weekly[kind].filter((r) => { const p = state.byId.get(r.pubId); return p && inRegion(p, state.weeklyArea); });
   const byDay = DAYS.map((d, i) => [d, list.filter((r) => r.dow === i)]).filter(([, rs]) => rs.length);
   // today first
   const todayDow = (new Date().getDay() + 6) % 7;
   byDay.sort((a, b) => ((DAYS.indexOf(a[0]) - todayDow + 7) % 7) - ((DAYS.indexOf(b[0]) - todayDow + 7) % 7));
-  el.innerHTML = `<div class="gigs-page">${MODE_TABS()}
+  el.innerHTML = `<div class="gigs-page">${BACK}
     <p class="small muted" style="margin:10px 0">The same night every week: trad sessions, quizzes and more. Anyone can add one from a pub's page, and say if it's still on.</p>
     <div class="filter-row">
       <select id="wk" aria-label="What">${['trad', 'music', 'quiz', 'sport', 'comedy', 'dj', 'other'].map((k) => `<option value="${k}"${k === kind ? ' selected' : ''}>${k === 'trad' ? 'Trad sessions' : KINDS[k]}</option>`).join('')}</select>
@@ -1058,8 +1021,8 @@ async function renderWeekly(el) {
 /* ---------- where's the match on? ---------- */
 async function renderMatch(el) {
   if (!state.match) {
-    el.innerHTML = `<div class="gigs-page">${MODE_TABS()}<p class="muted">Loading…</p></div>`;
-    try { state.match = await api('match'); } catch (err) { el.innerHTML = `<div class="gigs-page">${MODE_TABS()}<div class="msg err">${esc(err.message)}</div></div>`; return; }
+    el.innerHTML = `<div class="gigs-page">${BACK}<p class="muted">Loading…</p></div>`;
+    try { state.match = await api('match'); } catch (err) { el.innerHTML = `<div class="gigs-page">${BACK}<div class="msg err">${esc(err.message)}</div></div>`; return; }
   }
   const m = state.match;
   const sport = state.matchSport;
@@ -1070,7 +1033,7 @@ async function renderMatch(el) {
     .map(([id, sp]) => [state.byId.get(id), sp]).sort((a, b) => a[0].name.localeCompare(b[0].name));
   const days = [];
   for (const e of events) { if (!days.length || days[days.length - 1][0] !== e.day) days.push([e.day, []]); days[days.length - 1][1].push(e); }
-  el.innerHTML = `<div class="gigs-page">${MODE_TABS()}
+  el.innerHTML = `<div class="gigs-page">${BACK}
     <p class="small muted" style="margin:10px 0">Where's the match on? Big games the pubs are showing, and the pubs that show each sport. Pubs and regulars add them from the pub's page.</p>
     <div class="filter-row">
       <select id="ms" aria-label="Sport"><option value="all">Any sport</option>${Object.entries(m.sports).map(([k, l]) => `<option value="${k}"${k === sport ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
@@ -1140,14 +1103,23 @@ function closePub() {
   state.selected = null;
   state.pushed = false;
   drawMarkers();
-  document.title = 'Craic Track · Irish pubs, rated and tracked';
+  document.title = TITLE;
   setTab(lastListTab);
   if (mobile() && lastListTab !== 'map') window.scrollTo(0, listScroll);
 }
 window.addEventListener('popstate', () => {
-  const id = new URLSearchParams(location.search).get('pub');
-  if (id) openPub(id, { push: false });
-  else closePub();
+  const q = new URLSearchParams(location.search);
+  const id = q.get('pub');
+  if (id) { openPub(id, { push: false }); return; }
+  const wasPub = state.tab === 'pub';
+  if (MODES.includes(q.get('tab'))) {
+    state.gigMode = q.get('tab');
+    state.band = q.get('band');
+    lastListTab = 'gigs';
+    if (!wasPub) listScroll = state.gigMode === 'music' && !state.band ? musicScroll : 0;
+  }
+  closePub();
+  if (!wasPub && lastListTab === 'gigs') scrollMusic(listScroll);
 });
 
 (async () => {
@@ -1167,9 +1139,12 @@ window.addEventListener('popstate', () => {
   state.drinks = drinks;
   drawFilters();
   const tabParam = new URLSearchParams(location.search).get('tab');
-  if (tabParam === 'match' || tabParam === 'weekly') state.gigMode = tabParam;
-  if (['music', 'match', 'weekly'].includes(tabParam)) setTab('gigs');
   for (const p of pubs) state.byId.set(p.id, p);
+  if (MODES.includes(tabParam)) {
+    state.gigMode = tabParam;
+    state.band = tabParam === 'music' ? new URLSearchParams(location.search).get('band') : null;
+    setTab('gigs');
+  }
   await loadStats();
   fitRegion();
   const id = new URLSearchParams(location.search).get('pub');
