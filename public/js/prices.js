@@ -2,7 +2,7 @@
 import { api, esc } from '/js/common.js';
 import { loadPubList } from '/js/pubs.js';
 import { money } from '/js/currency.js';
-import { loadAreas } from '/js/areas.js?v=2';
+import { loadAreas } from '/js/areas.js?v=3';
 import { shareHtml, wireShare } from '/js/share.js';
 
 const $ = (id) => document.getElementById(id);

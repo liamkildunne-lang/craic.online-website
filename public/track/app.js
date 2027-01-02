@@ -1,7 +1,7 @@
 // Craic Track on the web: the map, the pub list, pub pages with ratings / Craic Bar / visits, and "My pubs".
 import { api, me, esc, avatarHtml } from '/js/common.js';
 import { loadCountries, currency, currencyCode, symbolFor, money } from '/js/currency.js';
-import { loadAreas, areaButton, pickArea } from '/js/areas.js?v=2';
+import { loadAreas, areaButton, pickArea } from '/js/areas.js?v=3';
 import { shareHtml, wireShare } from '/js/share.js';
 import { loadPubList, HONORARY } from '/js/pubs.js';
 import { paintedMap, OSM } from '/js/paint-map.js';
