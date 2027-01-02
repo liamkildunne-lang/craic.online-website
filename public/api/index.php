@@ -283,6 +283,25 @@ function save_photo(string $raw, string $prefix): array
     }
     return $out;
 }
+/** Does a picture look like one of the painted postcards: wide, with pale paper all round the edge? */
+function looks_like_postcard(string $file): bool
+{
+    $im = @imagecreatefromwebp(photo_dir() . '/t-' . basename($file));
+    if (!$im) return false;
+    $w = imagesx($im); $h = imagesy($im);
+    if ($w < $h * 1.2 || $w > $h * 1.8) return false;
+    $pale = $all = 0;
+    $look = function (int $x, int $y) use ($im, &$pale, &$all) {
+        $c = imagecolorat($im, $x, $y);
+        $all++;
+        if (min(($c >> 16) & 255, ($c >> 8) & 255, $c & 255) >= 205) $pale++;
+    };
+    for ($i = 0; $i < 60; $i++) {
+        foreach ([3, $h - 4] as $y) $look((int)($i * ($w - 1) / 59), $y);
+        foreach ([3, $w - 4] as $x) $look($x, (int)($i * ($h - 1) / 59));
+    }
+    return $pale >= $all * 0.95;
+}
 function delete_photo_files(string $file): void
 {
     $file = basename($file);
@@ -961,6 +980,8 @@ try {
                 if (!empty($_GET['cover']) && can_manage((int)$u['id'], $pid)) {
                     q('INSERT OR REPLACE INTO pub_covers (pub_id, photo_id, user_id, at) VALUES (?, ?, ?, ?)', [$pid, $id, $u['id'], now()]);
                 }
+                // A postcard added with the round "Add photo" button counts as one too, if the pub has none yet.
+                if (!$postcard && $kind === 'place' && can_manage((int)$u['id'], $pid) && !q('SELECT 1 FROM pub_postcards WHERE pub_id = ?', [$pid])->fetch()) $postcard = looks_like_postcard($file);
                 if ($postcard) {
                     q('INSERT OR REPLACE INTO pub_postcards (pub_id, photo_id, user_id, at) VALUES (?, ?, ?, ?)', [$pid, $id, $u['id'], now()]);
                     // and the round picture beside its name, if it hasn't one
