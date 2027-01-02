@@ -24,7 +24,7 @@ function pub_about(string $pid, bool $manage = false): ?array
     $hand ??= json_decode((string)@file_get_contents(__DIR__ . '/pub-info.json'), true)['pubs'] ?? [];
     if (isset($hand[$pid])) return $hand[$pid] + ['quote' => false, 'fromPub' => false, 'edited' => false];
     $site = q('SELECT * FROM pub_site_words WHERE pub_id = ? AND text IS NOT NULL', [$pid])->fetch();
-    if (!$site) return null;
+    if (!$site || about_junk($site['text'])) return null;
     return ['text' => $site['text'], 'source' => preg_replace('/^www\./', '', (string)parse_url($site['url'], PHP_URL_HOST)), 'url' => $site['url'],
         'at' => date('Y-m-d', (int)$site['at']), 'quote' => true, 'fromPub' => false, 'edited' => false];
 }
@@ -105,8 +105,16 @@ function about_trim(string $s): ?string
     return mb_strlen($s) < 45 ? null : $s;
 }
 
+/** Booking-site boilerplate, old "opening soon" news and words run together: also checked when showing what was read before. */
+function about_junk(string $s): bool
+{
+    return preg_match('/best (rate|price)s?\b.{0,12}guarantee|official (web)?site|secure online booking|detailed information about|\bopening (soon|on\b|(in )?' . PAGE_MON . '\b)|find the best offers/iu', $s)
+        || preg_match('/(?<!\bMc)(?<!\bMac)(?<!\bDe)(?<=\p{Ll}{3})\p{Lu}\p{Ll}{2}/u', $s);
+}
+
 function about_good(string $s, string $title, string $name): bool
 {
+    if (about_junk($s)) return false;
     if (preg_match('/casino|betting|slot ?(s|machine|game)|gambl|poker|jackpot|viagra|cialis|porn|escort|crypto|forex|payday|loan|togel|judi|essay|\bseo\b|domain|for sale|lorem ipsum|wordpress|joomla|drupal|wix\b|squarespace|web ?site (is|was|coming)|under construction|coming soon|just another|default|javascript|cookie|404|not found|hosted|hosting|web ?design|permanently closed|closed down|https?:|www\.|\{|\}|<|>|@/iu', "$s $title")) return false;
     // English: enough of the small words, and next to nothing from other alphabets.
     $words = preg_split('/[^\p{L}\']+/u', mb_strtolower($s), -1, PREG_SPLIT_NO_EMPTY);
