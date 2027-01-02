@@ -1,19 +1,166 @@
-// Area names for pages outside Craic Track (the price league, crawls). Home areas here; the rest of the
-// world comes from public/track/countries.json.
+// The areas pubs are sorted into: Irish counties, the UK's main cities (and the rest of England, Scotland and
+// Wales), then other countries, with states for the US and provinces for Canada. A pub's own `region` (Munster,
+// North West England...) stays as it was for currencies and the passport; this works out the finer area from it.
+// public/track/places.json says which county or province each pub is in, worked out from its spot on the map.
 import { loadCountries } from '/js/currency.js';
+import { esc } from '/js/common.js';
 
-export const HOME_AREAS = {
-  manchester: 'Greater Manchester', antrim: 'Co. Antrim', ni: 'Rest of Northern Ireland', dublin: 'Dublin',
-  leinster: 'Leinster (outside Dublin)', munster: 'Munster', connacht: 'Connacht', ulster: 'Donegal, Cavan & Monaghan',
-  london: 'London', northwest: 'North West England', yorkshire: 'Yorkshire', northeast: 'North East England',
-  westmids: 'West Midlands', eastmids: 'East Midlands', east: 'East of England', southeast: 'South East England',
-  southwest: 'South West England', wales: 'Wales', scotland: 'Scotland',
+// Same cities and distances as the gig search (GIG_CITIES in app/places.php): name => [lat, lon, km, a region that's all in it].
+const CITIES = {
+  Aberdeen: [57.1497, -2.0943, 15], Belfast: [54.5973, -5.9301, 14], Birmingham: [52.4862, -1.8904, 15], Brighton: [50.8225, -0.1372, 10],
+  Bristol: [51.4545, -2.5879, 13], Cardiff: [51.4816, -3.1791, 12], Coventry: [52.4068, -1.5197, 10], Derry: [54.9966, -7.3086, 12],
+  Edinburgh: [55.9533, -3.1883, 14], Glasgow: [55.8642, -4.2518, 16], Leeds: [53.8008, -1.5491, 11], Leicester: [52.6369, -1.1398, 12],
+  Liverpool: [53.4084, -2.9916, 14], London: [51.5074, -0.1278, 26, 'london'], Manchester: [53.4808, -2.2426, 16, 'manchester'], Newcastle: [54.9783, -1.6178, 11],
+  Nottingham: [52.9548, -1.1581, 12], Sheffield: [53.3811, -1.4701, 12], Southampton: [50.9097, -1.4044, 11], Swansea: [51.6214, -3.9436, 13],
 };
-let names = null;
-/** Loads area names once; returns key => name. */
-export async function loadAreaNames() {
-  if (names) return names;
-  names = { ...HOME_AREAS };
-  for (const c of await loadCountries()) names[c.key] = c.country ? `${c.label}, ${c.country === 'United States' ? 'USA' : c.country}` : c.label;
-  return names;
+const REPUBLIC = ['dublin', 'leinster', 'munster', 'connacht', 'ulster'];
+const NORTH = ['antrim', 'ni'];
+const ENGLAND = ['manchester', 'london', 'northwest', 'yorkshire', 'northeast', 'westmids', 'eastmids', 'east', 'southeast', 'southwest'];
+const NATION = { ...Object.fromEntries(ENGLAND.map((r) => [r, 'England'])), scotland: 'Scotland', wales: 'Wales' };
+const ONE_COUNTY = { dublin: 'Dublin', antrim: 'Antrim' };
+const SPLIT = { 'w-ca': 'Canada' }; // countries on the list as one region, split up here
+const SHORT = { 'United States': 'USA' };
+// Other things people might type.
+const ALSO = { 'n:United States': 'us america states', 'c:uk': 'united kingdom great britain', 'c:ireland': 'eire', 'city-derry': 'londonderry', 'co-derry': 'londonderry', 'city-brighton': 'hove',
+  'city-newcastle': 'newcastle upon tyne tyneside gateshead', 'city-liverpool': 'merseyside wirral', 'city-manchester': 'greater manchester salford', 'city-birmingham': 'west midlands' };
+// Areas that were in links before (the price league's ?area=).
+const WAS = { manchester: 'city-manchester', london: 'city-london', dublin: 'co-dublin', antrim: 'co-antrim' };
+
+const km = (a, b) => Math.hypot((a.lat - b.lat) * 111.32, (a.lon - b.lon) * 111.32 * Math.cos(a.lat * Math.PI / 180));
+const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const slug = (s) => plain(s).replace(/ /g, '-');
+
+/**
+ * Sorts the pubs into areas. Gives { list, get(key), has(pub, key), of(pub), label(key) }:
+ * list = every area with pubs in it, [{ key, label, group, n, lat, lon, find, parent }]; of(pub) = the one area it's best known by.
+ */
+export async function loadAreas(pubs) {
+  const [places, countries] = await Promise.all([fetch('/track/places.json').then((r) => r.json()).catch(() => ({})), loadCountries()]);
+  const abroad = new Map(countries.map((c) => [c.key, c]));
+  const known = {}; // region => pub id => county or province
+  for (const [r, by] of Object.entries(places)) { known[r] = new Map(); for (const [name, ids] of Object.entries(by)) for (const id of ids) known[r].set(id, name); }
+  const spots = {};
+  for (const p of pubs) { const c = known[p.region]?.get(p.id); if (c) (spots[p.region] ||= []).push([p, c]); }
+  /** The county or province. Pubs added since the list was made go with the nearest pub we know. */
+  const within = (p) => {
+    if (ONE_COUNTY[p.region]) return ONE_COUNTY[p.region];
+    const c = known[p.region]?.get(p.id);
+    if (c || !spots[p.region]) return c || null;
+    let best = null, d = Infinity;
+    for (const [q, name] of spots[p.region]) { const x = km(p, q); if (x < d) { d = x; best = name; } }
+    return best;
+  };
+
+  const all = new Map();
+  const add = (key, label, group, p, parent = null) => {
+    const a = all.get(key) || all.set(key, { key, label, group, parent, n: 0, lat: 0, lon: 0 }).get(key);
+    a.n++; a.lat += p.lat; a.lon += p.lon;
+    return key;
+  };
+  const inside = new Map(); // pub id => area keys, the one it's best known by first
+  const sort = (p) => {
+    const irish = REPUBLIC.includes(p.region), north = NORTH.includes(p.region), nation = NATION[p.region];
+    const out = [];
+    if (irish || north) { const c = within(p); if (c) out.push([`co-${slug(c)}`, `Co. ${c}`, 'county']); }
+    if (north || nation) for (const [c, [lat, lon, r, reg]] of Object.entries(CITIES)) if (p.region === reg || km({ lat, lon }, p) <= r) out.push([`city-${slug(c)}`, c, 'city']);
+    if (nation && !out.length) out.push([`rest-${slug(nation)}`, `Everywhere else in ${nation}`, 'rest']);
+    if (irish || north) out.push(['c:ireland', 'All of Ireland', 'whole']);
+    if (north) out.push(['c:ni', 'Northern Ireland', 'whole']);
+    if (nation) out.push([`c:${slug(nation)}`, `All of ${nation}`, 'whole']);
+    if (north || nation) out.push(['c:uk', 'All of the UK', 'whole']);
+    const a = abroad.get(p.region);
+    if (a) {
+      const country = a.country || SPLIT[p.region];
+      const part = a.country ? a.label : country && within(p);
+      if (country) {
+        if (part) out.push([a.country ? a.key : `${a.key}-${slug(part)}`, part, 'part', `n:${country}`]);
+        out.push([`n:${country}`, SHORT[country] || country, 'country']);
+      } else out.push([a.key, a.label, 'country']);
+    }
+    return out;
+  };
+  const keysOf = (p) => { if (!inside.has(p.id)) inside.set(p.id, sort(p).map((x) => x[0])); return inside.get(p.id); };
+  for (const p of pubs) inside.set(p.id, sort(p).map(([key, label, group, parent]) => add(key, label, group, p, parent)));
+  for (const a of all.values()) {
+    a.lat /= a.n; a.lon /= a.n;
+    a.full = a.parent ? `${a.label}, ${all.get(a.parent)?.label || ''}` : a.label;
+    a.find = plain(`${a.full} ${ALSO[a.key] || ''}${a.group === 'county' ? ' county' : ''}`);
+  }
+  const order = ['whole', 'county', 'city', 'rest', 'country', 'part'];
+  const wholes = ['c:ireland', 'c:ni', 'c:uk', 'c:england', 'c:scotland', 'c:wales'];
+  const list = [...all.values()].sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group)
+    || (a.group === 'whole' ? wholes.indexOf(a.key) - wholes.indexOf(b.key) : a.group === 'country' ? b.n - a.n : 0) || a.label.localeCompare(b.label));
+  return {
+    list, total: pubs.length,
+    get: (key) => all.get(WAS[key] || key),
+    has: (p, key) => key === 'all' || keysOf(p).includes(key),
+    of: (p) => keysOf(p)[0] || '',
+    label: (key) => (key === 'all' ? 'Everywhere' : all.get(key)?.full || key),
+  };
+}
+
+/* ---------- the picker ---------- */
+/** The button that shows which area is picked. */
+export const areaButton = (areas, key, attrs = '') =>
+  `<button type="button" class="area-btn${key === 'all' ? '' : ' on'}" ${attrs} aria-haspopup="dialog" aria-label="Area: ${esc(areas.label(key))}"><span>${esc(key === 'all' ? 'Everywhere' : areas.get(key)?.label || key)}</span></button>`;
+
+const NEAR_KM = 120;
+/** Opens the list of areas. here = { lat, lon } or null; locate() asks the phone where it is and resolves to the same. Resolves to a key, or null. */
+export function pickArea(areas, { current = 'all', here = null, locate = null } = {}) {
+  return new Promise((done) => {
+    const d = document.createElement('dialog');
+    d.className = 'dlg area-dlg';
+    d.setAttribute('aria-label', 'Pick an area');
+    d.innerHTML = `<div class="area-top"><div class="area-head"><h3>Pick an area</h3><button type="button" class="linkish" data-close>Close</button></div>
+      <input type="search" placeholder="Type a county, city or country" aria-label="Search areas" autocomplete="off"></div><div class="area-list"></div>`;
+    document.body.append(d);
+    const box = d.querySelector('.area-list'), q = d.querySelector('input');
+    let open = null; // the country whose states are showing
+    let picked = null;
+    const row = (a, label = a.label) => `<button type="button" class="area-row${a.key === current ? ' on' : ''}" data-area="${esc(a.key)}"${a.key === current ? ' aria-current="true"' : ''}><span>${esc(label)}</span><i>${a.n.toLocaleString('en-GB')}</i></button>`;
+    const group = (title, rows) => (rows.length ? `<h4>${title}</h4><div class="area-rows">${rows.join('')}</div>` : '');
+    const g = (...names) => areas.list.filter((a) => names.includes(a.group));
+    const total = { key: 'all', label: 'Everywhere', n: areas.total };
+    const draw = () => {
+      const words = plain(q.value).split(' ').filter((w) => w && w !== 'co');
+      if (words.length) {
+        // Every word has to start a word of the area's name. Names that start with what you typed come first.
+        const hits = areas.list.filter((a) => words.every((w) => ` ${a.find}`.includes(` ${w}`)));
+        const starts = (a) => (plain(a.label).replace(/^(co|all of) /, '').startsWith(words.join(' ')) ? 0 : 1);
+        hits.sort((a, b) => starts(a) - starts(b));
+        box.innerHTML = hits.length ? `<div class="area-rows">${hits.slice(0, 40).map((a) => row(a, a.full)).join('')}</div>` : '<p class="muted area-none">No area with pubs matches that. To find a town or street, use the pub search.</p>';
+        return;
+      }
+      if (open) {
+        const c = areas.get(open);
+        box.innerHTML = `<button type="button" class="linkish area-back" data-back>← All areas</button><div class="area-rows">${row(c, `All of ${c.key === 'n:United States' ? 'the USA' : c.label}`)}${g('part').filter((a) => a.parent === open).map((a) => row(a)).join('')}</div>`;
+        return;
+      }
+      const near = here ? g('county', 'city', 'part').map((a) => [a, Math.hypot((a.lat - here.lat) * 111.32, (a.lon - here.lon) * 111.32 * Math.cos(here.lat * Math.PI / 180))])
+        .filter(([, x]) => x < NEAR_KM).sort((a, b) => a[1] - b[1]).slice(0, 4).map(([a]) => row(a)) : [];
+      const kids = new Set(g('part').map((a) => a.parent));
+      box.innerHTML = `<div class="area-rows">${row(total)}</div>
+        ${near.length ? group('Nearest you', near) : !here && locate ? '<button type="button" class="btn small area-near" data-near>Show my nearest areas</button>' : ''}
+        ${group('Ireland', [...areas.list.filter((a) => ['c:ireland', 'c:ni'].includes(a.key)), ...g('county')].map((a) => row(a)))}
+        ${group('UK cities', [...g('city'), ...g('rest')].map((a) => row(a)))}
+        ${group('UK, by country', areas.list.filter((a) => a.group === 'whole' && !['c:ireland', 'c:ni'].includes(a.key)).map((a) => row(a)))}
+        ${group('Rest of the world', g('country').map((a) => (kids.has(a.key) ? `<button type="button" class="area-row more" data-open="${esc(a.key)}"><span>${esc(a.label)} <small>pick a ${a.label === 'Canada' ? 'province' : 'state'}</small></span><i>${a.n.toLocaleString('en-GB')}</i></button>` : row(a))))}`;
+    };
+    d.addEventListener('click', async (e) => {
+      if (e.target === d || e.target.closest('[data-close]')) return d.close();
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.area) { picked = b.dataset.area; return d.close(); }
+      if (b.dataset.open) { open = b.dataset.open; draw(); box.scrollTop = 0; }
+      if (b.hasAttribute('data-back')) { open = null; draw(); }
+      if (b.hasAttribute('data-near')) { b.disabled = true; b.textContent = 'Finding you…'; here = await locate().catch(() => null); if (!here) locate = null; draw(); }
+    });
+    q.addEventListener('input', draw);
+    q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const first = q.value.trim() && box.querySelector('[data-area]'); if (first) { picked = first.dataset.area; d.close(); } } });
+    d.addEventListener('close', () => { d.remove(); done(picked); });
+    draw();
+    d.showModal();
+    // On a phone the keyboard would hide the list, so only computers start in the box.
+    if (matchMedia('(pointer: coarse)').matches) d.querySelector('[data-close]').focus(); else q.focus();
+  });
 }
