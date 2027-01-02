@@ -1,5 +1,6 @@
 // Friends: your add-me link, requests, your friends, and what they've been up to.
 import { api, me, esc, avatarHtml, showMsg } from '/js/common.js';
+import { wireQrButton, rememberInvite, forgetInvite } from '/js/friend-qr.js';
 
 const $ = (id) => document.getElementById(id);
 const gate = $('gate');
@@ -30,9 +31,11 @@ async function draw() {
 
     <section class="card pp-block">
       <h2>Add a friend</h2>
-      <p>Send your link to people you know. Opening it sends you a request, and nobody is your friend until you say yes.</p>
+      <p>With them now? Show your QR code and they can scan it with their phone's camera.</p>
+      <button class="btn green" type="button" id="fr-qr">Show my QR code</button>
+      <p style="margin-top:16px">Or send your link to people you know. Opening it sends you a request, and nobody is your friend until you say yes.</p>
       <div class="fr-link"><input id="fr-link" readonly value="${esc(d.link)}" aria-label="Your friend link"><button class="btn small" id="fr-copy">Copy</button></div>
-      <p class="small muted" style="margin:6px 0 0">Shared it somewhere you shouldn't have? <button class="linkish" id="fr-reset">Get a new link</button> and the old one stops working.</p>
+      <p class="small muted" style="margin:6px 0 0">Shared it somewhere you shouldn't have? <button class="linkish" id="fr-reset">Get a new link</button> and the old link and QR code stop working.</p>
       ${me_ && !me_.verified ? '<p class="small muted">Confirm your email address to send friend requests.</p>' : `<form id="fr-email" class="fr-link" novalidate><input type="email" name="email" placeholder="Or their email address" aria-label="Their email address" required><button class="btn green small">Send request</button></form>`}
       <p id="fr-msg" class="msg hidden"></p>
       ${d.outgoing.length ? `<p class="muted small">Waiting for: ${d.outgoing.map((f) => `${esc(f.name)} <button class="linkish" data-remove="${f.id}">cancel</button>`).join(', ')}</p>` : ''}
@@ -57,11 +60,12 @@ async function draw() {
   gate.classList.add('hidden');
   dash.classList.remove('hidden');
 
+  wireQrButton($('fr-qr'), () => me_);
   $('fr-copy').onclick = async () => {
     try { await navigator.clipboard.writeText(d.link); $('fr-copy').textContent = 'Copied'; } catch { $('fr-link').select(); }
   };
   $('fr-reset').onclick = async () => {
-    if (!confirm('Get a new friend link? Your old link will stop working. Friends you already have stay your friends.')) return;
+    if (!confirm('Get a new friend link? Your old link and QR code will stop working. Friends you already have stay your friends.')) return;
     try { await api('friends/reset-link', { method: 'POST' }); await draw(); } catch (err) { alert(err.message); }
   };
   if ($('fr-email')) $('fr-email').onsubmit = async (e) => {
@@ -98,18 +102,21 @@ dash.addEventListener('click', async (e) => {
 async function offer() {
   let w;
   try { w = await api('friends/code/' + encodeURIComponent(addCode)); } catch (err) {
+    if (err.status === 404) forgetInvite();
     return `<section class="card pp-block"><p class="msg err">${esc(err.message)}</p></section>`;
   }
+  if (w.self || w.friends) forgetInvite();
   if (w.self) return '<section class="card pp-block"><p>This is your own friend link. Send it to your friends.</p></section>';
   if (w.friends) return `<section class="card pp-block"><p>You and ${esc(w.user.name)} are already friends. <a href="/passport/?u=${w.user.id}">See their passport</a>.</p></section>`;
   return `<section class="card pp-block fr-offer">${avatarHtml(w.user, 'lg')}<div><h2>Be friends with ${esc(w.user.name)}?</h2>
     <p class="muted">You'll see each other's pub passports, the pubs you've been to lately and the gigs you're going to. ${esc(w.user.name)} has to say yes too. Only do this if you know them.</p>
-    <button class="btn green" id="fr-yes">Yes, add ${esc(w.user.name)}</button> <a class="btn ghost" href="/friends/">Not now</a><p id="fr-offer-msg" class="msg hidden"></p></div></section>`;
+    ${me_.verified ? `<button class="btn green" id="fr-yes">Yes, add ${esc(w.user.name)}</button>` : `<p><b>Confirm your email first.</b> Tap the link we emailed you, then come back to <a href="/account/">your account</a> to finish adding ${esc(w.user.name)}.</p>`} <a class="btn ghost" id="fr-no" href="/friends/">Not now</a><p id="fr-offer-msg" class="msg hidden"></p></div></section>`;
 }
 
 (async () => {
   const u = await me();
   me_ = u;
+  if (addCode && !u?.verified) rememberInvite(addCode); // they may have to sign up and confirm their email first
   if (!u) {
     const next = '/friends/' + (addCode ? '?add=' + encodeURIComponent(addCode) : '');
     gate.innerHTML = `<div class="card"><h1>Friends</h1><p>${addCode ? 'Someone wants to be your friend on Craic Track. Sign in or make an account to say yes.' : 'See where your friends have been, the gigs they\'re going to and their pub passports.'}</p>
@@ -119,9 +126,11 @@ async function offer() {
   try {
     if (addCode) {
       gate.innerHTML = await offer();
+      $('fr-no')?.addEventListener('click', forgetInvite);
       $('fr-yes')?.addEventListener('click', async () => {
         try {
           const r = await api('friends', { method: 'POST', body: { code: addCode } });
+          forgetInvite();
           history.replaceState(null, '', '/friends/');
           gate.innerHTML = '';
           await draw();
