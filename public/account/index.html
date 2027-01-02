@@ -122,6 +122,7 @@
     <!-- ===== signed in: profile ===== -->
     <div class="account-wrap hidden" id="v-profile">
       <div class="msg hidden" id="p-notice" role="status"></div>
+      <div class="card hidden" id="p-invite"><b>You opened a friend's link</b><p class="small" style="margin:4px 0 10px">Finish adding them on Craic Track.</p><a class="btn green small" id="p-invite-go" href="/friends/">See who it is</a></div>
       <div class="card admin-card hidden" id="p-admin"></div>
 
       <section class="card dash" id="d-going"><h2><svg class="i" aria-hidden="true"><use href="/img/icons.svg#music"/></svg>Gigs you're going to</h2><p class="muted small">Loading…</p></section>
@@ -148,6 +149,7 @@
           <a class="btn green" href="/track/">Open Craic Track</a>
           <a class="btn" href="/passport/">Pub passport</a>
           <a class="btn" href="/friends/">Friends</a>
+          <button class="btn" id="b-qr" type="button">My QR code</button>
           <button class="btn ghost" id="b-signout" type="button">Sign out</button>
         </div>
       </section>

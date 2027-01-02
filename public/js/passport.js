@@ -1,5 +1,6 @@
 // The pub passport: stamps for Irish pubs and countries, gigs, and badges. Yours, or a friend's (?u=id).
 import { api, me, esc, avatarHtml } from '/js/common.js';
+import { wireQrButton } from '/js/friend-qr.js';
 
 const $ = (id) => document.getElementById(id);
 const gate = $('gate');
@@ -33,6 +34,7 @@ function render(d) {
         <div class="eyebrow">Pub passport</div>
         <h1>${name} passport</h1>
         <p class="muted">On Craic Track since ${esc(monthYear(new Date(d.user.since * 1000).toISOString().slice(0, 10)))}${d.mine ? ' · <a href="/friends/">Friends</a>' : ''}</p>
+        ${d.mine ? '<button class="btn small" type="button" id="pp-qr">My QR code</button>' : ''}
       </div>
     </section>
 
@@ -76,6 +78,7 @@ function render(d) {
         <div class="muted small">${esc([p.town, p.country].filter(Boolean).join(', '))}${p.visits > 1 ? ` · ${p.visits} visits` : ''}</div></div></li>`).join('')}</ul>`
         : `<p class="muted">${d.mine ? 'No stamps yet. Tap "I\'ve been here" on a pub in <a href="/track/">Craic Track</a>.' : 'No stamps yet.'}</p>`}
     </section>`;
+  if ($('pp-qr')) wireQrButton($('pp-qr'), () => d.user);
   gate.classList.add('hidden');
   dash.classList.remove('hidden');
   document.title = `${d.mine ? 'Your' : d.user.name + "'s"} pub passport · Craic Online`;

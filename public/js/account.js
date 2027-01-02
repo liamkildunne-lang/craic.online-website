@@ -1,6 +1,7 @@
 // Account page: sign in, create account, password reset, and the signed-in profile
 // (picture, details, pub claims, security, delete).
 import { api, me, esc, showMsg, avatarHtml, AREAS, areaLabel } from '/js/common.js';
+import { wireQrButton, pendingInvite } from '/js/friend-qr.js';
 import { loadPubList } from '/js/pubs.js';
 import { paintDialog, savePicture, canPaint } from '/js/profile-pic.js';
 
@@ -237,7 +238,12 @@ function showProfile(u, note) {
   if (note) showMsg(n, note, true);
   else if (!u.verified) showMsg(n, `Confirm your email to rate pubs: check ${u.email} for a link from noreply@craic.online.`);
   else n.classList.add('hidden');
+  // They opened someone's friend link or QR code before they had an account: take them back to it.
+  const invite = u.verified && pendingInvite();
+  $('p-invite').classList.toggle('hidden', !invite);
+  if (invite) $('p-invite-go').href = invite;
 }
+wireQrButton($('b-qr'), () => user);
 
 // The dashboard: gigs you're going to, and your favourite bands with their next dates.
 const PAINT = new Set(['trad', 'ballads', 'folkpop', 'rock', 'punk', 'country', 'show', 'alt', 'session', 'music', 'dj']);
