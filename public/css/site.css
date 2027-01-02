@@ -1004,3 +1004,6 @@ input, textarea, select { background-color: #fffefb; border-color: #cfc3ab; }
 
 /* the sharp map behind the pins */
 .leaflet-gl-layer, .leaflet-gl-layer .maplibregl-canvas-container, .leaflet-gl-layer canvas { position: absolute; }
+.ar-row { flex-wrap: wrap; }
+.ar-row input { flex-basis: 100%; }
+@media (min-width: 560px) { .ar-row input { flex-basis: 200px; } }

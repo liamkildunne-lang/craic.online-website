@@ -1120,6 +1120,7 @@ function pages_api(array $u, string $method, string $do): void
             $list['acts'][] = ['name' => $name, 'style' => $style];
             tours_save_acts($list['acts']);
             audit('gigs-act-added', $u, $name, ['style' => $style]);
+            act_request_added($name);
             touch(tours_dir() . '/tours.refresh');
         }
         pages_change(function (array &$all) use ($name, $url, $gigs, $skip, $fix, $years) {

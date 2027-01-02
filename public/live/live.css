@@ -26,3 +26,12 @@
   .live-tabs .i { width: 20px; height: 20px; }
 }
 .live .pub-thumb { width: 84px; height: 84px; background: var(--white); }
+
+/* asking for an artist who isn't on the site */
+.ask { margin: 24px 0; padding: 16px; border: 1.5px solid #d9c9a8; border-radius: 12px; background: var(--white); max-width: 560px; }
+.ask h3 { margin: 0 0 4px; }
+.ask p { margin: 0 0 10px; }
+.ask label { display: block; font-weight: 600; margin: 0 0 4px; }
+.ask input { width: 100%; margin: 0 0 12px; }
+.ask [role=status] { margin: 10px 0 0; font-weight: 600; }
+.ask [role=status]:empty { display: none; }

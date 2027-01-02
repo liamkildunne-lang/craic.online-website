@@ -183,6 +183,37 @@ $('b-table').addEventListener('click', async (e) => {
   } catch (err) { showMsg($('b-msg'), err.message); }
 });
 
+// Artists people asked for on Craic Live.
+async function loadRequests() {
+  const box = $('ar-list'), say = document.querySelector('#requests .msg');
+  let d;
+  try { d = await api('act-requests'); } catch { $('requests').classList.add('hidden'); return; }
+  const styles = `<option value="">Style…</option>${Object.entries(bands?.styles || {}).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}`;
+  box.innerHTML = d.requests.length ? d.requests.map((r) => `<div class="ts-pub"><form class="ts-row ar-row" data-id="${r.id}">
+      <input name="name" maxlength="80" value="${esc(r.name)}" aria-label="Name">
+      <select name="style" aria-label="Style for ${esc(r.name)}">${styles}</select>
+      <button class="btn green small" type="submit">Add</button><button class="btn small" type="button" data-no>No</button></form>
+      <p class="small muted">${r.n > 1 ? `Asked for ${r.n} times. ` : ''}<a href="https://www.google.com/search?q=${encodeURIComponent(`${r.name} irish music`)}" target="_blank" rel="noopener">Search for them</a>${/^https?:\/\//.test(r.link || '') ? ` · <a href="${esc(r.link)}" target="_blank" rel="noopener nofollow">The link they gave</a>` : ''}</p></div>`).join('') : '<p>None waiting for you.</p>';
+  const act = async (form, path, body, done) => {
+    for (const b of form.querySelectorAll('button')) b.disabled = true;
+    try {
+      const r = await api(path, { method: 'POST', body });
+      showMsg(say, r.already ? `${body.name} is on the list already, so that request is closed.` : done, true);
+      await Promise.all([loadRequests(), loadBands()]);
+    } catch (err) { showMsg(say, err.message); for (const b of form.querySelectorAll('button')) b.disabled = false; }
+  };
+  for (const form of box.querySelectorAll('form')) {
+    const id = +form.dataset.id;
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const name = form.elements.name.value.trim(), style = form.elements.style.value;
+      if (!style) return showMsg(say, `Pick a style for ${name} first.`);
+      act(form, 'tours/acts/add', { name, style, request: id }, `${name} added. They're on the Artists page now, and we look for their gigs within about 10 minutes.`);
+    };
+    form.querySelector('[data-no]').onclick = () => act(form, 'act-requests/no', { id }, 'Turned down.');
+  }
+}
+
 // Look up: the matching artists on each ticket site, so you can pick the right one (or see it isn't there).
 $('b-lookup').addEventListener('click', async () => {
   const name = $('b-name').value.trim();
@@ -457,7 +488,7 @@ $('tp-fixes').addEventListener('click', async (e) => {
 });
 
 loadPages();
-loadBands();
+loadBands().then(loadRequests);
 loadFixes();
 
 /* ---------- trad sessions found on pubs' websites ---------- */

@@ -13,6 +13,7 @@ require __DIR__ . '/../../app/social.php';
 require __DIR__ . '/../../app/extras.php';
 require __DIR__ . '/../../app/about.php';
 require __DIR__ . '/../../app/music.php';
+require __DIR__ . '/../../app/act_requests.php';
 require __DIR__ . '/../../app/news.php';
 require __DIR__ . '/../../app/sites.php';
 require __DIR__ . '/../../app/admin_pubs.php';
@@ -1168,6 +1169,8 @@ try {
             follows_api($method);
         case 'follow-stop':
             follow_stop($method);
+        case 'act-requests':
+            act_requests_api($method, $parts[1] ?? '');
         case 'session-finds':
             session_finds_api($method);
 
@@ -1249,6 +1252,10 @@ try {
                 if ($act === 'add') {
                     if (mb_strlen($name) < 2 || mb_strlen($name) > 80) fail('Type the band\'s name.');
                     if (!isset($list['styles'][$style])) fail('Pick a style.');
+                    if (($i = $find($name)) !== null && !empty($b['request'])) { // asked for under a name that was spelt wrong
+                        act_request_added($list['acts'][$i]['name'], (int)$b['request']);
+                        out(['ok' => true, 'already' => true]);
+                    }
                     if ($find($name) !== null) fail("$name is already on the list.");
                     $new = ['name' => $name, 'style' => $style];
                     foreach (['tm' => 'ticketmaster', 'skiddle' => 'skiddle'] as $k => $src) {
@@ -1261,6 +1268,7 @@ try {
                     $list['acts'][] = $new;
                     tours_save_acts($list['acts']);
                     audit('gigs-act-added', $u, $name, ['style' => $style] + array_intersect_key($new, ['tm' => 1, 'skiddle' => 1]));
+                    act_request_added($name, (int)($b['request'] ?? 0));
                     touch(tours_dir() . '/tours.refresh');
                     out(['ok' => true]);
                 }

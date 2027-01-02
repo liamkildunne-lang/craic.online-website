@@ -582,6 +582,19 @@ function migrate(PDO $pdo): void
               at     INTEGER NOT NULL
             );
         "),
+        // artists people asked us to add: new, added or no. key is the name as tours_norm() gives it
+        24 => fn() => $pdo->exec("
+            CREATE TABLE IF NOT EXISTS act_requests (
+              id      INTEGER PRIMARY KEY AUTOINCREMENT,
+              key     TEXT NOT NULL,
+              name    TEXT NOT NULL,
+              link    TEXT,
+              user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+              status  TEXT NOT NULL,
+              at      INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS act_requests_key ON act_requests(key);
+        "),
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;
