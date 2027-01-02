@@ -531,6 +531,22 @@ function migrate(PDO $pdo): void
               at     INTEGER NOT NULL
             );
         "),
+        20 => fn() => $pdo->exec("
+            -- where someone wants emails about the bands they favourite (also the start for the next one); act_follows.place 'none' is no emails
+            CREATE TABLE IF NOT EXISTS follow_area (
+              user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+              place   TEXT NOT NULL
+            );
+            -- does the pub serve food? by_pub 1 when the pub itself said so
+            CREATE TABLE IF NOT EXISTS pub_food (
+              pub_id  TEXT PRIMARY KEY,
+              serves  INTEGER NOT NULL,
+              note    TEXT,
+              by_pub  INTEGER NOT NULL DEFAULT 0,
+              user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+              at      INTEGER NOT NULL
+            );
+        "),
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;

@@ -947,6 +947,7 @@ try {
 
             if ($sub === 'flag' && $method === 'POST') out(flag_pub(need_user(true), $pid, body()));
             if ($sub === 'sports' && $method === 'POST') out(set_sport(need_user(true), $pid, body()));
+            if ($sub === 'food' && $method === 'POST') out(set_food(need_user(true), $pid, body()));
             if ($sub === 'regulars' && $method === 'POST') out(add_regular(need_user(true), $pid, body()));
 
             if ($sub === 'visits' && $method === 'POST') {
@@ -1112,6 +1113,7 @@ try {
             $rows = q(EVENT_SELECT . " WHERE e.kind IN ($marks) AND e.day >= ? AND e.day <= ? ORDER BY e.day, e.time IS NULL, e.time, e.id LIMIT 400", [date('Y-m-d'), date('Y-m-d', strtotime('+90 days'))])->fetchAll();
             $weekly = array_merge(...array_map(fn($k) => all_regulars($k), MUSIC_KINDS));
             out(tours_public() + ['pubs' => array_map(fn($e) => $with(event_out($e, $uid)), $rows), 'weekly' => array_map($with, $weekly),
+                'acts' => acts_public(), 'area' => $uid ? (q('SELECT place FROM follow_area WHERE user_id = ?', [$uid])->fetchColumn() ?: null) : null,
                 'follows' => $uid ? q('SELECT act, place FROM act_follows WHERE user_id = ?', [$uid])->fetchAll(PDO::FETCH_KEY_PAIR) ?: (object)[] : (object)[]]);
         case 'follows':
             follows_api($method);
@@ -1176,7 +1178,7 @@ try {
                             'name' => $a['name'], 'style' => $a['style'], 'gigs' => $gigs[$a['name']] ?? 0,
                             'ticketmaster' => $on('ticketmaster', $a), 'skiddle' => $on('skiddle', $a),
                             'pinned' => !empty($a['tm']) || !empty($a['skiddle']),
-                        ], $list['acts']),
+                        ] + act_info($a['name']), $list['acts']),
                     ]);
                 }
                 if ($method !== 'POST') fail('Use POST.', 405);
@@ -1217,6 +1219,7 @@ try {
                     audit('gigs-act-removed', $u, $gone);
                     out(['ok' => true]);
                 }
+                if ($act === 'about') out(act_info_save($u, $list['acts'][$i]['name'], $b));
                 if ($act === 'style') {
                     if (!isset($list['styles'][$style])) fail('Pick a style.');
                     $was = $list['acts'][$i]['style'];
@@ -1505,6 +1508,7 @@ try {
                     'rank' => $rank, 'rankOf' => count($scores),
                     'areaAvg' => $scores ? (int)round(array_sum($scores) / count($scores)) : null,
                 ] : null,
+                'food' => pub_food($pid),
                 'last30' => [
                     'views' => array_sum(array_column($days, 'n')), 'viewsBefore' => $prevViews,
                     'ratings' => $count('SELECT COUNT(*) FROM ratings WHERE pub_id = ? AND at >= ?', [$pid, $since30]),

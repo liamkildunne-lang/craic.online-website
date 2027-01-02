@@ -198,8 +198,8 @@ ul.suggest { padding: 0; }
 
 /* Live music: "Irish acts on tour" / "In the pubs" switch and tour cards */
 .seg { display: flex; background: var(--cream-2); border-radius: 12px; padding: 3px; gap: 3px; }
-.seg button { flex: 1; border: 0; background: none; padding: 9px 8px; border-radius: 9px; font: inherit; font-weight: 700; color: var(--muted); cursor: pointer; }
-.seg button[aria-selected="true"] { background: var(--white); color: var(--green); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.seg button, .seg a { flex: 1; border: 0; background: none; padding: 9px 8px; border-radius: 9px; font: inherit; font-weight: 700; color: var(--muted); cursor: pointer; }
+.seg button[aria-selected="true"], .seg a[aria-current] { background: var(--white); color: var(--green); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 .gigs-page input[type=search] { width: 100%; }
 .gig.tour { align-items: center; }
 .tour-date { flex: none; width: 54px; text-align: center; background: var(--cream-2); border-radius: 10px; padding: 6px 0; display: flex; flex-direction: column; line-height: 1.1; }
@@ -302,3 +302,18 @@ ul.suggest { padding: 0; }
 .fw-row select { flex: 1; min-width: 0; }
 .music .chips.when .chip { padding: 6px 10px; }
 @media (max-width: 420px) { .music .chips.when { gap: 5px; } .music .chips.when .chip { font-size: .8rem; padding: 6px 9px; } }
+
+/* musicians and favourites */
+.m-seg { margin-top: 10px; }
+.m-seg a { flex: 1; text-align: center; text-decoration: none; }
+.heart { font: inherit; font-weight: 700; font-size: .88rem; color: #86301c; background: none; border: 0; cursor: pointer; padding: 6px; display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
+.heart .i { width: 24px; height: 24px; }
+.heart:disabled { opacity: .5; }
+.act-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+.act-top .heart { margin: -6px -6px 0 0; }
+.blurb { margin: 4px 0; line-height: 1.45; }
+.m-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.m-links .heart { border: 1.5px solid #d9c9a8; border-radius: 9px; background: var(--white); padding: 5px 10px; }
+.m-links .heart .i { width: 18px; height: 18px; }
+.follow select { width: 100%; }
+.m-seg a { white-space: nowrap; padding: 9px 4px; font-size: .92rem; }

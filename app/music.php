@@ -36,7 +36,51 @@ function pub_in(string $pid): array
     return [$c, $c === '' ? [] : gig_in(['country' => $c, 'city' => (string)($p['town'] ?? ''), 'venue' => '', 'lat' => (float)$p['lat'], 'lon' => (float)$p['lon']])];
 }
 
-/* ---------- following a band ---------- */
+/* ---------- about each musician ---------- */
+
+/** The blurb and Spotify link for an act: app/act-info.json, or the admin's own words from /setup-gigs/ (data/act-info.json). */
+function act_info(string $name): array
+{
+    static $all = null;
+    if ($all === null) {
+        $read = fn($f) => is_file($f) ? (json_decode((string)file_get_contents($f), true) ?: []) : [];
+        $all = array_replace_recursive($read(__DIR__ . '/act-info.json')['acts'] ?? [], $read(tours_dir() . '/act-info.json'));
+    }
+    return ['blurb' => $all[$name]['blurb'] ?? '', 'spotify' => $all[$name]['spotify'] ?? '', 'late' => !empty($all[$name]['late'])];
+}
+
+/** Every act on the list, with its tour page: for the musicians page. */
+function acts_public(): array
+{
+    $pages = pages_all();
+    $out = [];
+    foreach (tours_acts()['acts'] as $a) {
+        $site = '';
+        foreach ([$pages[$a['name']]['url'] ?? '', $a['site'] ?? ''] as $u) if ($site === '' && preg_match('#^https?://[^\s"<>]+$#', (string)$u)) $site = $u;
+        $out[] = ['name' => $a['name'], 'style' => $a['style'], 'site' => $site] + act_info($a['name']);
+    }
+    return $out;
+}
+
+/** POST /api/tours/acts/about {name, blurb, spotify} (admin). */
+function act_info_save(array $u, string $name, array $b): array
+{
+    $blurb = trim(preg_replace('/\s+/', ' ', (string)($b['blurb'] ?? '')));
+    if (mb_strlen($blurb) > 500) fail('Keep the blurb under 500 characters.');
+    $spotify = trim((string)($b['spotify'] ?? ''));
+    if ($spotify !== '') {
+        if (!preg_match('#^https://open\.spotify\.com/(?:intl-\w+/)?artist/([A-Za-z0-9]{22})\b#', $spotify, $m)) fail('That isn\'t an artist link. In Spotify, open the artist, tap Share, then Copy link.');
+        $spotify = "https://open.spotify.com/artist/$m[1]";
+    }
+    $f = tours_dir() . '/act-info.json';
+    $all = is_file($f) ? (json_decode((string)file_get_contents($f), true) ?: []) : [];
+    $all[$name] = ['blurb' => $blurb, 'spotify' => $spotify];
+    tours_write($f, $all);
+    audit('act-about-changed', $u, $name);
+    return ['ok' => true, 'blurb' => $blurb, 'spotify' => $spotify];
+}
+
+/* ---------- favourite bands, and emails about them ---------- */
 
 /** Does a gig (or its place keys) match where someone wants to hear about? */
 function follow_wants(string $place, array $e): bool
@@ -44,27 +88,41 @@ function follow_wants(string $place, array $e): bool
     return $place === 'all' || $place === $e['country'] || in_array($place, $e['in'] ?? gig_in($e), true);
 }
 
-/** GET /api/follows : bands I follow. POST {act, place} follows (or changes where), {act, stop: true} stops. */
+/**
+ * POST /api/follows {act, place} adds a favourite, or changes where its emails are for ('none': no emails; left out: wherever
+ * they picked for the others). {act, stop: true} takes it off. {area} sets where for all of them, and for the next ones.
+ */
 function follows_api(string $method): void
 {
     $u = need_user();
     $uid = (int)$u['id'];
-    if ($method === 'GET') out(['follows' => q('SELECT act, place FROM act_follows WHERE user_id = ? ORDER BY act', [$uid])->fetchAll()]);
+    $area = fn() => q('SELECT place FROM follow_area WHERE user_id = ?', [$uid])->fetchColumn() ?: null;
+    $all = fn() => ['ok' => true, 'area' => $area(), 'follows' => (object)q('SELECT act, place FROM act_follows WHERE user_id = ? ORDER BY act', [$uid])->fetchAll(PDO::FETCH_KEY_PAIR)];
+    if ($method === 'GET') out($all());
     if ($method !== 'POST') fail('Use POST.', 405);
     $b = body();
     $act = (string)($b['act'] ?? '');
     if (!empty($b['stop'])) {
         q('DELETE FROM act_follows WHERE user_id = ? AND act = ?', [$uid, $act]);
-        out(['ok' => true]);
+        out($all());
     }
-    $u = need_user(true); // emails only go to an address they've confirmed
+    if (rate_limited('follow:' . $uid, 300, 86400)) fail('That\'s a lot for one day. Try again tomorrow.', 429);
+    $place = (string)($b['area'] ?? $b['place'] ?? $area() ?? 'none');
+    if (!in_array($place, ['none', 'all', 'GB', 'IE', ...array_column(gig_places(), 'key')], true)) fail('Pick where you want to hear about.');
+    // Emails only go to an address they've confirmed; a favourite on its own needs no email.
+    if ($place !== 'none' && empty($u['verified_at'])) {
+        if (isset($b['area']) || isset($b['place'])) need_user(true);
+        $place = 'none';
+    }
+    if (isset($b['area'])) {
+        q('INSERT OR REPLACE INTO follow_area (user_id, place) VALUES (?, ?)', [$uid, $place]);
+        q('UPDATE act_follows SET place = ?, told_at = ? WHERE user_id = ? AND place <> ?', [$place, now(), $uid, $place]);
+        out($all());
+    }
     if (!in_array($act, array_column(tours_acts()['acts'], 'name'), true)) fail('That band isn\'t on the list any more.', 404);
-    $place = (string)($b['place'] ?? 'all');
-    if (!in_array($place, ['all', 'GB', 'IE', ...array_column(gig_places(), 'key')], true)) fail('Pick where you want to hear about.');
-    if (rate_limited('follow:' . $uid, 100, 86400)) fail('That\'s a lot for one day. Try again tomorrow.', 429);
     q('INSERT INTO act_follows (user_id, act, place, created_at, told_at) VALUES (?, ?, ?, ?, ?)
        ON CONFLICT(user_id, act) DO UPDATE SET place = excluded.place, told_at = excluded.told_at', [$uid, $act, $place, now(), now()]);
-    out(['ok' => true]);
+    out($all());
 }
 
 function follow_sig(int $uid): string { return substr(hash_hmac('sha256', "follows:$uid", server_secret()), 0, 32); }
@@ -81,15 +139,22 @@ function follow_stop(string $method): never
             . '<link rel="stylesheet" href="/css/site.css"><body><main class="wrap" style="max-width:520px;padding:60px 20px"><div class="card"><h1 style="margin-top:0">' . $h($title) . '</h1><p>' . $h($msg) . '</p>' . $extra
             . '<p class="small muted" style="margin-bottom:0"><a href="/track/?tab=music">See the music page</a></p></div></main></body></html>');
     };
-    if (!$uid || !hash_equals(follow_sig($uid), $sig)) $page('Link not valid', 'That link isn\'t complete. Copy the whole link from the email, or stop following the band on its page.');
+    if (!$uid || !hash_equals(follow_sig($uid), $sig)) $page('Link not valid', 'That link isn\'t complete. Copy the whole link from the email, or turn the emails off in your favourites.');
     if ($method === 'POST') {
-        q('DELETE FROM act_follows WHERE user_id = ?', [$uid]);
-        $page('Stopped', 'You won\'t get any more emails about new gigs. You can follow a band again from its page.');
+        q("UPDATE act_follows SET place = 'none' WHERE user_id = ?", [$uid]);
+        q('DELETE FROM follow_area WHERE user_id = ?', [$uid]);
+        $page('Stopped', 'You won\'t get any more emails about gigs. Your favourites are still saved, and you can turn emails back on there.');
     }
-    $page('Stop gig emails', 'Stop following every band, and get no more emails about their new gigs?', '<form method="post" action="/api/follow-stop?u=' . $uid . '&amp;s=' . $h($sig) . '"><button class="btn green" type="submit">Stop the emails</button></form>');
+    $page('Stop gig emails', 'Get no more emails about your favourite bands? They\'ll stay in your favourites.', '<form method="post" action="/api/follow-stop?u=' . $uid . '&amp;s=' . $h($sig) . '"><button class="btn green" type="submit">Stop the emails</button></form>');
 }
 
-/** After each refresh: notes which gigs are new (data/tour-seen.json), and emails each follower about theirs, once. */
+/** Can you buy a ticket for it now? */
+function gig_on_sale(array $e): bool
+{
+    return str_starts_with((string)($e['url'] ?? ''), 'https://') && !in_array($e['status'] ?? '', ['offsale', 'cancelled', 'postponed'], true);
+}
+
+/** After each refresh: notes which gigs are new, or newly on sale (data/tour-seen.json), and emails people whose favourite it is, once. */
 function follows_tell(callable $log): void
 {
     $file = tours_dir() . '/tour-seen.json';
@@ -97,18 +162,24 @@ function follows_tell(callable $log): void
     $seen = $first ? [] : (json_decode((string)file_get_contents($file), true) ?: []);
     $now = now();
     $events = tours_public()['events'];
-    foreach ($events as $e) $seen[gig_link_key($e)] ??= $first ? 0 : $now;
+    $firstSale = !array_filter(array_keys($seen), fn($k) => str_starts_with($k, 'sale:')); // same for tickets
+    foreach ($events as $e) {
+        $seen[gig_link_key($e)] ??= $first ? 0 : $now;
+        if (gig_on_sale($e)) $seen['sale:' . gig_link_key($e)] ??= $firstSale ? 0 : $now;
+    }
     $today = date('Y-m-d');
     $seen = array_filter($seen, fn($at, $k) => substr($k, strrpos($k, '|') + 1) >= $today, ARRAY_FILTER_USE_BOTH);
     tours_write($file, $seen);
     if (!mail_ready()) return;
     $byUser = [];
-    foreach (q('SELECT f.*, u.name, u.email FROM act_follows f JOIN users u ON u.id = f.user_id WHERE u.verified_at IS NOT NULL') as $f) $byUser[(int)$f['user_id']][] = $f;
+    foreach (q('SELECT f.*, u.name, u.email FROM act_follows f JOIN users u ON u.id = f.user_id WHERE u.verified_at IS NOT NULL AND f.place <> \'none\'') as $f) $byUser[(int)$f['user_id']][] = $f;
     $sent = 0;
     foreach ($byUser as $uid => $follows) {
         $new = [];
         foreach ($follows as $f) foreach ($events as $e) {
-            if ($e['act'] === $f['act'] && ($seen[gig_link_key($e)] ?? 0) > (int)$f['told_at'] && follow_wants($f['place'], $e)) $new[] = $e;
+            if ($e['act'] !== $f['act'] || !follow_wants($f['place'], $e)) continue;
+            $added = ($seen[gig_link_key($e)] ?? 0) > (int)$f['told_at'];
+            if ($added || ($seen['sale:' . gig_link_key($e)] ?? 0) > (int)$f['told_at']) $new[] = $e + ['added' => $added];
         }
         if (!$new) continue;
         if (++$sent > 200) break; // the rest go with the next run
@@ -124,22 +195,25 @@ function follow_email(array $user, array $gigs): bool
     $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
     $base = rtrim(cfg('base_url'), '/');
     $acts = array_values(array_unique(array_column($gigs, 'act')));
-    $subject = count($gigs) === 1 ? "New gig: {$gigs[0]['act']} in {$gigs[0]['city']}" : (count($acts) === 1 ? count($gigs) . " new gigs: {$acts[0]}" : count($gigs) . ' new gigs from bands you follow');
+    $sale = !array_filter($gigs, fn($e) => $e['added']); // all of them were listed before, and have gone on sale since
+    $subject = count($gigs) === 1 ? ($sale ? 'Tickets out' : 'New gig') . ": {$gigs[0]['act']} in {$gigs[0]['city']}"
+        : ($sale ? 'Tickets out for ' : '') . count($gigs) . ($sale ? ' gigs' : ' new gigs') . (count($acts) === 1 ? ": {$acts[0]}" : ' from your favourites');
     $stop = "$base/api/follow-stop?u={$user['user_id']}&s=" . follow_sig((int)$user['user_id']);
     $first = explode(' ', trim((string)$user['name']))[0] ?: 'there';
-    $text = "Hi $first,\n\nNew on Craic Track from bands you follow:\n";
+    $text = "Hi $first,\n\nNew on Craic Track from your favourites:\n";
     $rows = '';
     foreach (array_slice($gigs, 0, 30) as $e) {
         $when = date('l j F Y', strtotime($e['date'])) . ($e['time'] ? ", {$e['time']}" : '');
+        $buy = gig_on_sale($e) ? 'Get tickets' : 'See the show';
         $link = str_starts_with((string)$e['url'], 'https://') ? $e['url'] : "$base/track/?tab=music";
-        $text .= "\n{$e['act']}\n$when\n{$e['venue']}, {$e['city']}\n$link\n";
-        $rows .= '<p style="font-size:15px;line-height:1.5;margin:0 0 16px"><strong style="font-family:Georgia,serif;font-size:18px">' . $h($e['act']) . '</strong><br>' . $h($when) . '<br>' . $h("{$e['venue']}, {$e['city']}") . '<br><a href="' . $h($link) . '" style="color:#1f6b4f;font-weight:bold">See the show</a></p>';
+        $text .= "\n{$e['act']}\n$when\n{$e['venue']}, {$e['city']}\n$buy: $link\n";
+        $rows .= '<p style="font-size:15px;line-height:1.5;margin:0 0 16px"><strong style="font-family:Georgia,serif;font-size:18px">' . $h($e['act']) . '</strong><br>' . $h($when) . '<br>' . $h("{$e['venue']}, {$e['city']}") . '<br><a href="' . $h($link) . '" style="color:#1f6b4f;font-weight:bold">' . $buy . '</a></p>';
     }
-    $text .= "\n--\nYou're getting this because you follow " . implode(', ', $acts) . " on Craic Track.\nStop these emails: $stop\n";
+    $text .= "\n--\nYou're getting this because " . implode(', ', $acts) . (count($acts) > 1 ? ' are' : ' is') . " in your favourites on Craic Track.\nChange your favourites: $base/track/?tab=music&view=favourites\nStop these emails: $stop\n";
     $html = '<!doctype html><html><body style="margin:0;background:#f5ebd7;font-family:Arial,Helvetica,sans-serif;color:#1a1410"><table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 12px">'
         . '<table width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:12px;overflow:hidden"><tr><td style="background:#0b3d2e;color:#fff;padding:18px 24px;font-size:20px;font-weight:bold;font-family:Georgia,serif">craic<span style="color:#e2bf45">.</span>online</td></tr>'
-        . '<tr><td style="padding:24px"><p style="font-size:15px;margin:0 0 18px">Hi ' . $h($first) . ', new on Craic Track from bands you follow:</p>' . $rows . '</td></tr>'
-        . '<tr><td style="padding:14px 24px;background:#f5ebd7;font-size:12px;line-height:1.5;color:#6b5e4e">You\'re getting this because you follow ' . $h(implode(', ', $acts)) . ' on Craic Track. <a href="' . $h($stop) . '" style="color:#6b5e4e">Stop these emails</a></td></tr></table></td></tr></table></body></html>';
+        . '<tr><td style="padding:24px"><p style="font-size:15px;margin:0 0 18px">Hi ' . $h($first) . ', new on Craic Track from your favourites:</p>' . $rows . '</td></tr>'
+        . '<tr><td style="padding:14px 24px;background:#f5ebd7;font-size:12px;line-height:1.5;color:#6b5e4e">You\'re getting this because ' . $h(implode(', ', $acts)) . (count($acts) > 1 ? ' are' : ' is') . ' in your favourites on Craic Track. <a href="' . $h("$base/track/?tab=music&view=favourites") . '" style="color:#6b5e4e">Change your favourites</a> · <a href="' . $h($stop) . '" style="color:#6b5e4e">Stop these emails</a></td></tr></table></td></tr></table></body></html>';
     return send_mail($user['email'], $subject, $text, $html, null, ["List-Unsubscribe: <$stop>", 'List-Unsubscribe-Post: List-Unsubscribe=One-Click']);
 }
 
