@@ -59,6 +59,18 @@ function render(d) {
 
     <section class="card" id="site-box"><h2>Your website</h2><p class="muted small">Loading…</p></section>
 
+    <section class="card" id="food-box">
+      <h2>Do you serve food?</h2>
+      <p class="small muted" style="margin-top:0">People can look for pubs that do food on Craic Track, and it shows on your pub's page.</p>
+      <form id="food-form">
+        <label class="check"><input type="radio" name="serves" value="1"${d.food?.serves ? ' checked' : ''}> Yes, we serve food</label>
+        <label class="check"><input type="radio" name="serves" value="0"${d.food && !d.food.serves ? ' checked' : ''}> No food</label>
+        <label for="food-note">Food times or what's on the menu (optional)</label>
+        <input id="food-note" name="note" maxlength="120" value="${esc(d.food?.note || '')}" placeholder="e.g. Kitchen open 12 to 9, roasts on Sunday">
+        <div class="form-actions"><button class="btn green small" type="submit">Save</button><span class="small" id="food-out" role="status"></span></div>
+      </form>
+    </section>
+
     <section class="tiles">
       <div class="tile"><span class="tile-k">Craic Track score</span><b>${s ? s.pct + '%' : '–'}</b>
         <span class="small muted">${s ? `from ${s.ratings} rating${s.ratings === 1 ? '' : 's'}` : 'No ratings yet'}</span></div>
@@ -130,6 +142,13 @@ function render(d) {
 
   $('more-reviews')?.addEventListener('click', (e) => { document.querySelectorAll('.more-review').forEach((r) => r.classList.remove('hidden')); e.target.remove(); });
   siteBox(p);
+  $('food-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target.elements;
+    if (!f.serves.value) { $('food-out').textContent = 'Pick yes or no first.'; return; }
+    try { await api(`pubs/${encodeURIComponent(p.id)}/food`, { method: 'POST', body: { serves: f.serves.value === '1', note: f.note.value } }); $('food-out').textContent = 'Saved.'; }
+    catch (err) { $('food-out').textContent = err.message; }
+  });
   $('pick')?.addEventListener('change', (e) => { location.search = '?id=' + encodeURIComponent(e.target.value); });
 }
 

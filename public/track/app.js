@@ -4,8 +4,8 @@ import { loadCountries, currency, currencyCode, symbolFor, money } from '/js/cur
 import { shareHtml, wireShare } from '/js/share.js';
 import { loadPubList, HONORARY } from '/js/pubs.js';
 import { paintedMap, OSM } from '/js/paint-map.js';
-import { musicPage } from '/track/music.js?v=26';
-const icon = (n) => `<svg class="i" aria-hidden="true"><use href="/img/icons.svg#${n}"/></svg>`;
+import { musicPage } from '/track/music.js?v=27';
+const icon = (n) => `<svg class="i" aria-hidden="true"><use href="/img/icons.svg?v=3#${n}"/></svg>`;
 
 const MAX_CRAIC = 90;
 const CRAIC_LEVELS = [
@@ -49,6 +49,7 @@ const SHOW = [
   ['music-any', 'Any live music coming up'],
   ['session', 'Weekly trad session'],
   ['sport', 'Shows the sport'],
+  ['food', 'Serves food'],
   ['photos', 'Has photos'],
   ['rated', 'Rated by people'],
   ['honorary', HONORARY],
@@ -66,7 +67,7 @@ const $ = (id) => document.getElementById(id);
 const state = {
   pubs: [], byId: new Map(), stats: {}, user: null,
   region: 'all', q: '', sort: 'top', show: 'all', drink: '', here: null, selected: null, tab: 'pubs',
-  drinks: [], gigs: null, gigKind: 'everything', gigArea: 'all', gigMode: 'music', music: null, band: null,
+  drinks: [], gigs: null, gigKind: 'everything', gigArea: 'all', gigMode: 'music', music: null, band: null, mview: null,
   postcards: {}, hidden: new Set(), weeklyKind: 'trad', weeklyArea: 'all', weekly: {}, match: null, matchSport: 'all', matchArea: 'all',
 };
 const mobile = () => matchMedia('(max-width: 820px)').matches;
@@ -92,6 +93,7 @@ function matches(p) {
     'music-any': m != null,
     session: (s.weekly || []).some(([k]) => k === 'trad'),
     sport: (s.sports || []).length > 0 || (s.weekly || []).some(([k]) => k === 'sport'),
+    food: !!s.food,
     photos: (s.photos ?? 0) > 0,
     rated: (s.ratings ?? 0) > 0,
     honorary: !!p.honorary,
@@ -293,7 +295,7 @@ document.querySelector('.side-tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]');
   if (!b) return;
   const music = b.dataset.tab === 'gigs';
-  if (music) { state.gigMode = 'music'; state.band = null; }
+  if (music) { state.gigMode = 'music'; state.band = null; state.mview = null; }
   history.replaceState(null, '', music ? '/track/?tab=music' : '/track/');
   document.title = TITLE;
   state.selected = null;
@@ -350,6 +352,20 @@ function top(p, cover = null, canManage = false, site = null) {
   ${p.honorary ? `<div class="honorary-note"><b>${HONORARY}</b><span>Not an Irish pub, but you'd never complain.</span></div>` : ''}
   ${state.postcards[p.id] ? `<a class="postcard pub-postcard" href="/img/postcards/${state.postcards[p.id]}.webp" target="_blank" rel="noopener"><img src="/img/postcards/${state.postcards[p.id]}-small.webp" width="720" height="480" alt="Watercolour postcard of ${esc(p.name)}"></a>` : ''}
   <div class="block links">${links}</div>${share}`;
+}
+// Does it serve food? Anyone signed in can say, until the pub does: then it's theirs to change.
+function foodHtml(d, u) {
+  const f = d.food;
+  const says = !f ? '<p class="muted small" style="margin:0">Nobody has said if they serve food yet.</p>'
+    : `<p style="margin:0">${f.serves ? `<span class="pill green">${icon('plate')} Serves food</span>` : '<span class="pill">No food</span>'}${f.fromPub ? ' <span class="pill green">From the pub</span>' : ''}</p>${f.note ? `<p style="margin:6px 0 0">${esc(f.note)}</p>` : ''}`;
+  if (!u?.verified || (f?.fromPub && !d.canManage)) return says;
+  if (d.canManage) return `${says}<form id="food-form" style="margin-top:10px">
+      <label for="food-serves" class="small">${d.iOwn ? 'Do you serve food?' : 'Do they serve food?'}</label>
+      <select id="food-serves" name="serves"><option value="">Not saying</option><option value="1"${f?.serves ? ' selected' : ''}>Yes, we serve food</option><option value="0"${f && !f.serves ? ' selected' : ''}>No food</option></select>
+      <label for="food-note" class="small">Food times or what's on the menu (optional)</label>
+      <input id="food-note" name="note" maxlength="120" value="${esc(f?.note || '')}" placeholder="e.g. Kitchen open 12 to 9, roasts on Sunday">
+      <div class="form-actions"><button class="btn green small" type="submit">Save</button><span class="small" id="food-out"></span></div></form>`;
+  return `${says}<div class="form-actions" style="margin-top:8px">${f?.serves ? '' : '<button class="btn small" data-food="1">They serve food</button>'}${f && !f.serves ? '' : '<button class="btn small" data-food="0">No food here</button>'}<span class="small" id="food-out"></span></div>`;
 }
 function renderPub(p, d) {
   const u = state.user;
@@ -420,6 +436,11 @@ function renderPub(p, d) {
       <p class="small muted" style="margin:6px 0 0">Leave the price empty to just say they have it on.</p>
       <span class="small" id="price-out"></span>
     </form>` : signin('add pints and prices')}
+  </div>
+
+  <div class="block">
+    <h3>Food</h3>
+    ${foodHtml(d, u)}
   </div>
 
   <div class="block">
@@ -520,6 +541,12 @@ function renderPub(p, d) {
     try { await api(`pubs/${encodeURIComponent(p.id)}/regulars`, { method: 'POST', body: { ...f, dow: +f.dow } }); state.weekly = {}; state.music = null; await refresh(p.id); }
     catch (err) { $('weekly-out').textContent = err.message; $('weekly-out').className = 'small msg err'; }
   });
+  const saveFood = async (body) => {
+    try { await api(`pubs/${encodeURIComponent(p.id)}/food`, { method: 'POST', body }); toast('Saved. Thanks.'); await refresh(p.id); }
+    catch (err) { $('food-out').textContent = err.message; }
+  };
+  for (const b of $('p-pub').querySelectorAll('[data-food]')) b.onclick = () => saveFood({ serves: b.dataset.food === '1' });
+  $('food-form')?.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target.elements; saveFood({ serves: f.serves.value === '' ? null : f.serves.value === '1', note: f.note.value }); });
   $('sport-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     try { await api(`pubs/${encodeURIComponent(p.id)}/sports`, { method: 'POST', body: { sport: e.target.elements.sport.value } }); state.match = null; await refresh(p.id); }
@@ -868,21 +895,23 @@ function toast(text) {
 const GIG_KINDS = [['allmusic', 'All live music'], ['music', 'Bands and singers'], ['trad', 'Trad sessions'], ['dj', 'DJs'], ['everything', 'Everything on (quiz, sport…)']];
 const BACK = '<button class="linkish back" data-mode="music">← All live music</button>';
 const MODES = ['music', 'pubs', 'weekly', 'match'];
-let musicScroll = 0;
+const scrolls = new Map(); // where you were on each music page
+const musicKey = () => `${state.gigMode}|${state.mview || ''}|${state.band || ''}`;
 $('p-gigs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-mode]');
-  const band = e.target.closest('[data-band]');
+  const band = e.target.closest('[data-band], [data-mview]');
   if (band && (e.metaKey || e.ctrlKey || e.shiftKey)) return; // a new tab
   if (band) e.preventDefault();
   if (b) openMusic(b.dataset.mode);
-  else if (band) openMusic('music', band.dataset.band);
+  else if (band) openMusic('music', band.dataset.band || null, band.dataset.mview || null);
 });
 // The music pages have their own addresses, so the phone's back button works between them.
-function openMusic(mode, band = null) {
-  if (state.gigMode === 'music' && !state.band) musicScroll = mobile() ? window.scrollY : $('p-gigs').scrollTop;
+function openMusic(mode, band = null, view = null) {
+  scrolls.set(musicKey(), mobile() ? window.scrollY : $('p-gigs').scrollTop);
   state.gigMode = mode;
   state.band = band;
-  history.pushState({ music: true }, '', `/track/?tab=${mode}${band ? `&band=${encodeURIComponent(band)}` : ''}`);
+  state.mview = view;
+  history.pushState({ music: true }, '', `/track/?tab=${mode}${view ? `&view=${view}` : ''}${band ? `&band=${encodeURIComponent(band)}` : ''}`);
   document.title = TITLE;
   renderGigs();
   scrollMusic(0);
@@ -1078,7 +1107,7 @@ async function renderMine() {
   }
   const avgPint = Object.values(avgBy).map(({ pub, xs }) => money(xs.reduce((a, b) => a + b, 0) / xs.length, pub)).join(' · ');
   el.innerHTML = `<div class="mine">
-    <div class="mine-links"><a class="btn green small" href="/passport/">${icon('trophy')} Your pub passport</a> <a class="btn small" href="/friends/">${icon('user')} Friends</a></div>
+    <div class="mine-links"><a class="btn green small" href="/passport/">${icon('trophy')} Your pub passport</a> <a class="btn small" href="/friends/">${icon('user')} Friends</a> <a class="btn small" href="/track/?tab=music&amp;view=favourites">${icon('heart')} Favourite musicians</a></div>
     <div class="stats">
       <div class="stat"><b>${beenIds.size}</b><span class="small">pubs visited</span></div>
       <div class="stat"><b>${d.visits.length}</b><span class="small">visits</span></div>
@@ -1115,8 +1144,9 @@ window.addEventListener('popstate', () => {
   if (MODES.includes(q.get('tab'))) {
     state.gigMode = q.get('tab');
     state.band = q.get('band');
+    state.mview = q.get('view');
     lastListTab = 'gigs';
-    if (!wasPub) listScroll = state.gigMode === 'music' && !state.band ? musicScroll : 0;
+    if (!wasPub) listScroll = scrolls.get(musicKey()) || 0;
   }
   closePub();
   if (!wasPub && lastListTab === 'gigs') scrollMusic(listScroll);
@@ -1143,6 +1173,7 @@ window.addEventListener('popstate', () => {
   if (MODES.includes(tabParam)) {
     state.gigMode = tabParam;
     state.band = tabParam === 'music' ? new URLSearchParams(location.search).get('band') : null;
+    state.mview = new URLSearchParams(location.search).get('view');
     setTab('gigs');
   }
   await loadStats();

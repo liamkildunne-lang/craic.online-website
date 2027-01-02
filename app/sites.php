@@ -626,6 +626,8 @@ function site_html(array $s, array $pub, bool $editor): string
             . '<span><strong>' . $h($r['title']) . '</strong>' . ($r['details'] ? ' <span class="ps-muted">' . $h($r['details']) . '</span>' : '') . '</span></li>', $regulars)) . '</ul>';
     }
     if ($sports) $whatson .= '<h3>Sport on the TV</h3><p class="ps-tags">' . implode('', array_map(fn($x) => '<span>' . $h(SPORTS[$x] ?? $x) . '</span>', $sports)) . '</p>';
+    $food = pub_food($pid);
+    if ($food && $food['serves']) $sec[] = '<section class="ps-sec" id="food"><h2>Food</h2><p>' . $h($food['note'] ?: 'We serve food.') . '</p></section>';
     if ($whatson) $sec[] = '<section class="ps-sec" id="whats-on"><h2>What\'s on</h2>' . $whatson . '</section>';
 
     $side = '';

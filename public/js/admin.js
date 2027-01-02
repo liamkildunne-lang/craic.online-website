@@ -216,7 +216,7 @@ function start() {
     'marketing-opt-in': 'Said yes to emails', 'marketing-opt-out': 'Stopped emails',
     'page-text-edited': 'Changed page wording', 'page-text-reset': 'Put page wording back', 'users-exported': 'Downloaded sign-ups',
     'gigs-act-added': 'Added a band', 'gigs-act-removed': 'Took a band off', 'gigs-act-style': 'Changed a band\'s style',
-    'gigs-page-saved': 'Added gigs from a band\'s page', 'gigs-page-removed': 'Took a band\'s page off', 'gig-link-changed': 'Changed a gig\'s link', 'session-approved': 'Added a trad session', 'gig-taken-off': 'Took a gig off', 'gig-fix-undone': 'Undid a gig change',
+    'gigs-page-saved': 'Added gigs from a band\'s page', 'gigs-page-removed': 'Took a band\'s page off', 'gig-link-changed': 'Changed a gig\'s link', 'act-about-changed': 'Changed a band\'s blurb', 'session-approved': 'Added a trad session', 'gig-taken-off': 'Took a gig off', 'gig-fix-undone': 'Undid a gig change',
     'email-campaign-started': 'Started sending an email', 'email-campaign-finished': 'Email finished sending', 'email-campaign-stopped': 'Stopped an email', 'email-test-sent': 'Sent a test email',
   };
   let auditLoaded = false;

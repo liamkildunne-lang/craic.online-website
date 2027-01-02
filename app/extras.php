@@ -223,6 +223,32 @@ function set_sport(array $u, string $pid, array $b): array
     return ['ok' => true];
 }
 
+/* ---------- Food ---------- */
+
+/** {serves, note, fromPub, at} or null when nobody has said. */
+function pub_food(string $pid): ?array
+{
+    $r = q('SELECT * FROM pub_food WHERE pub_id = ?', [$pid])->fetch();
+    return $r ? ['serves' => (bool)$r['serves'], 'note' => $r['note'], 'fromPub' => (bool)$r['by_pub'], 'at' => (int)$r['at']] : null;
+}
+
+/** POST /api/pubs/{id}/food {serves: true|false|null, note}. What the pub says stands; only the pub (or admin) can change that. */
+function set_food(array $u, string $pid, array $b): array
+{
+    $pub = is_owner((int)$u['id'], $pid);
+    $was = q('SELECT * FROM pub_food WHERE pub_id = ?', [$pid])->fetch();
+    if ($was && $was['by_pub'] && !can_manage((int)$u['id'], $pid)) fail('The pub set this themselves, so only they can change it.', 403);
+    if (rate_limited('food:' . $u['id'], 60, 86400)) fail('That\'s a lot for one day. Try again tomorrow.', 429);
+    $serves = $b['serves'] ?? null;
+    if ($serves === null) q('DELETE FROM pub_food WHERE pub_id = ?', [$pid]);
+    else {
+        $note = trim(preg_replace('/\s+/', ' ', (string)($b['note'] ?? '')));
+        if (mb_strlen($note) > 120) fail('Keep the food note under 120 characters.');
+        q('INSERT OR REPLACE INTO pub_food (pub_id, serves, note, by_pub, user_id, at) VALUES (?, ?, ?, ?, ?, ?)', [$pid, $serves ? 1 : 0, $serves && $note !== '' ? $note : null, $pub ? 1 : 0, $u['id'], now()]);
+    }
+    return ['ok' => true, 'food' => pub_food($pid)];
+}
+
 /** GET /api/match : where's the match on? Pubs by sport, match nights coming up, and weekly sport nights. */
 function match_on(): array
 {
@@ -325,6 +351,7 @@ function pub_extras(string $pid, int $uid): array
     return [
         'regulars' => pub_regulars($pid, $uid),
         'sports' => pub_sports($pid, $uid),
+        'food' => pub_food($pid),
         'status' => in_array($status, ['hidden', 'removed'], true) ? $status : null,
         'myFlag' => $uid ? (q('SELECT reason FROM pub_flags WHERE pub_id = ? AND user_id = ?', [$pid, $uid])->fetchColumn() ?: null) : null,
         'site' => ($site = q('SELECT * FROM pub_sites WHERE pub_id = ?', [$pid])->fetch()) && site_visible($site) ? site_url($site['slug']) : null,
@@ -335,6 +362,7 @@ function pub_extras(string $pid, int $uid): array
 function summary_extras(array &$res): void
 {
     foreach (q('SELECT pub_id, sport FROM pub_sports ORDER BY sport') as $r) $res[$r['pub_id']]['sports'][] = $r['sport'];
+    foreach (q('SELECT pub_id FROM pub_food WHERE serves = 1') as $r) $res[$r['pub_id']]['food'] = true;
     foreach (q('SELECT pub_id, kind, dow FROM regulars WHERE checked_at >= ? ORDER BY dow', [fresh_since()]) as $r) {
         $res[$r['pub_id']]['weekly'][] = [$r['kind'], (int)$r['dow']];
     }

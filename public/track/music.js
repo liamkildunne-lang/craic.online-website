@@ -66,7 +66,7 @@ export function musicPage(x) {
   }
   const nights = (es) => (es.length === 7 ? 'Every night' : `Every ${es.map((e) => e.dow).sort((a, b) => a - b).map((d) => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d]).join(', ').replace(/, (\w+)$/, ' and $1')}`);
   const inPlace = (i, k) => (k === 'all' ? i.country !== '' : k === 'world' ? i.country === '' : k === 'near' ? !!state.here && i.lat != null && km(state.here, i) < NEAR_KM : i.country === k || (i.in || []).includes(k));
-  const inStyle = (i) => v.style === 'all' || (v.style === 'pubs' ? i.type !== 'tour' : i.style === v.style);
+  const inStyle = (i) => v.style === 'all' || (v.style === 'pubs' ? i.type !== 'tour' : v.style === 'favs' ? i.type === 'tour' && isFav(i.e.act) : i.style === v.style);
   function range(when) {
     const t = x.today(), d = (new Date(t + 'T12:00:00').getDay() + 6) % 7; // 0 is Monday
     if (when === 'tonight') return [t, t];
@@ -77,6 +77,38 @@ export function musicPage(x) {
   const inWhen = (i, when) => { const [a, b] = range(when); return i.date >= a && i.date <= b; };
 
   /* ---------- cards ---------- */
+  const VIEWS = [[null, 'Gigs'], ['musicians', 'Musicians'], ['favourites', 'Favourites']];
+  const head = (add = false) => `<div class="gigs-head"><h3>Live music</h3>${add && state.user?.verified ? '<button class="btn small" data-add-gig>Add a gig</button>' : ''}</div>
+    <div class="seg m-seg">${VIEWS.map(([k, l]) => `<a href="/track/?tab=music${k ? `&amp;view=${k}` : ''}" data-mview="${k || ''}"${(state.mview || null) === k ? ' aria-current="page"' : ''}>${k === 'favourites' ? icon('heart') + ' ' : ''}${l}</a>`).join('')}</div>`;
+  const isFav = (name) => Object.hasOwn(state.music.follows, name);
+  function heart(name, long = false) {
+    const on = isFav(name);
+    if (!state.user) return `<a class="heart" href="/account/?next=${encodeURIComponent(`/track/?tab=music&band=${bandSlug(name)}`)}" aria-label="Sign in to favourite ${esc(name)}">${icon('heart')}${long ? ' Favourite' : ''}</a>`;
+    return `<button class="heart" data-fav="${esc(name)}" aria-pressed="${on}" aria-label="${on ? 'Take' : 'Add'} ${esc(name)} ${on ? 'off' : 'to'} your favourites">${icon(on ? 'heart-on' : 'heart')}${long ? (on ? ' Favourite' : ' Add to favourites') : ''}</button>`;
+  }
+  const places = (sel, none) => {
+    const o = (k, l) => `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(l)}</option>`;
+    const g = (kind, label) => `<optgroup label="${label}">${state.music.places.filter((p) => p.kind === kind).map((p) => o(p.key, placeName(p.key))).join('')}</optgroup>`;
+    return o('none', none) + o('all', 'Anywhere in the UK and Ireland') + o('IE', 'Republic of Ireland') + o('GB', 'UK') + g('city', 'UK cities') + g('county', 'Irish counties');
+  };
+  // Saves a change to your favourites; the server answers with all of them.
+  async function saveFav(body, el, say) {
+    try {
+      const d = await api('follows', { method: 'POST', body });
+      state.music.follows = d.follows;
+      state.music.area = d.area;
+      if (say) x.toast(say);
+      draw(el);
+    } catch (err) { alert(err.message); draw(el); }
+  }
+  function wireFavs(el) {
+    for (const b of el.querySelectorAll('[data-fav]')) b.onclick = () => {
+      const act = b.dataset.fav, on = isFav(act);
+      b.disabled = true;
+      const where = state.music.area;
+      saveFav(on ? { act, stop: true } : { act }, el, on ? `${act} taken off your favourites.` : where && where !== 'none' ? `${act} added. We'll email you about tickets in ${placeName(where)}.` : `${act} added to your favourites.`);
+    };
+  }
   const art = (style, cls = '') => `<img class="art ${cls}" src="/img/music/${ART.has(style) ? style : 'music'}.webp" alt="" width="200" height="200" loading="lazy">`;
   function card(i, { band = false, far = null } = {}) {
     const e = i.e;
@@ -152,14 +184,13 @@ export function musicPage(x) {
     for (const i of folded(all)) if (inStyle(i)) for (const k of [i.country || 'world', ...(i.in || [])]) count[k] = (count[k] || 0) + 1;
     const opt = (k, l) => `<option value="${k}"${k === v.where ? ' selected' : ''}>${esc(l)}${count[k] ? ` (${count[k]})` : ''}</option>`;
     const group = (kind, label) => `<optgroup label="${label}">${m.places.filter((p) => p.kind === kind).map((p) => opt(p.key, placeName(p.key))).join('')}</optgroup>`;
-    const bands = Object.entries(m.events.reduce((t, e) => ({ ...t, [e.act]: (t[e.act] || 0) + 1 }), {})).sort((a, b) => a[0].replace(/^The /, '').localeCompare(b[0].replace(/^The /, '')));
     const u = state.user;
     el.innerHTML = `<div class="gigs-page music">
-      <div class="gigs-head"><h3>Live music</h3>${u?.verified ? '<button class="btn small" data-add-gig>Add a gig</button>' : ''}</div>
+      ${head(true)}
       <div class="chips when" role="group" aria-label="When">${WHEN.map(([k, l]) => `<button class="chip" data-when="${k}" aria-pressed="${!words.length && v.when === k}">${l}</button>`).join('')}</div>
       <div class="filter-row">
         <select id="mw" aria-label="Where"${v.where === 'all' ? '' : ' class="on"'}>${[['all', 'UK and Ireland'], ['near', 'Near me'], ['IE', 'Republic of Ireland'], ['GB', 'UK']].map(([k, l]) => opt(k, l)).join('')}${count.world ? opt('world', 'Rest of the world') : ''}${group('city', 'UK cities')}${group('county', 'Irish counties')}</select>
-        <select id="ms-style" aria-label="Kind of music"${v.style === 'all' ? '' : ' class="on"'}>${[['all', 'All music'], ['pubs', 'In the pubs'], ...Object.entries(m.styles || {})].map(([k, l]) => `<option value="${k}"${k === v.style ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
+        <select id="ms-style" aria-label="Kind of music"${v.style === 'all' ? '' : ' class="on"'}>${[['all', 'All music'], ['pubs', 'In the pubs'], ...(Object.keys(m.follows).length ? [['favs', 'My favourites']] : []), ...Object.entries(m.styles || {})].map(([k, l]) => `<option value="${k}"${k === v.style ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
       </div>
       ${v.where === 'all' && !words.length ? `<button class="btn small near-me" data-near>${icon('locate')} Show what's near me</button>` : ''}
       <input id="mq" type="search" placeholder="Search bands, pubs, towns or venues" value="${esc(v.q)}" aria-label="Search music">
@@ -168,7 +199,6 @@ export function musicPage(x) {
         : !all.length ? '<div class="empty"><p><b>Gig dates are on their way.</b></p></div>'
         : words.length ? '<div class="empty"><p><b>Nothing found.</b></p><p class="small muted">Try just the band or the town.</p></div>' : instead(all)}
       ${found.length > shown.length ? `<p style="text-align:center"><button class="btn" data-more>Show more (${found.length - shown.length})</button></p>` : ''}
-      ${bands.length ? `<details class="m-bands"><summary>Bands with dates (${bands.length})</summary><div>${bands.map(([b, n]) => `<a href="/track/?tab=music&amp;band=${esc(bandSlug(b))}" data-band="${esc(bandSlug(b))}">${esc(b)} <span class="muted">${n}</span></a>`).join('')}</div></details>` : ''}
       <div class="m-more">
         <p class="small"><b>Know a pub with a regular session?</b> Open the pub and tap "Add a weekly night".${u ? '' : ' You\'ll need to <a href="/account/?next=/track/">sign in</a> first.'}</p>
         <p class="small">Also on: <button class="linkish" data-mode="weekly">Quizzes and weekly nights</button> · <button class="linkish" data-mode="pubs">Everything in the pubs</button> · <button class="linkish" data-mode="match">Where's the match on?</button></p>
@@ -197,52 +227,106 @@ export function musicPage(x) {
   }
 
   /* ---------- a band ---------- */
-  // Where to hear about by default: the place picked on the list, or the nearest one when it's "near me".
-  function homePlace() {
-    if (v.where === 'near' && state.here) return state.music.places.filter((p) => p.lat != null).sort((a, b) => km(state.here, a) - km(state.here, b))[0]?.key || 'all';
-    return ['near', 'world'].includes(v.where) ? 'all' : v.where;
-  }
+  const actOf = (slug) => state.music.acts.find((a) => bandSlug(a.name) === slug);
+  const links = (a) => `${a.site ? `<a class="btn small" href="${esc(a.site)}" target="_blank" rel="noopener">Tour page ↗</a>` : ''}<a class="btn small" href="${esc(a.spotify || `https://open.spotify.com/search/${encodeURIComponent(a.name)}/artists`)}" target="_blank" rel="noopener">Spotify ↗</a>`;
+  const styleName = (k) => esc(state.music.styles?.[k] || 'Irish music');
   function band(el, slug) {
-    const m = state.music;
-    const gigs = items().filter((i) => i.type === 'tour' && bandSlug(i.e.act) === slug);
-    const name = gigs[0]?.e.act || Object.keys(m.follows).find((a) => bandSlug(a) === slug);
-    const style = gigs[0]?.style;
-    document.title = `${name || 'Band'} gigs · Craic Track`;
-    const following = name ? m.follows[name] : null;
-    const u = state.user;
-    const next = encodeURIComponent(`/track/?tab=music&band=${slug}`);
-    const opts = (sel) => {
-      const o = (k, l) => `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(l)}</option>`;
-      const g = (kind, label) => `<optgroup label="${label}">${m.places.filter((p) => p.kind === kind).map((p) => o(p.key, placeName(p.key))).join('')}</optgroup>`;
-      return o('all', 'Anywhere in the UK and Ireland') + o('IE', 'Republic of Ireland') + o('GB', 'UK') + g('city', 'UK cities') + g('county', 'Irish counties');
-    };
-    const box = !name ? '' : !u ? `<p class="small" style="margin:0"><b>Get an email when they add a gig near you.</b> <a href="/account/?next=${next}">Sign in</a> or <a href="/account/?mode=signup&amp;next=${next}">create an account</a> to follow them.</p>`
-      : !u.verified ? '<p class="small" style="margin:0">Confirm your email address to follow bands.</p>'
-      : `<label for="fw-place">${following ? `${icon('check')} You're following them. We'll email you about new gigs in:` : 'Email me when they add a gig in:'}</label>
-        <div class="fw-row"><select id="fw-place">${opts(following || homePlace())}</select>${following ? '<button class="btn small" data-unfollow>Stop</button>' : '<button class="btn green small" data-follow>Follow</button>'}</div>`;
+    const a = actOf(slug);
+    if (!a) {
+      el.innerHTML = `<div class="gigs-page music"><button class="linkish back" data-to-list>← Back</button><div class="empty"><p><b>We can't find that musician.</b></p><p class="small muted">They may have come off the list. <a href="/track/?tab=music&amp;view=musicians" data-mview="musicians">See everyone we follow</a></p></div></div>`;
+      el.querySelector('[data-to-list]').onclick = () => x.toList();
+      return;
+    }
+    const gigs = items().filter((i) => i.type === 'tour' && i.e.act === a.name);
+    document.title = `${a.name} gigs · Craic Track`;
+    const u = state.user, fav = isFav(a.name), at = state.music.follows[a.name];
     el.innerHTML = `<div class="gigs-page music">
-      <button class="linkish back" data-to-list>← All live music</button>
-      <div class="band-head">${art(style)}<div><h3>${esc(name || 'We can\'t find that band')}</h3>${name ? `<p class="small muted">${esc(m.styles?.[style] || 'Irish music')} · ${gigs.length === 1 ? '1 date' : `${gigs.length} dates`} in the UK and Ireland</p>` : ''}</div></div>
-      ${box ? `<div class="follow">${box}</div>` : ''}
-      ${gigs.length ? grouped(gigs, false, { band: true }) : `<div class="empty"><p><b>${name ? 'No dates just now.' : 'They may have no dates just now.'}</b></p><p class="small muted">We look for new ones every night.</p></div>`}
+      <button class="linkish back" data-to-list>← Back</button>
+      <div class="band-head">${art(a.style)}<div><h3>${esc(a.name)}</h3><p class="small muted">${styleName(a.style)} ${a.late && !gigs.length ? '' : ` · ${gigs.length === 1 ? '1 date' : `${gigs.length || 'no'} dates`} in the UK and Ireland`}</p></div></div>
+      ${a.blurb ? `<p class="blurb">${esc(a.blurb)}</p>` : ''}
+      <div class="m-links">${heart(a.name, true)}${links(a)}</div>
+      ${a.late ? '' : fav ? `<div class="follow">${u.verified ? `<label for="fw-place">Email me when tickets come up in:</label><select id="fw-place">${places(at, 'No emails')}</select>` : '<p class="small" style="margin:0">Confirm your email address to get ticket alerts.</p>'}</div>`
+        : `<p class="small muted" style="margin:10px 0 0">Add them to your favourites and we can email you when tickets come up in your area.</p>`}
+      ${gigs.length ? grouped(gigs, false, { band: true }) : a.late ? '' : '<div class="empty"><p><b>No dates just now.</b></p><p class="small muted">We look for new ones every night.</p></div>'}
     </div>`;
     el.querySelector('[data-to-list]').onclick = () => x.toList();
-    const save = async (body, say) => {
-      try {
-        await api('follows', { method: 'POST', body: { act: name, ...body } });
-        if (body.stop) delete m.follows[name]; else m.follows[name] = body.place;
-        x.toast(say);
-        band(el, slug);
-      } catch (err) { alert(err.message); }
-    };
     const where = el.querySelector('#fw-place');
-    el.querySelector('[data-follow]')?.addEventListener('click', () => save({ place: where.value }, `You're following ${name}.`));
-    el.querySelector('[data-unfollow]')?.addEventListener('click', () => save({ stop: true }, `You've stopped following ${name}.`));
-    if (following && where) where.onchange = () => save({ place: where.value }, 'Changed.');
+    if (where) where.onchange = () => saveFav({ act: a.name, place: where.value }, el, where.value === 'none' ? 'No emails about them.' : 'Saved. We\'ll email you.');
+    wireFavs(el);
     wireFix(el);
   }
 
-  function draw(el) { if (state.band) band(el, state.band); else list(el); }
+  /* ---------- everyone we follow, and your favourites ---------- */
+  function actCard(a, gigs) {
+    const n = gigs.get(a.name) || [];
+    const slug = esc(bandSlug(a.name));
+    return `<article class="gig mcard act">${art(a.style)}<div class="gig-main">
+      <div class="act-top"><div class="gig-title"><a href="/track/?tab=music&amp;band=${slug}" data-band="${slug}">${esc(a.name)}</a></div>${heart(a.name)}</div>
+      <div class="small muted">${styleName(a.style)}</div>
+      ${a.blurb ? `<p class="small blurb">${esc(a.blurb)}</p>` : ''}
+      <div class="small">${a.late && !n.length ? '' : n.length ? `<b class="g-when">Next: ${esc(x.shortDay(n[0].date))}</b>, ${esc(n[0].e.venue)}${n[0].e.city ? ', ' + esc(n[0].e.city) : ''}` : '<span class="muted">No dates just now</span>'}</div>
+      <div class="gig-acts">${n.length ? `<a class="btn green small" href="/track/?tab=music&amp;band=${slug}" data-band="${slug}">${n.length === 1 ? '1 date' : `All ${n.length} dates`}</a>` : ''}${links(a)}</div>
+    </div></article>`;
+  }
+  function byAct() {
+    const t = new Map();
+    for (const i of items()) if (i.type === 'tour') { if (!t.has(i.e.act)) t.set(i.e.act, []); t.get(i.e.act).push(i); }
+    return t;
+  }
+  const byName = (a, b) => a.name.replace(/^The /, '').localeCompare(b.name.replace(/^The /, ''));
+  const who = { q: '', style: 'all', sort: 'az' };
+  function musicians(el) {
+    document.title = 'Irish musicians · Craic Track';
+    const m = state.music, gigs = byAct();
+    const words = norm(who.q);
+    const found = m.acts.filter((a) => (who.style === 'all' || a.style === who.style) && (who.sort !== 'on' || gigs.has(a.name)) && norm(a.name).includes(words))
+      .sort(who.sort === 'on' ? (a, b) => gigs.get(a.name)[0].date.localeCompare(gigs.get(b.name)[0].date) || byName(a, b) : byName);
+    el.innerHTML = `<div class="gigs-page music">${head()}
+      <p class="small muted" style="margin:10px 0">The ${m.acts.length} Irish acts we look for gigs by. Tap the heart to add one to your favourites.</p>
+      <input id="aq" type="search" placeholder="Search bands and singers" value="${esc(who.q)}" aria-label="Search bands and singers">
+      <div class="filter-row" style="margin-top:8px">
+        <select id="as" aria-label="Style"><option value="all">All styles</option>${Object.entries(m.styles || {}).map(([k, l]) => `<option value="${k}"${k === who.style ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
+        <select id="ao" aria-label="Show"><option value="az">Everyone, A to Z</option><option value="on"${who.sort === 'on' ? ' selected' : ''}>With dates, soonest first</option></select>
+      </div>
+      ${found.length ? `<div class="gigs" style="margin-top:12px">${found.map((a) => actCard(a, gigs)).join('')}</div>` : '<div class="empty"><p><b>Nobody by that name.</b></p><p class="small muted">Someone we should add? Tell us at support@craic.online.</p></div>'}
+    </div>`;
+    const q = el.querySelector('#aq');
+    q.oninput = () => { who.q = q.value; clearTimeout(q._t); q._t = setTimeout(() => { if (!q.isConnected) return; musicians(el); const n = el.querySelector('#aq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
+    el.querySelector('#as').onchange = (e) => { who.style = e.target.value; musicians(el); };
+    el.querySelector('#ao').onchange = (e) => { who.sort = e.target.value; musicians(el); };
+    wireFavs(el);
+  }
+  function favourites(el) {
+    document.title = 'Your favourite musicians · Craic Track';
+    const m = state.music, u = state.user, gigs = byAct();
+    const mine = m.acts.filter((a) => isFav(a.name)).sort(byName);
+    const next = items().filter((i) => i.type === 'tour' && isFav(i.e.act));
+    const acc = encodeURIComponent('/track/?tab=music&view=favourites');
+    const own = new Set(mine.map((a) => m.follows[a.name]));
+    // One answer for everyone, unless you've picked different places on the bands' own pages.
+    const area = own.size > 1 ? null : [...own][0] ?? m.area ?? 'none';
+    const alerts = !u ? '' : !u.verified ? '<div class="follow"><p class="small" style="margin:0">Confirm your email address to get ticket alerts. Check your inbox for the link.</p></div>'
+      : `<div class="follow"><label for="fa-place">Email me when my favourites have tickets in:</label>
+        <select id="fa-place">${area === null ? '<option value="" selected>Different places for each</option>' : ''}${places(area, 'Nowhere, no emails')}</select>
+        <p class="small muted" style="margin:6px 0 0">We check every night. To pick somewhere else for one band, open their page.</p></div>`;
+    el.innerHTML = `<div class="gigs-page music">${head()}
+      ${!u ? `<div class="empty"><p><b>Keep your favourite bands and singers here.</b></p><p class="small">See all their dates together, and get an email when tickets come up in your area.</p><p><a class="btn green" href="/account/?next=${acc}">Sign in</a> <a class="btn" href="/account/?mode=signup&amp;next=${acc}">Create an account</a></p></div>`
+        : `${alerts}${mine.length ? `
+      <h4 class="day">Their next gigs</h4>
+      ${next.length ? cards(next.slice(0, who.more ? 500 : 5)) : '<p class="small muted">None of them have dates just now.</p>'}
+      ${next.length > 5 && !who.more ? `<p style="text-align:center"><button class="btn" data-all-next>Show all ${next.length}</button></p>` : ''}
+      <h4 class="day">Your bands and singers (${mine.length})</h4>
+      <div class="gigs">${mine.map((a) => actCard(a, gigs)).join('')}</div>`
+        : '<div class="empty"><p><b>No favourites yet.</b></p><p class="small muted">Tap the heart beside a band or singer to keep them here.</p><p><a class="btn green" href="/track/?tab=music&amp;view=musicians" data-mview="musicians">Find your favourites</a></p></div>'}`}
+    </div>`;
+    const sel = el.querySelector('#fa-place');
+    if (sel) sel.onchange = () => sel.value && saveFav({ area: sel.value }, el, sel.value === 'none' ? 'Emails are off.' : `Saved. We'll email you about tickets in ${placeName(sel.value)}.`);
+    el.querySelector('[data-all-next]')?.addEventListener('click', () => { who.more = true; favourites(el); });
+    wireFavs(el);
+    wireFix(el);
+  }
+
+  function draw(el) { if (state.band) band(el, state.band); else if (state.mview === 'musicians') musicians(el); else if (state.mview === 'favourites') favourites(el); else list(el); }
   // Straight away when the gigs are already here, so going back lands where you were on the page.
   function render(el) {
     if (state.music && v.asked && (!state.user || state.going)) { draw(el); return; }

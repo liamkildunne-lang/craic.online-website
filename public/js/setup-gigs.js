@@ -82,7 +82,7 @@ function drawBands() {
   const opts = (sel) => Object.entries(bands.styles).map(([k, v]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(v)}</option>`).join('');
   $('b-table').innerHTML = '<thead><tr><th>Act</th><th>Style</th><th>Upcoming gigs</th><th>Found on</th><th></th></tr></thead><tbody>'
     + (list.length ? list.map((a) => `<tr data-name="${esc(a.name)}">
-      <td><b>${esc(a.name)}</b>${a.pinned ? ' <span class="small muted" title="Matched to a chosen artist on the ticket site">(picked)</span>' : ''}</td>
+      <td><b>${esc(a.name)}</b> <button class="linkish small" type="button" data-about>${a.blurb ? 'Change blurb' : 'Add a blurb'}</button>${a.pinned ? ' <span class="small muted" title="Matched to a chosen artist on the ticket site">(picked)</span>' : ''}</td>
       <td><select class="b-style" aria-label="Style for ${esc(a.name)}">${opts(a.style)}</select></td>
       <td>${a.gigs || '<span class="muted">0</span>'}</td>
       <td>${onBadge(a.ticketmaster, 'Ticketmaster')} ${onBadge(a.skiddle, 'Skiddle')}</td>
@@ -106,6 +106,25 @@ $('b-q').addEventListener('input', drawBands);
 $('b-filter').addEventListener('change', drawBands);
 $('b-name').addEventListener('input', () => { picked = { ticketmaster: '', skiddle: '' }; $('b-results').innerHTML = ''; });
 
+// The words and Spotify link for the musicians page.
+function editAbout(tr) {
+  if (tr.nextElementSibling?.classList.contains('about-row')) { tr.nextElementSibling.remove(); return; }
+  const a = bands.acts.find((x) => x.name === tr.dataset.name);
+  tr.insertAdjacentHTML('afterend', `<tr class="about-row"><td colspan="5"><form>
+    <label>About ${esc(a.name)}<textarea name="blurb" rows="4" maxlength="500">${esc(a.blurb)}</textarea></label>
+    <label>Spotify link (optional)<input name="spotify" type="text" inputmode="url" autocapitalize="off" value="${esc(a.spotify)}" placeholder="https://open.spotify.com/artist/…"></label>
+    <div class="form-actions"><button class="btn green small" type="submit">Save</button><span class="small" role="status"></span></div></form></td></tr>`);
+  const f = tr.nextElementSibling.querySelector('form');
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const r = await api('tours/acts/about', { method: 'POST', body: { name: a.name, blurb: f.elements.blurb.value, spotify: f.elements.spotify.value } });
+      a.blurb = r.blurb; a.spotify = r.spotify;
+      drawBands();
+      showMsg($('b-msg'), `Saved what it says about ${a.name}.`, true);
+    } catch (err) { f.querySelector('[role=status]').textContent = err.message; }
+  };
+}
 $('b-table').addEventListener('change', async (e) => {
   if (!e.target.classList.contains('b-style')) return;
   const name = e.target.closest('tr').dataset.name;
@@ -116,6 +135,7 @@ $('b-table').addEventListener('change', async (e) => {
   } catch (err) { showMsg($('b-msg'), err.message); }
 });
 $('b-table').addEventListener('click', async (e) => {
+  if (e.target.closest('[data-about]')) return editAbout(e.target.closest('tr'));
   if (!e.target.closest('[data-remove]')) return;
   const name = e.target.closest('tr').dataset.name;
   if (!confirm(`Take ${name} off the list? Their gigs stop showing straight away.`)) return;
