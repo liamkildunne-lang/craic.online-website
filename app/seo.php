@@ -116,7 +116,7 @@ function seo_page(string $path): void
     // The music moved from Craic Track to Craic Live: old links, bookmarks and emails still land in the right place.
     if ($path === '/track/' && ($_GET['tab'] ?? '') === 'music') {
         $band = (string)($_GET['band'] ?? '');
-        $view = ['musicians' => 'bands', 'favourites' => 'favourites'][(string)($_GET['view'] ?? '')] ?? '';
+        $view = ['musicians' => 'artists', 'favourites' => 'favourites'][(string)($_GET['view'] ?? '')] ?? '';
         header('Location: ' . (preg_match('/^[a-z0-9-]+$/', $band) ? "/band/$band" : '/live/' . ($view ? "?view=$view" : '')), true, 301);
         return;
     }

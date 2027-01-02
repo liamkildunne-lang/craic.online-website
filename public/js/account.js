@@ -2,6 +2,7 @@
 // (picture, details, pub claims, security, delete).
 import { api, me, esc, showMsg, avatarHtml, AREAS, areaLabel } from '/js/common.js';
 import { loadPubList } from '/js/pubs.js';
+import { paintDialog, savePicture, canPaint } from '/js/profile-pic.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -122,6 +123,22 @@ for (const r of signup.querySelectorAll('input[name=type]')) {
   r.addEventListener('change', () => signup.querySelector('.owner-only').classList.toggle('hidden', signup.elements.type.value !== 'owner'));
 }
 pubPicker(signup);
+// An optional picture: painted now, saved once the account is made.
+let newPicture = null;
+$('su-pic').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const out = $('su-pic-out');
+  out.textContent = '';
+  try {
+    const painting = await paintDialog(file);
+    if (!painting) return;
+    newPicture = painting;
+    $('su-pic-show').innerHTML = `<img class="avatar lg" src="${URL.createObjectURL(painting)}" alt="Your picture, painted">`;
+    $('su-pic-label').textContent = 'Change picture';
+  } catch (err) { out.textContent = err.message; }
+});
 
 wire($('f-signin'), async (d) => {
   const r = await api('login', { method: 'POST', body: d });
@@ -131,10 +148,12 @@ wire(signup, async (d) => {
   const body = { ...d, over18: !!d.over18, privacy: !!d.privacy, marketing: !!d.marketing };
   if (body.type === 'owner' && !body.pubId && !body.pubName) throw new Error('Pick your pub from the list, or tap "My pub isn\'t on the list".');
   const r = await api('signup', { method: 'POST', body });
+  let sorry = '';
+  if (newPicture) try { r.user = await savePicture(newPicture); newPicture = null; } catch { sorry = ' Your picture didn\'t save, so add it again below.'; }
   const note = !r.emailReady ? 'Welcome! Your account is ready.'
     : r.emailSent ? `Welcome! We've sent a link to ${r.user.email} to confirm it's you. Check your spam folder if it hasn't arrived in a couple of minutes.`
     : 'Your account is ready, but the confirmation email didn\'t send. Use "Resend" below in a minute.';
-  done(r.user, body.type === 'owner' ? note + ' We\'ll check your pub claim and let you know.' : note);
+  done(r.user, (body.type === 'owner' ? note + ' We\'ll check your pub claim and let you know.' : note) + sorry);
 });
 wire($('f-forgot'), async (d, out) => {
   await api('forgot', { method: 'POST', body: d });
@@ -188,6 +207,7 @@ function showProfile(u, note) {
   f.elements.area.value = u.area || '';
   f.elements.bio.value = u.bio || '';
   $('b-rm-photo').classList.toggle('hidden', !u.avatar);
+  $('b-paint').classList.toggle('hidden', !canPaint(u.avatar)); // from before pictures were painted
 
   renderClaims();
   $('sec-email').innerHTML = esc(u.email) + (u.verified ? '' : ' <span class="pill gold">not confirmed</span> <button class="linkish small" id="b-resend" type="button">Resend link</button>');
@@ -247,8 +267,8 @@ async function loadDash() {
     catch (err) { alert(err.message); b.disabled = false; }
   };
   fill('d-bands', d.bands.length ? `<ul class="dash-list">${d.bands.map((a) => `<li>${pic(a)}<div><b><a href="/band/${esc(a.slug)}">${esc(a.name)}</a></b>${a.next ? `<span class="when">${a.near ? 'In your area' : 'Next'}: ${esc(day(a.next.day))}</span><span class="small muted">${esc([a.next.venue, a.next.city].filter(Boolean).join(', '))}${a.dates > 1 ? ` · ${a.dates} dates in all` : ''}</span>` : '<span class="small muted">No dates just now</span>'}</div></li>`).join('')}</ul>
-      <div class="form-actions"><a class="btn ghost small" href="/live/?view=favourites">${d.alerts ? 'Change your ticket emails' : 'Get an email when tickets come out'}</a><a class="btn ghost small" href="/live/?view=bands">Add more</a></div>`
-    : '<p class="small muted">Pick your favourites to see their next gigs here and get an email when tickets come up in your area.</p><a class="btn ghost small" href="/live/?view=bands">Find your favourites</a>');
+      <div class="form-actions"><a class="btn ghost small" href="/live/?view=favourites">${d.alerts ? 'Change your ticket emails' : 'Get an email when tickets come out'}</a><a class="btn ghost small" href="/live/?view=artists">Add more</a></div>`
+    : '<p class="small muted">Pick your favourites to see their next gigs here and get an email when tickets come up in your area.</p><a class="btn ghost small" href="/live/?view=artists">Find your favourites</a>');
 }
 
 const pubNames = new Map();
@@ -279,29 +299,22 @@ wire($('f-profile'), async (d, out) => {
   showMsg(out, 'Saved.', true);
 });
 
-// profile picture: cropped to a square and shrunk on the phone, then cleaned up again on the server
-$('p-file').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  e.target.value = '';
-  if (!file) return;
+// profile picture: painted here as a watercolour, and only the painting is sent
+async function changePicture(src) {
   const n = $('p-notice');
   try {
-    if (!file.type.startsWith('image/')) throw new Error('Choose a photo (JPG or PNG).');
-    const img = await createImageBitmap(file).catch(() => { throw new Error('That photo couldn\'t be opened. Try a JPG or PNG.'); });
-    const side = Math.min(img.width, img.height);
-    const c = document.createElement('canvas');
-    c.width = c.height = 512;
-    c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 512, 512);
-    const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.88));
-    showMsg(n, 'Uploading…', true);
-    const res = await fetch('/api/avatar', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'image/jpeg', 'X-Craic': '1' }, body: blob });
-    const d = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(d.error || 'Upload failed. Try again.');
-    showProfile(d.user, 'Picture updated.');
-  } catch (err) {
-    showMsg(n, err.message);
-  }
+    const painting = await paintDialog(src);
+    if (!painting) return;
+    showMsg(n, 'Saving…', true);
+    showProfile(await savePicture(painting), 'Picture updated.');
+  } catch (err) { showMsg(n, err.message); }
+}
+$('p-file').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (file) changePicture(file);
 });
+$('b-paint').onclick = () => changePicture(user.avatar);
 $('b-rm-photo').onclick = async () => {
   const r = await api('avatar', { method: 'DELETE' });
   showProfile(r.user, 'Picture removed.');

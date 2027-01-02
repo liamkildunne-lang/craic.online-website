@@ -110,7 +110,7 @@ if (foot && !foot.dataset.keep) {
         <a class="btn foot-cta" href="/track/">Open Craic Track</a>
       </div>
       ${col('Craic Track', [['/track/', 'Find a pub'], ['/track/?tab=weekly', 'Quizzes and weekly nights'], ['/track/?tab=match', 'Where\'s the match on?'], ['/prices/', 'Pint price league'], ['/crawl/', 'Plan a pub crawl'], ['/passport/', 'Pub passport'], ['/friends/', 'Friends']])}
-      ${col('Craic Live', [['/live/', 'Gigs'], ['/live/?view=trad', 'Live trad'], ['/live/?view=music', 'Live music'], ['/live/?view=bands', 'Bands and singers'], ['/live/?view=favourites', 'Your favourites']])}
+      ${col('Craic Live', [['/live/', 'Gigs'], ['/live/?view=pubs', 'In the pub'], ['/live/?view=artists', 'Artists'], ['/live/?view=favourites', 'Your favourites']])}
       ${col('For pubs', [['/for-pubs/', 'Get your pub online'], ['/account/', 'Claim your pub'], ['/my-pub/', 'Your pub\'s dashboard'], ['/for-pubs/#interested', 'Talk to us']])}
       ${col('Craic Online', [['/postcards/', 'Postcards'], ['/news/', 'News'], ['/#apps', 'Our apps'], ['/craic-gaa-27/', 'Craic GAA 27'], ['mailto:support@craic.online', 'support@craic.online']])}
     </div>
