@@ -102,26 +102,77 @@ function save_pub(array $u, string $pid, array $new): void
     pub_cache(true);
 }
 
-/** Places matching a name or address, from Photon (free OpenStreetMap search, the same one the app uses). */
+/**
+ * Places matching a name, address or postcode. A UK postcode goes to postcodes.io, anything else to Photon (free OpenStreetMap
+ * search, the same one the app uses), or to OpenStreetMap's own search (Nominatim) when Photon isn't answering.
+ */
 function find_place(string $text): array
 {
-    $url = cfg('photon_url', 'https://photon.komoot.io/api/') . '?' . http_build_query(['q' => $text, 'limit' => 6, 'lang' => 'en']);
+    $code = preg_match('/\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b/i', $text, $m) ? strtoupper("$m[1] $m[2]") : '';
+    $only = $code !== '' && trim(str_replace($m[0], '', $text), ' ,') === '';
+    $spot = $code !== '' ? find_postcode($code) : null;
+    if ($only && $spot) return [$spot];
+    $out = find_photon($text) ?? find_nominatim($text);
+    // The postcode is still a good start when the name isn't known.
+    if ($spot) $out = [...($out ?? []), $spot];
+    if ($out === null) fail('The address search isn\'t answering. Try just its postcode, or put the pin on the map by hand.', 502);
+    return $out;
+}
+
+/** JSON from an address service, or null if it isn't answering. */
+function find_ask(string $url): ?array
+{
     $ch = curl_init($url);
-    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8, CURLOPT_USERAGENT => 'craic.online']);
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_USERAGENT => 'craic.online (+https://craic.online)']);
     $raw = curl_exec($ch);
-    $ok = curl_getinfo($ch, CURLINFO_RESPONSE_CODE) === 200;
-    $d = $ok ? json_decode((string)$raw, true) : null;
-    if (!is_array($d)) fail('The address search isn\'t answering. Put the pin on the map by hand instead.', 502);
+    $d = curl_getinfo($ch, CURLINFO_RESPONSE_CODE) === 200 ? json_decode((string)$raw, true) : null;
+    return is_array($d) ? $d : null;
+}
+
+/** One found place, as the pub form wants it. $p has Photon's names for the parts of an address. */
+function find_row(array $p, float $lat, float $lon): array
+{
+    $town = (string)($p['city'] ?? $p['town'] ?? $p['village'] ?? $p['county'] ?? '');
+    $near = (string)($p['district'] ?? $p['locality'] ?? '');
+    $street = trim(($p['housenumber'] ?? '') . ' ' . ($p['street'] ?? ''));
+    return ['name' => (string)($p['name'] ?? ''), 'lat' => $lat, 'lon' => $lon, 'town' => $town, 'near' => $near !== $town ? $near : '',
+        'address' => implode(', ', array_unique(array_filter([$street, $near, $town, $p['postcode'] ?? '']))), 'country' => (string)($p['country'] ?? '')];
+}
+
+function find_postcode(string $code): ?array
+{
+    $r = find_ask(cfg('postcodes_url', 'https://api.postcodes.io/postcodes/') . rawurlencode($code))['result'] ?? null;
+    if (!is_numeric($r['latitude'] ?? null) || !is_numeric($r['longitude'] ?? null)) return null;
+    // The parish is the village or town (Lymm); cities don't have one ("Manchester, unparished area").
+    $parish = (string)($r['parish'] ?? '');
+    $district = (string)($r['admin_district'] ?? '');
+    $town = $parish !== '' && !str_contains($parish, 'unparished') ? $parish : $district;
+    return ['code' => true] + find_row(['city' => $town, 'postcode' => $code, 'country' => $r['country'] ?? ''], (float)$r['latitude'], (float)$r['longitude']);
+}
+
+function find_photon(string $text): ?array
+{
+    $d = find_ask(cfg('photon_url', 'https://photon.komoot.io/api/') . '?' . http_build_query(['q' => $text, 'limit' => 6, 'lang' => 'en']));
+    if (!$d) return null;
     $out = [];
     foreach ($d['features'] ?? [] as $f) {
-        $p = $f['properties'] ?? [];
         [$lon, $lat] = ($f['geometry']['coordinates'] ?? []) + [null, null];
-        if (!is_numeric($lat) || !is_numeric($lon)) continue;
-        $town = $p['city'] ?? $p['town'] ?? $p['village'] ?? $p['county'] ?? '';
-        $near = $p['district'] ?? $p['locality'] ?? '';
-        $street = trim(($p['housenumber'] ?? '') . ' ' . ($p['street'] ?? ''));
-        $out[] = ['name' => (string)($p['name'] ?? ''), 'lat' => (float)$lat, 'lon' => (float)$lon, 'town' => $town, 'near' => $near !== $town ? $near : '',
-            'address' => implode(', ', array_unique(array_filter([$street, $near, $town, $p['postcode'] ?? '']))), 'country' => $p['country'] ?? ''];
+        if (is_numeric($lat) && is_numeric($lon)) $out[] = find_row($f['properties'] ?? [], (float)$lat, (float)$lon);
+    }
+    return $out;
+}
+
+/** Only ever asked when the admin presses Search, which is what Nominatim's rules allow. */
+function find_nominatim(string $text): ?array
+{
+    $d = find_ask(cfg('nominatim_url', 'https://nominatim.openstreetmap.org/search') . '?' . http_build_query(['q' => $text, 'format' => 'jsonv2', 'addressdetails' => 1, 'limit' => 6, 'accept-language' => 'en']));
+    if ($d === null) return null;
+    $out = [];
+    foreach ($d as $f) {
+        if (!is_array($f) || !is_numeric($f['lat'] ?? null) || !is_numeric($f['lon'] ?? null)) continue;
+        $a = $f['address'] ?? [];
+        $out[] = find_row(array_filter(['name' => $f['name'] ?? '', 'housenumber' => $a['house_number'] ?? '', 'street' => $a['road'] ?? '', 'district' => $a['suburb'] ?? $a['neighbourhood'] ?? '',
+            'city' => $a['city'] ?? $a['town'] ?? $a['village'] ?? $a['hamlet'] ?? '', 'county' => $a['county'] ?? '', 'postcode' => $a['postcode'] ?? '', 'country' => $a['country'] ?? '']), (float)$f['lat'], (float)$f['lon']);
     }
     return $out;
 }
