@@ -82,7 +82,7 @@ function drawBands() {
   const opts = (sel) => Object.entries(bands.styles).map(([k, v]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(v)}</option>`).join('');
   $('b-table').innerHTML = '<thead><tr><th>Act</th><th>Style</th><th>Upcoming gigs</th><th>Found on</th><th></th></tr></thead><tbody>'
     + (list.length ? list.map((a) => `<tr data-name="${esc(a.name)}">
-      <td><b>${esc(a.name)}</b> <button class="linkish small" type="button" data-about>${a.blurb ? 'Change blurb' : 'Add a blurb'}</button>${a.pinned ? ' <span class="small muted" title="Matched to a chosen artist on the ticket site">(picked)</span>' : ''}</td>
+      <td><b>${esc(a.name)}</b> <button class="linkish small" type="button" data-about>Edit their page</button>${a.pinned ? ' <span class="small muted" title="Matched to a chosen artist on the ticket site">(picked)</span>' : ''}</td>
       <td><select class="b-style" aria-label="Style for ${esc(a.name)}">${opts(a.style)}</select></td>
       <td>${a.gigs || '<span class="muted">0</span>'}</td>
       <td>${onBadge(a.ticketmaster, 'Ticketmaster')} ${onBadge(a.skiddle, 'Skiddle')}</td>
@@ -111,15 +111,51 @@ function editAbout(tr) {
   if (tr.nextElementSibling?.classList.contains('about-row')) { tr.nextElementSibling.remove(); return; }
   const a = bands.acts.find((x) => x.name === tr.dataset.name);
   tr.insertAdjacentHTML('afterend', `<tr class="about-row"><td colspan="5"><form>
-    <label>About ${esc(a.name)}<textarea name="blurb" rows="4" maxlength="500">${esc(a.blurb)}</textarea></label>
+    <div class="about-pic">${a.thumb ? `<img src="${esc(a.thumb)}" alt="" width="120" height="120">` : ''}<div>
+      <label>${a.thumb ? 'Change the picture' : 'Add a picture'}<input type="file" name="pic" accept="image/*"></label>
+      <p class="small muted">A wide painting works best. Only use a picture you made, or have permission to use.</p>${a.thumb ? '<button class="linkish small danger" type="button" data-nopic>Take the picture off</button>' : ''}</div></div>
+    <label>About ${esc(a.name)}<textarea name="blurb" rows="4" maxlength="1000">${esc(a.blurb)}</textarea></label>
+    ${[['from', 'Where they\'re from', 'Dundalk, Co. Louth'], ['since', 'Going since', '1986'], ['members', 'Who\'s in it', ''], ['songs', 'Songs or albums to start with', '']].map(([k, l, eg]) => `<label>${l} (optional)<input name="${k}" type="text" maxlength="${k === 'since' ? 20 : k === 'from' ? 80 : 300}" value="${esc(a[k])}"${eg ? ` placeholder="e.g. ${eg}"` : ''}></label>`).join('')}
     <label>Spotify link (optional)<input name="spotify" type="text" inputmode="url" autocapitalize="off" value="${esc(a.spotify)}" placeholder="https://open.spotify.com/artist/…"></label>
+    <label>YouTube link (optional)<input name="youtube" type="text" inputmode="url" autocapitalize="off" value="${esc(a.youtube)}" placeholder="https://www.youtube.com/@…"></label>
+    <label>Instagram link (optional)<input name="instagram" type="text" inputmode="url" autocapitalize="off" value="${esc(a.instagram)}" placeholder="https://www.instagram.com/…"></label>
     <div class="form-actions"><button class="btn green small" type="submit">Save</button><span class="small" role="status"></span></div></form></td></tr>`);
   const f = tr.nextElementSibling.querySelector('form');
+  const out = f.querySelector('[role=status]');
+  // Shows the new picture, keeping anything typed but not saved yet.
+  const again = (r, say) => {
+    const typed = [...f.elements].filter((x) => x.name && x.type !== 'file').map((x) => [x.name, x.value]);
+    Object.assign(a, r);
+    tr.nextElementSibling.remove();
+    editAbout(tr);
+    const n = tr.nextElementSibling.querySelector('form');
+    for (const [k, val] of typed) n.elements[k].value = val;
+    n.querySelector('[role=status]').textContent = say;
+  };
+  f.elements.pic.onchange = async () => {
+    const file = f.elements.pic.files[0];
+    if (!file) return;
+    out.textContent = 'Uploading the picture…';
+    try {
+      const src = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => { throw new Error('That picture couldn\'t be opened. Try a JPG or PNG.'); });
+      const k = Math.min(1, 1600 / Math.max(src.width, src.height)), c = document.createElement('canvas');
+      c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
+      c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+      const blob = await new Promise((ok) => c.toBlob(ok, 'image/webp', 0.9));
+      const res = await fetch(`/api/tours/acts/picture?name=${encodeURIComponent(a.name)}`, { method: 'POST', credentials: 'same-origin', headers: { 'X-Craic': '1', 'Content-Type': blob.type }, body: blob });
+      const r = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(r.error || 'The picture didn\'t upload. Try again.');
+      again(r, 'Picture saved.');
+    } catch (err) { out.textContent = err.message; }
+  };
+  f.querySelector('[data-nopic]')?.addEventListener('click', async () => {
+    try { again(await api('tours/acts/nopicture', { method: 'POST', body: { name: a.name } }), 'Picture taken off.'); } catch (err) { out.textContent = err.message; }
+  });
   f.onsubmit = async (e) => {
     e.preventDefault();
     try {
-      const r = await api('tours/acts/about', { method: 'POST', body: { name: a.name, blurb: f.elements.blurb.value, spotify: f.elements.spotify.value } });
-      a.blurb = r.blurb; a.spotify = r.spotify;
+      const r = await api('tours/acts/about', { method: 'POST', body: { name: a.name, ...Object.fromEntries(['blurb', 'spotify', 'from', 'since', 'members', 'songs', 'youtube', 'instagram'].map((k) => [k, f.elements[k].value])) } });
+      Object.assign(a, r);
       drawBands();
       showMsg($('b-msg'), `Saved what it says about ${a.name}.`, true);
     } catch (err) { f.querySelector('[role=status]').textContent = err.message; }

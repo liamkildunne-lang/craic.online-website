@@ -4,7 +4,7 @@ import { loadCountries, currency, currencyCode, symbolFor, money } from '/js/cur
 import { shareHtml, wireShare } from '/js/share.js';
 import { loadPubList, HONORARY } from '/js/pubs.js';
 import { paintedMap, OSM } from '/js/paint-map.js';
-import { musicPage } from '/track/music.js?v=27';
+import { musicPage } from '/track/music.js?v=28';
 const icon = (n) => `<svg class="i" aria-hidden="true"><use href="/img/icons.svg?v=3#${n}"/></svg>`;
 
 const MAX_CRAIC = 90;
@@ -152,10 +152,11 @@ function drawMarkers() {
 /** Tapping a pub on the map brings up its postcard. Beside the map its page opens too; on a phone the card links to it. */
 function tapPub(p) {
   if (!mobile()) openPub(p.id, { move: false });
-  const art = state.postcards[p.id], photo = state.stats[p.id]?.cover;
+  const own = state.stats[p.id]?.postcard, art = state.postcards[p.id], photo = state.stats[p.id]?.cover;
   const el = document.createElement('div');
   el.innerHTML = `<button class="postcard map-postcard" aria-label="Open ${esc(p.name)}">
-    ${art ? `<img src="/img/postcards/${art}-small.webp" width="720" height="480" alt="Watercolour postcard of ${esc(p.name)}">`
+    ${own ? `<img src="${esc(own)}" width="720" height="480" alt="Watercolour postcard of ${esc(p.name)}">`
+      : art ? `<img src="/img/postcards/${art}-small.webp" width="720" height="480" alt="Watercolour postcard of ${esc(p.name)}">`
       : photo ? `<img src="${esc(photo)}" alt="">`
         : `<span class="no-art"><img src="/img/brand/celtic-cross.webp" alt=""><b>${esc(p.name)}</b></span>`}
     <span class="cap"><b>${esc(p.name)}</b><span>${esc([p.town, pctLabel(p)].filter(Boolean).join(' · '))}</span>${p.honorary ? `<em>${HONORARY}</em>` : ''}</span>
@@ -331,7 +332,7 @@ async function openPub(id, { push = true, move = true } = {}) {
   if (state.selected !== id) return;
   renderPub(p, d);
 }
-function top(p, cover = null, canManage = false, site = null) {
+function top(p, cover = null, canManage = false, site = null, card = null) {
   const links = [
     site && `<a href="${esc(site)}"><strong>Website</strong></a>`,
     !site && p.website && `<a href="${esc(p.website)}" target="_blank" rel="noopener">Website ↗</a>`,
@@ -350,7 +351,8 @@ function top(p, cover = null, canManage = false, site = null) {
     <div class="addr">${esc(p.address || p.town)}</div>
   </div>
   ${p.honorary ? `<div class="honorary-note"><b>${HONORARY}</b><span>Not an Irish pub, but you'd never complain.</span></div>` : ''}
-  ${state.postcards[p.id] ? `<a class="postcard pub-postcard" href="/img/postcards/${state.postcards[p.id]}.webp" target="_blank" rel="noopener"><img src="/img/postcards/${state.postcards[p.id]}-small.webp" width="720" height="480" alt="Watercolour postcard of ${esc(p.name)}"></a>` : ''}
+  ${card ? `<button class="postcard pub-postcard" id="own-postcard" aria-label="Open the postcard"><img src="${esc(card.full)}" width="${card.w}" height="${card.h}" alt="Watercolour postcard of ${esc(p.name)}"></button>`
+    : state.postcards[p.id] ? `<a class="postcard pub-postcard" href="/img/postcards/${state.postcards[p.id]}.webp" target="_blank" rel="noopener"><img src="/img/postcards/${state.postcards[p.id]}-small.webp" width="720" height="480" alt="Watercolour postcard of ${esc(p.name)}"></a>` : ''}
   <div class="block links">${links}</div>${share}`;
 }
 // Does it serve food? Anyone signed in can say, until the pub does: then it's theirs to change.
@@ -374,9 +376,10 @@ function renderPub(p, d) {
   const signin = (what) => (!u
     ? `<div class="signin-note"><a href="/account/?next=${encodeURIComponent(location.pathname + location.search)}">Sign in</a> or <a href="/account/?mode=signup">create an account</a> to ${what}.</div>`
     : !u.verified ? `<div class="signin-note">Confirm your email to ${what}. Check your inbox for a link from noreply@craic.online, or <a href="/account/">resend it</a>.</div>` : '');
+  const photos = d.photos.filter((ph) => ph.id !== d.postcard?.id); // the postcard is at the top already
   const mine = d.mine || { pint: 7, atmosphere: 7, foodStaff: 7, craic: 7, price: '', comment: '' };
 
-  $('p-pub').innerHTML = `${top(p, d.cover, d.canManage, d.site)}
+  $('p-pub').innerHTML = `${top(p, d.cover, d.canManage, d.site, d.postcard)}
   ${d.status ? `<div class="block status-note"><b>${d.status === 'removed' ? 'Taken off the map.' : 'Being checked.'}</b> ${d.status === 'removed' ? 'This pub was reported as closed or not an Irish pub, and that was checked. Your own visits and ratings are kept.' : 'A few people have said this pub has closed or isn\'t an Irish pub, so it\'s off the map until it\'s checked.'}</div>` : ''}
   ${d.iOwn || (u && u.admin) ? `<a class="owner-stats" href="/my-pub/?id=${encodeURIComponent(p.id)}">${d.iOwn ? 'Your pub' : 'Admin'}: see how it's doing (views, rank, reviews) →</a>` : ''}
   ${u && u.admin ? `<div class="block admin-row"><a class="btn small ghost-dark" href="/admin/?pub=${encodeURIComponent(p.id)}#pubs">Edit this pub</a>
@@ -393,14 +396,14 @@ function renderPub(p, d) {
   </div>
 
   <div class="block">
-    <h3>Photos ${d.photos.length ? `<span class="muted small">(${d.photos.length})</span>` : ''}</h3>
-    ${d.photos.length ? `<div class="gallery">${d.photos.map((ph, i) => `<button class="ph" data-ph="${i}" aria-label="Open photo${ph.caption ? ': ' + esc(ph.caption) : ''}"><img src="${ph.thumb}" alt="" loading="lazy">${d.cover?.id === ph.id ? '<span class="main">Main photo</span>' : ph.kind === 'poster' ? '<span>Poster</span>' : ''}</button>`).join('')}</div>`
+    <h3>Photos ${photos.length ? `<span class="muted small">(${photos.length})</span>` : ''}</h3>
+    ${photos.length ? `<div class="gallery">${photos.map((ph, i) => `<button class="ph" data-ph="${i}" aria-label="Open photo${ph.caption ? ': ' + esc(ph.caption) : ''}"><img src="${ph.thumb}" alt="" loading="lazy">${d.cover?.id === ph.id ? '<span class="main">Main photo</span>' : ph.kind === 'poster' ? '<span>Poster</span>' : ''}</button>`).join('')}</div>`
       : '<p class="muted small">No photos yet. Add one so people can see what it\'s like.</p>'}
     ${u && u.verified ? `<form id="photo-form" class="photo-form">
       <label class="btn small ghost-dark file-btn">${icon('camera')} Add a photo<input type="file" name="file" accept="image/*" hidden></label>
-      <select name="kind" aria-label="What the photo shows"><option value="place">Photo of the pub</option><option value="poster">Poster or what's on</option></select>
+      <select name="kind" aria-label="What the photo shows">${d.canManage ? '<option value="postcard">Postcard, shown big at the top</option>' : ''}<option value="place"${d.canManage && d.postcard ? ' selected' : ''}>Photo of the pub</option><option value="poster">Poster or what's on</option></select>
       <input name="caption" maxlength="120" placeholder="Caption (optional)">
-      ${d.canManage ? `<label class="check-inline"><input type="checkbox" name="cover"${d.cover ? '' : ' checked'}> Make it the main photo</label>` : ''}
+      ${d.canManage ? `<label class="check-inline"><input type="checkbox" name="cover"${d.cover ? '' : ' checked'}> Make it the round main photo too</label>` : ''}
       <span class="small muted" id="photo-out"></span>
     </form>` : signin('add photos')}
   </div>
@@ -570,13 +573,16 @@ function renderPub(p, d) {
     $('photo-out').textContent = 'Uploading…';
     try {
       await uploadPhoto(p.id, f, pf.elements.kind.value, pf.elements.caption.value, pf.elements.cover?.checked);
+      if (d.canManage) await loadStats();
       await refresh(p.id);
     } catch (err) { $('photo-out').textContent = err.message; }
   });
   $('p-pub').querySelector('.gallery')?.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ph]');
-    if (b) showPhoto(d.photos[+b.dataset.ph], () => refresh(p.id), d.canManage ? { pubId: p.id, isCover: d.cover?.id === d.photos[+b.dataset.ph].id } : null);
+    const ph = b && d.photos.filter((x) => x.id !== d.postcard?.id)[+b.dataset.ph];
+    if (ph) showPhoto(ph, () => refresh(p.id), d.canManage ? { pubId: p.id, isCover: d.cover?.id === ph.id } : null);
   });
+  $('own-postcard')?.addEventListener('click', () => showPhoto(d.postcard, async () => { await loadStats(); await refresh(p.id); }, d.canManage ? { pubId: p.id, isCover: d.cover?.id === d.postcard.id, isCard: true } : null));
   $('cover-file')?.addEventListener('change', async (e) => {
     const f = e.target.files[0];
     if (!f) return;
@@ -658,7 +664,7 @@ async function refresh(id) {
 /* ---------- live music: gig cards, the add form, photos ---------- */
 // "I'm going": saved to your passport (it counts as been once the date has passed); friends see it too.
 function goingHtml(key) {
-  if (!state.user) return '';
+  if (!state.user) return `<a class="btn small" href="/account/?next=${encodeURIComponent(location.pathname + location.search)}" aria-label="Sign in to say you're going">I'm going</a>`;
   const on = state.going?.mine.has(key);
   const friends = state.going?.friends[key] || [];
   const who = friends.length ? `<span class="going-who">${esc(friends[0].name)}${friends.length > 1 ? ` and ${friends.length - 1} more` : ''} going</span>` : '';
@@ -708,7 +714,7 @@ function gigHtml(e, showPub = true) {
       <div class="small muted">${bits}</div>
       ${showPub && p ? `<button class="linkish gig-pub" data-open="${esc(p.id)}">${icon('pin')} ${esc(p.name)}${p.town ? ', ' + esc(p.town) : ''}</button>` : ''}
       ${e.details ? `<div class="small">${esc(e.details)}</div>` : ''}
-      ${state.user ? `<div class="gig-acts">${goingHtml('pub:' + e.id)}</div>` : ''}
+      <div class="gig-acts">${goingHtml('pub:' + e.id)}</div>
       <div class="gig-acts small">${e.canDelete ? `<button class="linkish" data-gig-del="${e.id}">Delete</button>` : ''}<button class="linkish muted" data-gig-report="${e.id}">Report</button></div>
     </div>
   </div>`;
@@ -779,16 +785,18 @@ function showPhoto(ph, after, manage = null) {
   dlg.className = 'dlg photo';
   dlg.innerHTML = `<img src="${esc(ph.full)}" alt="${esc(ph.caption || '')}">
     <div class="ph-bar">${ph.caption ? `<b>${esc(ph.caption)}</b>` : ''}${ph.by ? `<span class="muted small">Added by ${esc(ph.by)}</span>` : ''}
-      <span class="sp"></span>${manage ? (manage.isCover ? '<button class="linkish" data-ph-uncover>Remove as main photo</button>' : '<button class="btn small" data-ph-cover>Make this the main photo</button>') : ''}${ph.canDelete ? '<button class="linkish" data-ph-del>Delete</button>' : ''}${ph.id ? '<button class="linkish" data-ph-report>Report</button>' : ''}<button class="btn small" data-close>Close</button></div>`;
+      <span class="sp"></span>${manage ? (manage.isCover ? '<button class="linkish" data-ph-uncover>Remove as main photo</button>' : '<button class="btn small" data-ph-cover>Make this the main photo</button>') + (manage.isCard ? '<button class="linkish" data-ph-uncard>Not a postcard</button>' : '<button class="btn small" data-ph-card>Show as the postcard</button>') : ''}${ph.canDelete ? '<button class="linkish" data-ph-del>Delete</button>' : ''}${ph.id ? '<button class="linkish" data-ph-report>Report</button>' : ''}<button class="btn small" data-close>Close</button></div>`;
   dlg.querySelector('[data-ph-del]')?.addEventListener('click', async () => {
     if (!confirm('Delete this photo?')) return;
     try { await api(`photos/${ph.id}`, { method: 'DELETE' }); dlg.close(); after && after(); } catch (err) { alert(err.message); }
   });
-  const setCover = async (photoId) => {
-    try { await api(`pubs/${encodeURIComponent(manage.pubId)}/cover`, { method: 'POST', body: { photoId } }); dlg.close(); await loadStats(); after && after(); }
+  const setCover = async (photoId, what = 'cover') => {
+    try { await api(`pubs/${encodeURIComponent(manage.pubId)}/${what}`, { method: 'POST', body: { photoId } }); dlg.close(); await loadStats(); after && after(); }
     catch (err) { alert(err.message); }
   };
   dlg.querySelector('[data-ph-cover]')?.addEventListener('click', () => setCover(ph.id));
+  dlg.querySelector('[data-ph-card]')?.addEventListener('click', () => setCover(ph.id, 'postcard'));
+  dlg.querySelector('[data-ph-uncard]')?.addEventListener('click', () => setCover(null, 'postcard'));
   dlg.querySelector('[data-ph-uncover]')?.addEventListener('click', () => setCover(null));
   dlg.querySelector('[data-ph-report]')?.addEventListener('click', () => report('photo', ph.id));
   dlg.showModal();
@@ -895,6 +903,8 @@ function toast(text) {
 const GIG_KINDS = [['allmusic', 'All live music'], ['music', 'Bands and singers'], ['trad', 'Trad sessions'], ['dj', 'DJs'], ['everything', 'Everything on (quiz, sport…)']];
 const BACK = '<button class="linkish back" data-mode="music">← All live music</button>';
 const MODES = ['music', 'pubs', 'weekly', 'match'];
+// A band's page is /band/{name}; older links have it as /track/?tab=music&band={name}.
+const bandHere = () => location.pathname.match(/^\/band\/([a-z0-9-]+)/)?.[1] || (new URLSearchParams(location.search).get('tab') === 'music' ? new URLSearchParams(location.search).get('band') : null);
 const scrolls = new Map(); // where you were on each music page
 const musicKey = () => `${state.gigMode}|${state.mview || ''}|${state.band || ''}`;
 $('p-gigs').addEventListener('click', (e) => {
@@ -911,7 +921,7 @@ function openMusic(mode, band = null, view = null) {
   state.gigMode = mode;
   state.band = band;
   state.mview = view;
-  history.pushState({ music: true }, '', `/track/?tab=${mode}${view ? `&view=${view}` : ''}${band ? `&band=${encodeURIComponent(band)}` : ''}`);
+  history.pushState({ music: true }, '', band ? `/band/${encodeURIComponent(band)}` : `/track/?tab=${mode}${view ? `&view=${view}` : ''}`);
   document.title = TITLE;
   renderGigs();
   scrollMusic(0);
@@ -1141,9 +1151,9 @@ window.addEventListener('popstate', () => {
   const id = q.get('pub');
   if (id) { openPub(id, { push: false }); return; }
   const wasPub = state.tab === 'pub';
-  if (MODES.includes(q.get('tab'))) {
-    state.gigMode = q.get('tab');
-    state.band = q.get('band');
+  if (bandHere() || MODES.includes(q.get('tab'))) {
+    state.band = bandHere();
+    state.gigMode = state.band ? 'music' : q.get('tab');
     state.mview = q.get('view');
     lastListTab = 'gigs';
     if (!wasPub) listScroll = scrolls.get(musicKey()) || 0;
@@ -1168,11 +1178,11 @@ window.addEventListener('popstate', () => {
   state.user = user;
   state.drinks = drinks;
   drawFilters();
-  const tabParam = new URLSearchParams(location.search).get('tab');
+  const tabParam = bandHere() ? 'music' : new URLSearchParams(location.search).get('tab');
   for (const p of pubs) state.byId.set(p.id, p);
   if (MODES.includes(tabParam)) {
     state.gigMode = tabParam;
-    state.band = tabParam === 'music' ? new URLSearchParams(location.search).get('band') : null;
+    state.band = bandHere();
     state.mview = new URLSearchParams(location.search).get('view');
     setTab('gigs');
   }

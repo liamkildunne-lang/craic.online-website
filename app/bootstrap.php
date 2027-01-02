@@ -547,6 +547,21 @@ function migrate(PDO $pdo): void
               at      INTEGER NOT NULL
             );
         "),
+        21 => function () use ($pdo) {
+            // a pub's watercolour postcard, shown big on its page and when you tap it on the map
+            $pdo->exec("CREATE TABLE IF NOT EXISTS pub_postcards (
+              pub_id   TEXT PRIMARY KEY,
+              photo_id INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
+              user_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+              at       INTEGER NOT NULL
+            )");
+            // The postcards already added as ordinary photos before this (each one looked at).
+            $is = ['4a5e4a4217bac5e7', '291c61574f15792b', 'ecb0ef4105294249', '101d5a7cc7508450', '4610d355134ef5ad', '77174c3da2958646',
+                '9cb7d50db2ef1246', '31bfb3eb8f541a29', 'da43e59561d859bd', '89ff60335ed388ac', 'd7f246f7d1d31cae', 'd33ecba68bbeb0da',
+                'f9d8f225d018032d', '7e2b44056ef06734', 'c36f583980877d5d', '706a5761b51e484b', '5dbf2c771e888a5f', '31bd4b8eb8a1b7a3', '04220bd8d5ac30ad'];
+            $add = $pdo->prepare('INSERT OR REPLACE INTO pub_postcards (pub_id, photo_id, user_id, at) SELECT pub_id, id, user_id, created_at FROM photos WHERE file = ?');
+            foreach ($is as $f) $add->execute(["p5-$f.webp"]);
+        },
     ];
     foreach ($steps as $to => $step) {
         if ($v >= $to) continue;
