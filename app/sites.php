@@ -25,7 +25,7 @@ const SITE_FIELDS = ['headline' => 120, 'about' => 5000, 'hours' => 600, 'phone'
 const SITE_RESERVED = ['api', 'news', 'admin', 'pay', 'site-editor', 'setup-payments', 'stripe', 'www', 'mail', 'email', 'support',
     'help', 'about', 'contact', 'login', 'signin', 'signup', 'register', 'app', 'apps', 'terms', 'privacy', 'robots', 'sitemap',
     'favicon', 'static', 'assets', 'billing', 'account', 'track', 'pubs', 'pub', 'blog', 'shop', 'store', 'craic', 'craic-track', 'for-pubs', 'video', 'img', 'css', 'js', 'vendor', 'seo', 'analytics', 'hit',
-    'prices', 'crawl', 'passport', 'friends', 'my-pub', 'craic-gaa-27', 'setup-gigs', 'setup-mail', 'postcards', 'setup-postcards', 'uploads', 'media', 'pages', 'site-links'];
+    'band', 'bands', 'prices', 'crawl', 'passport', 'friends', 'my-pub', 'craic-gaa-27', 'setup-gigs', 'setup-mail', 'postcards', 'setup-postcards', 'uploads', 'media', 'pages', 'site-links'];
 
 /* ---------- helpers ---------- */
 

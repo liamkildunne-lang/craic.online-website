@@ -352,6 +352,12 @@ if (isset(SEO_PAGES[$uriPath]) || $uriPath === '/sitemap.xml') {
     if ($uriPath === '/sitemap.xml') seo_sitemap(); else seo_page($uriPath);
     exit;
 }
+// Every band and singer has a page of their own, /band/{name}: Craic Track's page, with their name and picture for shared links.
+if (preg_match('#^/band(/|$)#', $uriPath)) {
+    if ($method !== 'GET' && $method !== 'HEAD') { http_response_code(405); exit; }
+    band_page($uriPath);
+    exit;
+}
 // Anything else that isn't /api/... is a pub's website, craic.online/{slug} (nginx only sends unknown paths here).
 if (!preg_match('#^/api(/|$)#', $uriPath)) {
     if ($method !== 'GET' && $method !== 'HEAD') { http_response_code(405); exit; }
@@ -777,6 +783,7 @@ try {
                 }
                 foreach (q('SELECT pub_id, drink FROM pub_drinks ORDER BY drink') as $r) $res[$r['pub_id']]['drinks'][] = $r['drink'];
                 foreach (q('SELECT c.pub_id, p.file FROM pub_covers c JOIN photos p ON p.id = c.photo_id') as $r) $res[$r['pub_id']]['cover'] = '/api/photos/t-' . $r['file'];
+                foreach (q('SELECT c.pub_id, p.file FROM pub_postcards c JOIN photos p ON p.id = c.photo_id') as $r) $res[$r['pub_id']]['postcard'] = '/api/photos/t-' . $r['file'];
                 foreach (q('SELECT pub_id, COUNT(*) n FROM photos GROUP BY pub_id') as $r) $res[$r['pub_id']]['photos'] = (int)$r['n'];
                 $mk = "'" . implode("','", MUSIC_KINDS) . "'";
                 foreach (q("SELECT pub_id, MIN(day) d FROM events WHERE day >= ? AND kind IN ($mk) GROUP BY pub_id", [date('Y-m-d')]) as $r) $res[$r['pub_id']]['music'] = $r['d'];
@@ -833,6 +840,7 @@ try {
                     'myCraic' => $myVote === false ? null : (int)$myVote,
                     'visits' => $visits,
                     'cover' => ($cv2 = q('SELECT p.*, u.name FROM pub_covers c JOIN photos p ON p.id = c.photo_id JOIN users u ON u.id = p.user_id WHERE c.pub_id = ?', [$pid])->fetch()) ? photo_out($cv2, $uid) : null,
+                    'postcard' => ($pc = q('SELECT p.*, u.name FROM pub_postcards c JOIN photos p ON p.id = c.photo_id JOIN users u ON u.id = p.user_id WHERE c.pub_id = ?', [$pid])->fetch()) ? photo_out($pc, $uid) : null,
                     'canManage' => can_manage($uid, $pid),
                     'photos' => array_map(fn($ph) => photo_out($ph, $uid),
                         q('SELECT p.*, u.name FROM photos p JOIN users u ON u.id = p.user_id WHERE p.pub_id = ? ORDER BY p.created_at DESC LIMIT 60', [$pid])->fetchAll()),
@@ -900,6 +908,17 @@ try {
                 out(['ok' => true]);
             }
 
+            if ($sub === 'postcard' && $method === 'POST') {
+                // {photoId} makes that picture the pub's postcard; {photoId: null} makes it an ordinary photo again
+                $u = need_user(true);
+                if (!can_manage((int)$u['id'], $pid)) fail('Only an admin or the pub can choose its postcard.', 403);
+                $photoId = (int)(body()['photoId'] ?? 0);
+                if ($photoId && !q('SELECT 1 FROM photos WHERE id = ? AND pub_id = ?', [$photoId, $pid])->fetch()) fail('That photo isn\'t on this pub.');
+                if ($photoId) q('INSERT OR REPLACE INTO pub_postcards (pub_id, photo_id, user_id, at) VALUES (?, ?, ?, ?)', [$pid, $photoId, $u['id'], now()]);
+                else q('DELETE FROM pub_postcards WHERE pub_id = ?', [$pid]);
+                audit($photoId ? 'postcard-set' : 'postcard-removed', $u, $pid, $photoId ? ['photo' => $photoId] : []);
+                out(['ok' => true]);
+            }
             if ($sub === 'cover' && $method === 'POST') {
                 // {photoId} makes that photo the pub's main photo; {photoId: null} takes it off
                 $u = need_user();
@@ -928,11 +947,12 @@ try {
             }
 
             if ($sub === 'photos' && $method === 'POST') {
-                // raw image in the body; ?kind=place|poster&caption=...
+                // raw image in the body; ?kind=place|poster|postcard&caption=...
                 $u = need_user(true);
                 $kind = ($_GET['kind'] ?? 'place') === 'poster' ? 'poster' : 'place';
                 $caption = clean_text($_GET['caption'] ?? '', 120, 'caption');
-                if (rate_limited('photo:' . $u['id'], 30, 86400)) fail('That\'s 30 photos today. Try again tomorrow.', 429);
+                $postcard = ($_GET['kind'] ?? '') === 'postcard' && can_manage((int)$u['id'], $pid);
+                if (!is_admin($u) && rate_limited('photo:' . $u['id'], 30, 86400)) fail('That\'s 30 photos today. Try again tomorrow.', 429);
                 $raw = file_get_contents('php://input', false, null, 0, 3_000_001);
                 [$file, $w, $h] = save_photo((string)$raw, 'p' . $u['id']);
                 q('INSERT INTO photos (pub_id, user_id, kind, file, caption, w, h, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [$pid, $u['id'], $kind, $file, $caption, $w, $h, now()]);
@@ -940,6 +960,11 @@ try {
                 audit('photo-added', $u, $pid, ['photo' => $id, 'kind' => $kind]);
                 if (!empty($_GET['cover']) && can_manage((int)$u['id'], $pid)) {
                     q('INSERT OR REPLACE INTO pub_covers (pub_id, photo_id, user_id, at) VALUES (?, ?, ?, ?)', [$pid, $id, $u['id'], now()]);
+                }
+                if ($postcard) {
+                    q('INSERT OR REPLACE INTO pub_postcards (pub_id, photo_id, user_id, at) VALUES (?, ?, ?, ?)', [$pid, $id, $u['id'], now()]);
+                    // and the round picture beside its name, if it hasn't one
+                    q('INSERT OR IGNORE INTO pub_covers (pub_id, photo_id, user_id, at) VALUES (?, ?, ?, ?)', [$pid, $id, $u['id'], now()]);
                 }
                 $ph = q('SELECT p.*, u.name FROM photos p JOIN users u ON u.id = p.user_id WHERE p.id = ?', [$id])->fetch();
                 out(['photo' => photo_out($ph, (int)$u['id'])]);
@@ -1182,6 +1207,12 @@ try {
                     ]);
                 }
                 if ($method !== 'POST') fail('Use POST.', 405);
+                if ($act === 'picture') {
+                    // the picture itself in the body; ?name=
+                    $i = $find((string)($_GET['name'] ?? ''));
+                    if ($i === null) fail('That band isn\'t on the list.');
+                    out(act_picture_save($u, $list['acts'][$i]['name'], (string)file_get_contents('php://input', false, null, 0, MEDIA_MAX_BYTES + 1)));
+                }
                 $b = body();
                 $name = trim(preg_replace('/\s+/', ' ', (string)($b['name'] ?? '')));
                 if ($act === 'lookup') {
@@ -1220,6 +1251,7 @@ try {
                     out(['ok' => true]);
                 }
                 if ($act === 'about') out(act_info_save($u, $list['acts'][$i]['name'], $b));
+                if ($act === 'nopicture') out(act_picture_save($u, $list['acts'][$i]['name'], null));
                 if ($act === 'style') {
                     if (!isset($list['styles'][$style])) fail('Pick a style.');
                     $was = $list['acts'][$i]['style'];
@@ -1553,6 +1585,9 @@ try {
             $who = q('SELECT id, name, avatar, town, created_at FROM users WHERE id = ?', [$id])->fetch();
             if (!$who) fail('Not found.', 404);
             out(['user' => friend_card($who) + ['since' => (int)$who['created_at']], 'mine' => $id === (int)$u['id']] + passport($id));
+
+        case 'dashboard':
+            out(dashboard(need_user()));
 
         case 'going':
             // GET /api/going : the gigs I'm going to, and which friends are going to what.

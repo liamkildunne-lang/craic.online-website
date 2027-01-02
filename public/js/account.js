@@ -157,6 +157,7 @@ let lastNote = null;
 function showProfile(u, note) {
   user = u;
   lastNote = note;
+  loadDash();
   $('v-auth').classList.add('hidden');
   $('f-reset').classList.add('hidden');
   $('v-profile').classList.remove('hidden');
@@ -216,6 +217,38 @@ function showProfile(u, note) {
   if (note) showMsg(n, note, true);
   else if (!u.verified) showMsg(n, `Confirm your email to rate pubs: check ${u.email} for a link from noreply@craic.online.`);
   else n.classList.add('hidden');
+}
+
+// The dashboard: gigs you're going to, and your favourite bands with their next dates.
+const PAINT = new Set(['trad', 'ballads', 'folkpop', 'rock', 'punk', 'country', 'show', 'alt', 'session', 'music', 'dj']);
+const pic = (x) => `<img src="${esc(x.pic || `/img/music/${PAINT.has(x.style) ? x.style : 'music'}.webp`)}" alt="" width="72" height="72" loading="lazy"${x.pic ? ' class="face"' : ''}>`;
+const day = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const clock = (t) => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''}${h < 12 ? 'am' : 'pm'}`; };
+let dashed = false;
+async function loadDash() {
+  if (dashed) return;
+  dashed = true;
+  const fill = (id, html) => { const s = $(id); s.querySelectorAll(':scope > :not(h2)').forEach((n) => n.remove()); s.insertAdjacentHTML('beforeend', html); };
+  let d;
+  try { d = await api('dashboard'); } catch (err) { for (const id of ['d-going', 'd-bands']) fill(id, `<p class="small">${esc(err.message)}</p>`); dashed = false; return; }
+  const gigs = () => {
+    fill('d-going', d.going.length ? `<ul class="dash-list">${d.going.map((g) => {
+      const link = g.slug ? `/band/${g.slug}` : g.pubId ? `/track/?pub=${encodeURIComponent(g.pubId)}` : null;
+      return `<li>${pic(g)}<div><b>${link ? `<a href="${esc(link)}">${esc(g.act || g.title)}</a>` : esc(g.act || g.title)}</b><span class="when">${esc(day(g.day))}${g.time ? ` · ${esc(clock(g.time))}` : ''}</span><span class="small muted">${esc([g.venue, g.city].filter(Boolean).join(', '))}</span></div><button class="linkish small" type="button" data-not="${esc(g.key)}">Not going</button></li>`;
+    }).join('')}</ul><p class="small muted">Friends can see these. <a href="/friends/">Your friends</a></p>`
+      : '<p class="small muted">Tap "I\'m going" on any gig and it shows here.</p><a class="btn ghost small" href="/track/?tab=music">Find a gig</a>');
+  };
+  gigs();
+  $('d-going').onclick = async (e) => {
+    const b = e.target.closest('[data-not]');
+    if (!b) return;
+    b.disabled = true;
+    try { await api('going', { method: 'POST', body: { key: b.dataset.not, going: false } }); d.going = d.going.filter((g) => g.key !== b.dataset.not); gigs(); }
+    catch (err) { alert(err.message); b.disabled = false; }
+  };
+  fill('d-bands', d.bands.length ? `<ul class="dash-list">${d.bands.map((a) => `<li>${pic(a)}<div><b><a href="/band/${esc(a.slug)}">${esc(a.name)}</a></b>${a.next ? `<span class="when">${a.near ? 'In your area' : 'Next'}: ${esc(day(a.next.day))}</span><span class="small muted">${esc([a.next.venue, a.next.city].filter(Boolean).join(', '))}${a.dates > 1 ? ` · ${a.dates} dates in all` : ''}</span>` : '<span class="small muted">No dates just now</span>'}</div></li>`).join('')}</ul>
+      <div class="form-actions"><a class="btn ghost small" href="/track/?tab=music&amp;view=favourites">${d.alerts ? 'Change your ticket emails' : 'Get an email when tickets come out'}</a><a class="btn ghost small" href="/track/?tab=music&amp;view=musicians">Add more</a></div>`
+    : '<p class="small muted">Pick your favourites to see their next gigs here and get an email when tickets come up in your area.</p><a class="btn ghost small" href="/track/?tab=music&amp;view=musicians">Find your favourites</a>');
 }
 
 const pubNames = new Map();

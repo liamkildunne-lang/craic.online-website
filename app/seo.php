@@ -126,6 +126,7 @@ function seo_sitemap_urls(): array
     $base = rtrim((string)cfg('base_url'), '/');
     $urls = [];
     foreach (array_keys(SEO_PAGES) as $p) $urls[] = [$base . $p, null];
+    foreach (tours_acts()['acts'] as $a) $urls[] = [$base . '/band/' . act_slug($a['name']), null];
     $urls[] = [$base . '/news/', (int)q('SELECT MAX(published_at) FROM news_posts WHERE published_at IS NOT NULL')->fetchColumn() ?: null];
     foreach (q('SELECT slug, updated_at, published_at FROM news_posts WHERE published_at IS NOT NULL AND published_at <= ? ORDER BY published_at DESC', [now()]) as $n) {
         $urls[] = [$base . '/news/' . rawurlencode($n['slug']) . '/', (int)max($n['updated_at'], $n['published_at'])];

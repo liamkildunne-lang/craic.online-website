@@ -117,6 +117,7 @@ function media_used(string $file): array
     foreach (q('SELECT title FROM news_posts WHERE body LIKE ? OR image = ?', ['%' . $file . '%', 'u/' . $file]) as $n) $where[] = 'News: ' . $n['title'];
     $seo = setting('seo');
     if (is_array($seo) && str_contains(json_encode($seo), $file)) $where[] = 'SEO share picture';
+    foreach (tours_acts()['acts'] as $a) if (str_contains(act_info($a['name'])['pic'], $file)) $where[] = 'Musician: ' . $a['name'];
     return $where;
 }
 

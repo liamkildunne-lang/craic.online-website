@@ -46,7 +46,34 @@ function act_info(string $name): array
         $read = fn($f) => is_file($f) ? (json_decode((string)file_get_contents($f), true) ?: []) : [];
         $all = array_replace_recursive($read(__DIR__ . '/act-info.json')['acts'] ?? [], $read(tours_dir() . '/act-info.json'));
     }
-    return ['blurb' => $all[$name]['blurb'] ?? '', 'spotify' => $all[$name]['spotify'] ?? '', 'late' => !empty($all[$name]['late'])];
+    $i = $all[$name] ?? [];
+    $out = ['late' => !empty($i['late'])];
+    foreach (['blurb', 'spotify', ...array_keys(ACT_FACTS), ...array_keys(ACT_LINKS)] as $k) $out[$k] = (string)($i[$k] ?? '');
+    return $out + act_picture($name, (string)($i['picture'] ?? ''));
+}
+// Facts on a band's page, with the longest each can be, and the links beside Spotify with where they may go.
+const ACT_FACTS = ['from' => 80, 'since' => 20, 'members' => 300, 'songs' => 300];
+const ACT_LINKS = ['youtube' => '#^https://(www\.|m\.)?(youtube\.com|youtu\.be)/[^\s"<>]+$#', 'instagram' => '#^https://(www\.)?instagram\.com/[^\s"<>]+$#'];
+
+/** A band's picture: the one the admin added, or a watercolour that came with the site (app/act-pictures.json says whose photo it's from). */
+function act_picture(string $name, string $own): array
+{
+    static $ours = null;
+    $ours ??= is_file(__DIR__ . '/act-pictures.json') ? (json_decode((string)file_get_contents(__DIR__ . '/act-pictures.json'), true) ?: []) : [];
+    if ($own !== '' && media_ok($own)) return ['pic' => media_url($own), 'thumb' => media_url($own, true), 'credit' => null, 'ownPic' => true];
+    $p = $ours[$name] ?? null;
+    if ($own === 'none' || !$p) return ['pic' => '', 'thumb' => '', 'credit' => null, 'ownPic' => false];
+    $f = '/img/bands/' . act_slug($name) . '.webp';
+    return ['pic' => $f, 'thumb' => str_replace('/bands/', '/bands/t-', $f), 'credit' => $p, 'ownPic' => false];
+}
+
+/** The name as it is in the band's address, /band/{slug}. The same as bandSlug() in public/track/music.js. */
+function act_slug(string $s): string
+{
+    $s = strtr(mb_strtolower($s), ['á' => 'a', 'à' => 'a', 'â' => 'a', 'ä' => 'a', 'ã' => 'a', 'å' => 'a', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e',
+        'í' => 'i', 'ì' => 'i', 'î' => 'i', 'ï' => 'i', 'ó' => 'o', 'ò' => 'o', 'ô' => 'o', 'ö' => 'o', 'õ' => 'o', 'ú' => 'u', 'ù' => 'u', 'û' => 'u', 'ü' => 'u',
+        'ñ' => 'n', 'ç' => 'c', 'ý' => 'y', 'ÿ' => 'y', 'š' => 's', 'ž' => 'z', 'č' => 'c', '&' => ' and ', "'" => '', '’' => '']);
+    return trim(preg_replace('/[^a-z0-9]+/', '-', $s), '-');
 }
 
 /** Every act on the list, with its tour page: for the musicians page. */
@@ -62,22 +89,93 @@ function acts_public(): array
     return $out;
 }
 
-/** POST /api/tours/acts/about {name, blurb, spotify} (admin). */
-function act_info_save(array $u, string $name, array $b): array
+/** Changes what the admin has saved about one act. */
+function act_info_change(string $name, array $new): void
 {
-    $blurb = trim(preg_replace('/\s+/', ' ', (string)($b['blurb'] ?? '')));
-    if (mb_strlen($blurb) > 500) fail('Keep the blurb under 500 characters.');
-    $spotify = trim((string)($b['spotify'] ?? ''));
-    if ($spotify !== '') {
-        if (!preg_match('#^https://open\.spotify\.com/(?:intl-\w+/)?artist/([A-Za-z0-9]{22})\b#', $spotify, $m)) fail('That isn\'t an artist link. In Spotify, open the artist, tap Share, then Copy link.');
-        $spotify = "https://open.spotify.com/artist/$m[1]";
-    }
     $f = tours_dir() . '/act-info.json';
     $all = is_file($f) ? (json_decode((string)file_get_contents($f), true) ?: []) : [];
-    $all[$name] = ['blurb' => $blurb, 'spotify' => $spotify];
+    $all[$name] = $new + ($all[$name] ?? []);
     tours_write($f, $all);
+}
+
+/** POST /api/tours/acts/about {name, blurb, spotify, from, since, members, songs, youtube, instagram} (admin). */
+function act_info_save(array $u, string $name, array $b): array
+{
+    $say = fn(string $k) => trim(preg_replace('/\s+/', ' ', (string)($b[$k] ?? '')));
+    $new = ['blurb' => $say('blurb')];
+    if (mb_strlen($new['blurb']) > 1000) fail('Keep the blurb under 1,000 characters.');
+    $new['spotify'] = $say('spotify');
+    if ($new['spotify'] !== '') {
+        if (!preg_match('#^https://open\.spotify\.com/(?:intl-\w+/)?artist/([A-Za-z0-9]{22})\b#', $new['spotify'], $m)) fail('That isn\'t an artist link. In Spotify, open the artist, tap Share, then Copy link.');
+        $new['spotify'] = "https://open.spotify.com/artist/$m[1]";
+    }
+    foreach (ACT_FACTS as $k => $max) if (isset($b[$k])) {
+        $new[$k] = $say($k);
+        if (mb_strlen($new[$k]) > $max) fail("Keep \"$k\" under $max characters.");
+    }
+    foreach (ACT_LINKS as $k => $re) if (isset($b[$k])) {
+        $new[$k] = $say($k);
+        if ($new[$k] !== '' && !preg_match($re, $new[$k])) fail('That doesn\'t look like a ' . ($k === 'youtube' ? 'YouTube' : 'Instagram') . ' link. It should start with https://');
+    }
+    act_info_change($name, $new);
     audit('act-about-changed', $u, $name);
-    return ['ok' => true, 'blurb' => $blurb, 'spotify' => $spotify];
+    return ['ok' => true] + $new;
+}
+
+/** POST /api/tours/acts/picture?name= (the picture itself) or /nopicture {name} (admin). */
+function act_picture_save(array $u, string $name, ?string $raw): array
+{
+    $file = $raw === null ? 'none' : media_save($raw, $u, $name)['file'];
+    act_info_change($name, ['picture' => $file]);
+    audit($raw === null ? 'act-picture-removed' : 'act-picture-set', $u, $name);
+    return ['ok' => true] + act_picture($name, $file);
+}
+
+/** GET /band/{slug}: Craic Track's page, with the band's name, words and picture in it for search engines and shared links. */
+function band_page(string $path): void
+{
+    $slug = trim(substr($path, 5), '/');
+    $act = null;
+    foreach (tours_acts()['acts'] as $a) if ($slug !== '' && act_slug($a['name']) === $slug) $act = $a['name'];
+    if ($slug === '') { header('Location: /track/?tab=music&view=musicians', true, 302); return; }
+    header('Content-Type: text/html; charset=utf-8');
+    if (!$act) { http_response_code(404); readfile(seo_public_dir() . '/404.html'); return; }
+    if ($path !== "/band/$slug") { header("Location: /band/$slug", true, 301); return; }
+    header('Cache-Control: no-cache');
+    $i = act_info($act);
+    $e = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $html = (string)file_get_contents(seo_public_dir() . '/track/index.html');
+    $html = preg_replace_callback('#<title>.*?</title>#s', fn() => '<title>' . $e("$act: gigs, tickets and tour dates · Craic Online") . '</title>', $html, 1);
+    $desc = trim(mb_strimwidth($i['blurb'], 0, 220, '…') . ' Gigs and tickets in the UK and Ireland.');
+    $html = preg_replace_callback('#<meta name="description" content="[^"]*">#', fn() => '<meta name="description" content="' . $e($desc) . '">'
+        . ($i['pic'] ? '<meta property="og:image" content="' . $e($i['pic']) . '">' : ''), $html, 1);
+    echo seo_render($path, $html);
+}
+
+/** GET /api/dashboard: the gigs someone's going to, and their favourite bands with each one's next gigs. For /account/. */
+function dashboard(array $u): array
+{
+    $uid = (int)$u['id'];
+    $today = date('Y-m-d');
+    $events = tours_public()['events'];
+    $time = [];
+    $next = [];
+    foreach ($events as $e) { $time['tour:' . $e['id']] = $e['time'] ?? null; $next[$e['act']][] = $e; }
+    $pic = fn(?string $act) => $act ? act_info($act)['thumb'] : '';
+    $going = array_map(fn($g) => ['key' => $g['gig_key'], 'title' => $g['title'], 'act' => $g['act'], 'slug' => $g['act'] ? act_slug($g['act']) : null, 'venue' => $g['venue'],
+        'city' => $g['city'], 'pubId' => $g['pub_id'], 'day' => $g['day'], 'time' => $time[$g['gig_key']] ?? null, 'style' => $g['style'] ?: $g['kind'], 'pic' => $pic($g['act'])],
+        q('SELECT * FROM gig_going WHERE user_id = ? AND day >= ? ORDER BY day, at', [$uid, $today])->fetchAll());
+    $styles = array_column(tours_acts()['acts'], 'style', 'name');
+    $bands = [];
+    foreach (q('SELECT act, place FROM act_follows WHERE user_id = ? ORDER BY act', [$uid]) as $f) {
+        if (!isset($styles[$f['act']])) continue; // taken off the list since
+        $mine = $next[$f['act']] ?? [];
+        $near = in_array($f['place'], ['none', 'all'], true) ? [] : array_values(array_filter($mine, fn($e) => follow_wants($f['place'], $e)));
+        $g = $near[0] ?? $mine[0] ?? null;
+        $bands[] = ['name' => $f['act'], 'slug' => act_slug($f['act']), 'style' => $styles[$f['act']], 'pic' => $pic($f['act']), 'dates' => count($mine), 'near' => (bool)$near,
+            'next' => $g ? ['day' => $g['date'], 'venue' => $g['venue'], 'city' => $g['city']] : null];
+    }
+    return ['going' => $going, 'bands' => $bands, 'alerts' => (bool)q("SELECT 1 FROM act_follows WHERE user_id = ? AND place <> 'none'", [$uid])->fetchColumn()];
 }
 
 /* ---------- favourite bands, and emails about them ---------- */
