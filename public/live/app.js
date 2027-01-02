@@ -2,7 +2,7 @@
 import { api, me } from '/js/common.js';
 import { loadPubList } from '/js/pubs.js';
 import { gigTools } from '/js/gigs.js';
-import { musicPage } from '/live/music.js?v=2';
+import { musicPage } from '/live/music.js?v=3';
 
 const el = document.getElementById('live');
 const VIEWS = ['pubs', 'artists', 'favourites'];

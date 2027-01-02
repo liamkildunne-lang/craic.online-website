@@ -302,6 +302,31 @@ export function musicPage(x) {
   }
   const byName = (a, b) => a.name.replace(/^The /, '').localeCompare(b.name.replace(/^The /, ''));
   const who = { q: '', style: 'all', sort: 'az' };
+  // Ask for someone who isn't here yet.
+  const askForm = () => `<form class="ask" id="ask" novalidate><h3>Is someone missing?</h3>
+      <p class="small">Tell us the Irish band or singer and we'll look into adding them.${state.user?.verified ? ' We\'ll email you when they\'re on.' : state.user ? '' : ` <a href="/account/?next=${encodeURIComponent('/live/?view=artists')}">Sign in</a> first if you'd like an email when they're on.`}</p>
+      <label for="ask-name">Band or singer</label><input id="ask-name" name="name" type="text" maxlength="80" autocomplete="off">
+      <label for="ask-link">Their website or Instagram (optional)</label><input id="ask-link" name="link" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="300">
+      <button class="btn green" type="submit">Ask for them</button><p class="small" role="status"></p></form>`;
+  function wireAsk(el) {
+    const f = el.querySelector('#ask'), say = f.querySelector('[role=status]'), name = f.elements.namedItem('name'), link = f.elements.namedItem('link');
+    // Searched for someone we don't have: their name is in the form already.
+    if (who.q.trim() && el.querySelector('.empty')) name.value = who.q.trim();
+    el.querySelector('[data-ask]').onclick = (e) => { e.target.closest('p').after(f); name.focus(); }; // it's at the end of a long list otherwise
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const n = name.value.trim(), b = f.querySelector('[type=submit]');
+      if (n.length < 2) { say.textContent = 'Type the band or singer\'s name.'; name.focus(); return; }
+      b.disabled = true;
+      say.textContent = '';
+      try {
+        const r = await api('act-requests', { method: 'POST', body: { name: n, link: link.value.trim() } });
+        if (r.already) say.innerHTML = `${esc(r.already)} is here already. <a href="/band/${esc(bandSlug(r.already))}" data-band="${esc(bandSlug(r.already))}">See their page</a>`;
+        else { f.reset(); say.textContent = `Thanks. We'll take a look at ${n}.${r.email ? ' You\'ll get an email when they\'re on.' : ''}`; }
+      } catch (err) { say.textContent = err.message; }
+      b.disabled = false;
+    };
+  }
   function musicians(el) {
     document.title = 'Irish artists · Craic Live';
     const m = state.music, gigs = byAct();
@@ -309,14 +334,16 @@ export function musicPage(x) {
     const found = m.acts.filter((a) => (who.style === 'all' || a.style === who.style) && (who.sort !== 'on' || gigs.has(a.name)) && norm(a.name).includes(words))
       .sort(who.sort === 'on' ? (a, b) => gigs.get(a.name)[0].date.localeCompare(gigs.get(b.name)[0].date) || byName(a, b) : byName);
     el.innerHTML = `<div class="gigs-page music">${head('Artists')}
-      <p class="small muted" style="margin:10px 0">The ${m.acts.length} Irish acts we look for gigs by. Tap the heart to add one to your favourites.</p>
+      <p class="small muted" style="margin:10px 0">The ${m.acts.length} Irish acts we look for gigs by. Tap the heart to add one to your favourites. <button class="linkish" type="button" data-ask>Someone missing?</button></p>
       <input id="aq" type="search" placeholder="Search bands and singers" value="${esc(who.q)}" aria-label="Search bands and singers">
       <div class="filter-row" style="margin-top:8px">
         <select id="as" aria-label="Style"><option value="all">All styles</option>${Object.entries(m.styles || {}).map(([k, l]) => `<option value="${k}"${k === who.style ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
         <select id="ao" aria-label="Show"><option value="az">Everyone, A to Z</option><option value="on"${who.sort === 'on' ? ' selected' : ''}>With dates, soonest first</option></select>
       </div>
-      ${found.length ? `<div class="gigs" style="margin-top:12px">${found.map((a) => actCard(a, gigs)).join('')}</div>` : '<div class="empty"><p><b>Nobody by that name.</b></p><p class="small muted">Someone we should add? Tell us at support@craic.online.</p></div>'}
+      ${found.length ? `<div class="gigs" style="margin-top:12px">${found.map((a) => actCard(a, gigs)).join('')}</div>` : '<div class="empty short"><p><b>Nobody by that name.</b></p></div>'}
+      ${askForm()}
     </div>`;
+    wireAsk(el);
     const q = el.querySelector('#aq');
     q.oninput = () => { who.q = q.value; clearTimeout(q._t); q._t = setTimeout(() => { if (!q.isConnected) return; musicians(el); const n = el.querySelector('#aq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
     el.querySelector('#as').onchange = (e) => { who.style = e.target.value; musicians(el); };
