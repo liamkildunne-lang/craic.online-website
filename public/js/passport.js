@@ -65,7 +65,7 @@ function render(d) {
       <h2>Gigs</h2>
       ${d.gigs.upcoming.length ? `<h3>Going to</h3><ul class="pp-list">${d.gigs.upcoming.map(gig).join('')}</ul>` : ''}
       ${d.gigs.went.length ? `<h3>Been to</h3><ul class="pp-list">${d.gigs.went.map(gig).join('')}</ul>` : ''}
-      ${!d.gigs.upcoming.length && !d.gigs.went.length ? `<p class="muted">${d.mine ? 'Tap "I\'m going" on a gig in <a href="/track/?tab=music">Live music</a> and it goes in your passport once you\'ve been.' : 'No gigs yet.'}</p>` : ''}
+      ${!d.gigs.upcoming.length && !d.gigs.went.length ? `<p class="muted">${d.mine ? 'Tap "I\'m going" on a gig in <a href="/live/">Craic Live</a> and it goes in your passport once you\'ve been.' : 'No gigs yet.'}</p>` : ''}
       ${d.gigs.acts.length ? `<p class="small muted">Acts seen: ${d.gigs.acts.map((a) => `${esc(a.act)}${a.times > 1 ? ` (${a.times})` : ''}`).join(', ')}</p>` : ''}
     </section>
 

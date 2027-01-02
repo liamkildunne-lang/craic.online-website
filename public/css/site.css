@@ -881,6 +881,9 @@ section.alt .section-head::before { background-image: url(/img/paper/wash-green.
 input, textarea, select { background-color: #fffefb; border-color: #cfc3ab; }
 .app-card .art { border-bottom: var(--line); }
 .app-card .art.card-art { background: none; aspect-ratio: 16 / 9; }
+.app-card .live-art { display: flex; align-items: center; justify-content: center; background: url(/img/paper/wash-sky.webp) center / 118% 112% no-repeat; }
+.app-card .live-art img { width: 30%; height: auto; object-fit: contain; }
+.app-card .live-art img:nth-child(2) { width: 38%; }
 .fp-hero { background: var(--green); }
 .blk.bg-cream { background: none; }
 /* postcards */
@@ -961,7 +964,7 @@ input, textarea, select { background-color: #fffefb; border-color: #cfc3ab; }
 .pc-buy form { margin-bottom: 14px; }
 .pc-buy > :last-child { margin-bottom: 0; }
 .nav a { white-space: nowrap; }
-@media (min-width: 761px) and (max-width: 920px) { .site-head .wrap { gap: 8px; } .nav:not(.admin-nav) { gap: 0; } .nav:not(.admin-nav) a { padding-inline: 8px; font-size: .88rem; } }
+@media (min-width: 761px) and (max-width: 920px) { .site-head .wrap { gap: 8px; } .nav:not(.admin-nav) { gap: 0; } .nav:not(.admin-nav) a { padding-inline: 6px; font-size: .84rem; } .nav a[href="/#contact"] { display: none; } }
 
 /* trad sessions to check, on /setup-gigs/ */
 .ts-pub { border-top: 1.5px solid var(--cream-2); padding: 10px 0; }

@@ -319,7 +319,6 @@ ul.suggest { padding: 0; }
 
 /* musicians and favourites */
 .m-seg { margin-top: 10px; }
-.m-seg a { flex: 1; text-align: center; text-decoration: none; }
 .heart { font: inherit; font-weight: 700; font-size: .88rem; color: #86301c; background: none; border: 0; cursor: pointer; padding: 6px; display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
 .heart .i { width: 24px; height: 24px; }
 .heart:disabled { opacity: .5; }

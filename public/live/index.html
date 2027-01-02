@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Craic Live · Irish gigs, trad sessions and bands</title>
+  <meta name="description" content="Irish gigs, trad sessions and live music near you, with tickets, band pages and alerts when your favourites come to your area.">
+  <meta property="og:image" content="https://craic.online/img/brand/share.jpg">
+  <meta name="theme-color" content="#0b3d2e">
+  <link rel="icon" href="/img/brand/craic-online-icon.png">
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/track/track.css?v=32">
+  <link rel="stylesheet" href="/live/live.css?v=1">
+</head>
+<body class="live">
+  <header class="site-head">
+    <div class="wrap">
+      <a class="brand" href="/"><svg class="logo" aria-hidden="true"><use href="/img/icons.svg?v=2#logo"/></svg><span>craic<span class="dot">.</span>online</span></a>
+      <button class="menu-btn" aria-label="Menu" aria-expanded="false">☰</button>
+      <nav class="nav">
+        <a class="btn" id="nav-auth" href="/account/?next=/live/">Sign in</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="live-head">
+      <div class="wrap">
+        <img src="/img/music/session.webp" alt="" width="200" height="200">
+        <div>
+          <h1>Craic Live</h1>
+          <p>Irish gigs, trad sessions and the bands who play them.</p>
+        </div>
+      </div>
+    </div>
+    <nav class="live-tabs" aria-label="Craic Live">
+      <div class="wrap">
+        <a href="/live/" data-mview=""><svg class="i" aria-hidden="true"><use href="/img/icons.svg?v=3#list"/></svg> Gigs</a>
+        <a href="/live/?view=trad" data-mview="trad"><svg class="i" aria-hidden="true"><use href="/img/icons.svg?v=3#music"/></svg> Live trad</a>
+        <a href="/live/?view=music" data-mview="music"><svg class="i" aria-hidden="true"><use href="/img/icons.svg?v=3#spark"/></svg> Live music</a>
+        <a href="/live/?view=bands" data-mview="bands"><svg class="i" aria-hidden="true"><use href="/img/icons.svg?v=3#user"/></svg> Bands</a>
+        <a href="/live/?view=favourites" data-mview="favourites"><svg class="i" aria-hidden="true"><use href="/img/icons.svg?v=3#heart"/></svg> Favourites</a>
+      </div>
+    </nav>
+    <div class="wrap live-in" id="live"><p class="muted" style="padding:20px 0">Loading…</p></div>
+  </main>
+
+  <dialog id="dlg" class="dlg"></dialog>
+
+  <footer class="site-foot">
+    <div class="wrap">
+      <div>craic.online · © <span id="year"></span></div>
+      <div><a href="mailto:support@craic.online">support@craic.online</a> · <a href="/privacy/">Privacy</a></div>
+    </div>
+  </footer>
+
+  <script type="module" src="/live/app.js?v=1"></script>
+</body>
+</html>

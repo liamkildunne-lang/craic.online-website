@@ -134,7 +134,7 @@ function render(d) {
     <section class="card">
       <h2>Get more people in</h2>
       <ul class="tips">
-        <li>${d.allTime.upcoming ? `You've ${d.allTime.upcoming} thing${d.allTime.upcoming === 1 ? '' : 's'} coming up listed.` : 'You\'ve nothing coming up listed.'} Gigs, sessions, quizzes and matches show on the Live music and What's on lists. <a href="/track/?pub=${encodeURIComponent(p.id)}">Add what's on</a></li>
+        <li>${d.allTime.upcoming ? `You've ${d.allTime.upcoming} thing${d.allTime.upcoming === 1 ? '' : 's'} coming up listed.` : 'You\'ve nothing coming up listed.'} Gigs and sessions show on Craic Live; quizzes and matches show on Craic Track. <a href="/track/?pub=${encodeURIComponent(p.id)}">Add what's on</a></li>
         <li>${d.allTime.photos ? `${d.allTime.photos} photo${d.allTime.photos === 1 ? '' : 's'} so far.` : 'No photos yet.'} A good main photo makes your pin stand out. <a href="/track/?pub=${encodeURIComponent(p.id)}">Add photos</a></li>
         <li>Put up a notice for regulars: trad nights, food times, matches shown. It shows at the top of your pub's page.</li>
       </ul>

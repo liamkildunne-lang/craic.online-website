@@ -367,7 +367,7 @@ tpFound.addEventListener('submit', async (e) => {
     tpForm.reset();
     pasteMode(false);
     changeBand('');
-    showMsg(tpMsg, `${plural(r.gigs, 'gig')} added for ${r.act}. They're on Craic Track now, under Live music.`, true);
+    showMsg(tpMsg, `${plural(r.gigs, 'gig')} added for ${r.act}. They're on Craic Live now.`, true);
     loadPages();
     loadBands();
   } catch (err) { showMsg(msg, err.message); btn.disabled = false; }

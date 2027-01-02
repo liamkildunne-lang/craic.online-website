@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="/vendor/leaflet.markercluster/MarkerCluster.css">
-  <link rel="stylesheet" href="/track/track.css?v=31">
+  <link rel="stylesheet" href="/track/track.css?v=32">
 </head>
 <body class="app">
   <header class="site-head">
@@ -21,6 +21,7 @@
       <nav class="nav">
         <a href="/#apps">Apps</a>
         <a href="/track/" aria-current="page">Craic Track</a>
+        <a href="/live/">Craic Live</a>
         <a href="/craic-gaa-27/">Craic GAA 27</a>
         <a href="/news/">News</a>
         <a class="btn" id="nav-auth" href="/account/?next=/track/">Sign in</a>
@@ -32,7 +33,6 @@
     <aside class="side" id="side">
       <div class="side-tabs" role="tablist">
         <button role="tab" data-tab="pubs" aria-selected="true"><svg class="i" aria-hidden="true"><use href="/img/icons.svg#list"/></svg> Pubs</button>
-        <button role="tab" data-tab="gigs" aria-selected="false"><svg class="i" aria-hidden="true"><use href="/img/icons.svg#music"/></svg> Music</button>
         <button role="tab" data-tab="mine" aria-selected="false"><svg class="i" aria-hidden="true"><use href="/img/icons.svg#star"/></svg> My pubs</button>
         <button role="tab" data-tab="map" aria-selected="false" class="only-mobile"><svg class="i" aria-hidden="true"><use href="/img/icons.svg#map"/></svg> Map</button>
       </div>
@@ -50,7 +50,7 @@
             </select>
           </div>
         </div>
-        <div class="pubs-more small"><a href="/prices/">Pint price league</a><a href="/crawl/">Plan a pub crawl</a><a href="/track/?tab=match">Where's the match on?</a></div>
+        <div class="pubs-more small"><a href="/prices/">Pint price league</a><a href="/crawl/">Plan a pub crawl</a><a href="/track/?tab=match">Where's the match on?</a><a href="/track/?tab=weekly">Quizzes and weekly nights</a><a href="/live/">Live music</a></div>
         <div class="count muted small" id="count"></div>
         <ul class="list" id="list"></ul>
       </div>
@@ -73,6 +73,6 @@
 
   <script src="/vendor/leaflet/leaflet.js"></script>
   <script src="/vendor/leaflet.markercluster/leaflet.markercluster.js"></script>
-  <script type="module" src="/track/app.js?v=31"></script>
+  <script type="module" src="/track/app.js?v=32"></script>
 </body>
 </html>
